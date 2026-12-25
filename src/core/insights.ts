@@ -30,7 +30,16 @@ export interface Ahead {
   need: number
 }
 
-type Series = { id: string; tag: string; name: string; days: Map<string, number>; show: (n: number) => string; time?: boolean }
+export type Series = {
+  id: string
+  tag: string
+  name: string
+  days: Map<string, number>
+  show: (n: number) => string
+  time?: boolean
+  /** For times of day: the clock time that 0 stands for. */
+  mid?: number
+}
 
 const isTimerWithSpans = (ix: Index, tag: string) => ix.of(tag).some((s) => s.span)
 
@@ -72,7 +81,7 @@ function rhythm(ix: Index, tag: string, hour12: boolean): Insight[] {
   return [{
     id: `rhythm:${tag}`, tags: [tag], sure, chart: tag === 'sleep' ? 'nights' : 'hours',
     text: often
-      ? `The first ${lower(label(ix, tag))} of the day usually starts around ${time}${give}. A stretch lasts about ${long}.`
+      ? `${label(ix, tag)}: the first stretch of the day usually starts around ${time}${give}, and a stretch lasts about ${long}.`
       : `${label(ix, tag)} usually starts around ${time}${give} and lasts about ${long}.`,
     basis: `Middle value of the last ${starts.length} days with it`,
     ...(tag === 'sleep' && spread >= 25
@@ -192,7 +201,7 @@ export function series(ix: Index, hour12 = false): Series[] {
       if (starts.size < 14) continue
       const mid = medianMinute([...starts.values()])
       const rel = new Map([...starts].map(([d, m]) => [d, turnMinutes(mid, m)]))
-      out.push({ id: `${tag}@start`, tag, name: `the start of ${lower(label(ix, tag))}`, days: rel, show: (n) => clock(mid + n, hour12), time: true })
+      out.push({ id: `${tag}@start`, tag, name: `the start of ${lower(label(ix, tag))}`, days: rel, show: (n) => clock(mid + n, hour12), time: true, mid })
     }
   }
   return out
@@ -290,12 +299,16 @@ function pairs(ix: Index, hour12: boolean): Insight[] {
     const mid = (v: number[]) => (ix.isTime(b.tag) || b.time ? median(v) : mean(v))
     if (b.show(mid(hi)) === b.show(mid(lo))) continue
     const day = x.lag ? 'The day after ' : 'On days '
+    const [ta, tb] = [ix.trackers.get(a.tag), ix.trackers.get(b.tag)]
+    const rated = ta?.type === 'range'
+    const named = !ta || ta.type === 'yesno' || ta.type === 'tick' ? `“${a.name}”` : a.name
     const cond = yesNo
-      ? x.lag ? a.name : `with ${a.name}`
-      : a.time ? `${x.lag ? '' : 'when '}${a.name} is after ${a.show(cut)}` : x.lag ? `more than ${a.show(cut)} of ${a.name}` : `with more than ${a.show(cut)} of ${a.name}`
+      ? x.lag ? named : `with ${named}`
+      : a.time || rated
+        ? `${x.lag ? '' : 'when '}${a.name} ${x.lag ? 'was' : 'is'} ${a.time ? 'after' : 'above'} ${a.show(cut)}`
+        : `${x.lag ? '' : 'with '}more than ${a.show(cut)} of ${a.name}`
     const does = b.time ? 'is at' : ix.isTime(b.tag) ? 'typically comes to' : 'averages'
     const more = mid(hi) > mid(lo)
-    const [ta, tb] = [ix.trackers.get(a.tag), ix.trackers.get(b.tag)]
     const wanted = tb?.good && !b.time ? (more === (tb.good === 'up') ? 'more' : 'less') : undefined
     const canDo = ta && ['timer', 'tick', 'yesno', 'value'].includes(ta.type) && !a.time && ta.tag !== 'sleep'
     out.push({
@@ -305,7 +318,7 @@ function pairs(ix: Index, hour12: boolean): Insight[] {
       ...(wanted && canDo
         ? {
             offer: {
-              text: wanted === 'more' ? `Make room for ${a.name}` : `Leave out ${a.name} today`, tag: wanted === 'more' ? a.tag : undefined,
+              text: wanted === 'more' ? `Make room for ${named}` : `Go without ${named} today`, tag: wanted === 'more' ? a.tag : undefined,
               when: { kind: 'clock', minute: Math.round(mod(hour(a.tag) + ix.dayStart * 60 - 30, 1440) / 15) * 15 % 1440 } as const,
               watch: { tag: b.tag, measure: 'total' as const },
             },

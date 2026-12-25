@@ -1,0 +1,158 @@
+<script lang="ts">
+  import { untrack } from 'svelte'
+  import { show } from '../core/insights'
+  import { token } from '../core/text'
+  import { dayOf } from '../core/time'
+  import type { Tracker } from '../core/types'
+  import { cue } from '../inputs/feedback.svelte'
+  import { controlFor } from '../inputs/registry'
+  import type { Answer } from '../inputs/shared'
+  import { write } from '../state/actions'
+  import { answer } from '../state/asks.svelte'
+  import { clock } from '../state/clock.svelte'
+  import { store } from '../state/store.svelte'
+  import { ui } from '../ui/ui.svelte'
+
+  /** Everything that is not a stopwatch. Double width puts the control itself on the board. */
+  let { tracker, size = 1, row = false }: { tracker: Tracker; size?: 1 | 2; row?: boolean } = $props()
+
+  const today = $derived(dayOf(clock.minute, undefined, store.settings.dayStart))
+  const samples = $derived(store.ix.of(tracker.tag).filter((s) => s.day === today))
+  const now = $derived.by(() => {
+    if (tracker.type === 'form') return tracker.items?.length ? `${tracker.items.length} questions` : 'No questions yet'
+    if (tracker.type === 'text') return samples.length ? `${samples.length} today` : ''
+    if (!samples.length) return tracker.formula ? '' : ''
+    if (tracker.type === 'choice') return samples.at(-1)!.word ?? ''
+    if (tracker.type === 'yesno') return samples.at(-1)!.value ? 'Yes' : 'No'
+    if (tracker.type === 'tick') return `${samples.reduce((a, s) => a + s.value, 0)} today`
+    return show(store.ix, tracker.tag, store.ix.daily(tracker.tag).get(today) ?? samples.at(-1)!.value)
+  })
+  const computed = $derived(tracker.formula ? store.ix.daily(tracker.tag).get(today) : undefined)
+  const embedded = $derived(size === 2 && !row && !['form', 'text', 'tick'].includes(tracker.type) && !tracker.formula)
+
+  let value = $state<Answer>(null)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const usual = untrack(() => store.ix.usual(tracker.tag))
+  /** On the board there is no save button: a value that has settled is kept, and can be undone. */
+  function settle(v: Answer) {
+    value = v
+    clearTimeout(timer)
+    if (v === null) return
+    timer = setTimeout(() => {
+      answer({}, { [tracker.tag]: v })
+      value = null
+    }, 1400)
+  }
+  function tap() {
+    if (tracker.formula) ui.show({ kind: 'tracker', tag: tracker.tag })
+    else if (tracker.type === 'tick') {
+      write(token(tracker.tag))
+      cue('up')
+    } else ui.show({ kind: 'ask', tags: tracker.type === 'form' ? (tracker.items ?? []) : [tracker.tag], title: tracker.label })
+  }
+</script>
+
+{#if embedded}
+  {const View = $derived(controlFor(tracker).view)}
+  <article class={['tile', 'wide', { settling: value !== null }]} style:--c="var(--{tracker.colour})">
+    <button type="button" class="row spread title" onclick={() => ui.show({ kind: 'tracker', tag: tracker.tag })}>
+      <span class="cut"><span aria-hidden="true">{tracker.emoji}</span> <b>{tracker.label}</b></span><span class="num dim small">{now}</span>
+    </button>
+    <View {tracker} {value} {usual} set={settle} />
+    <i class="wait"></i>
+  </article>
+{:else}
+  <div class={['tile', { wide: size === 2, row }]} style:--c="var(--{tracker.colour})">
+    <button type="button" class="main" onclick={tap}>
+      <span class="emoji" aria-hidden="true">{tracker.emoji}</span>
+      <b class="cut">{tracker.label}</b>
+      <small class="dim num cut">{computed !== undefined ? show(store.ix, tracker.tag, computed) : now || ' '}</small>
+    </button>
+    <button type="button" class="edit" aria-label="{tracker.label}, details" onclick={() => ui.show({ kind: 'tracker', tag: tracker.tag })}><i></i><i></i><i></i></button>
+  </div>
+{/if}
+
+<style>
+  .tile {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--r);
+    background: var(--card);
+    box-shadow: inset 4px 0 var(--c);
+    min-width: 0;
+  }
+  .wide {
+    grid-column: span 2;
+  }
+  article {
+    padding: 6px 14px 12px 16px;
+  }
+  .title {
+    width: 100%;
+    min-height: 40px;
+  }
+  .main {
+    width: 100%;
+    min-height: 96px;
+    height: 100%;
+    padding: 12px 12px 10px 16px;
+    display: grid;
+    align-content: space-between;
+    text-align: left;
+  }
+  .main:active {
+    background: color-mix(in oklab, var(--c) 24%, var(--card));
+  }
+  .emoji {
+    font-size: 1.6rem;
+    line-height: 1.2;
+  }
+  small {
+    font-size: 0.86rem;
+  }
+  .edit {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 40px;
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+  }
+  .edit i {
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--dim);
+  }
+  .row .main {
+    min-height: 52px;
+    grid-template-columns: 38px 1fr auto;
+    align-items: center;
+    padding-right: 48px;
+  }
+  .row .edit {
+    height: 52px;
+  }
+  .tile.row {
+    display: block;
+    grid-column: 1 / -1;
+    border-radius: 10px;
+  }
+  .wait {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 100%;
+    background: var(--c);
+    scale: 0 1;
+    transform-origin: left;
+  }
+  .settling .wait {
+    scale: 1 1;
+    transition: scale 1.4s linear;
+  }
+</style>

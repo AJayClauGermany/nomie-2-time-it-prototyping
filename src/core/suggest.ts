@@ -78,17 +78,26 @@ export function suggest(text: string, trackers: Tracker[]): Suggestion[] {
     if (!/^([;!?\n]+|[.,]|and then|then|but|and)$/i.test(part) && part.trim()) clauses.push({ text: part, at })
     at += part.length
   }
+  const names = (t: Tracker) => [t.label, t.tag.replaceAll('_', ' '), ...(t.words ?? [])].filter((w) => w.length > 1)
+  const like = (words: string[]) => new RegExp(String.raw`(?<![\p{L}\p{N}#@+_])(?:${[...new Set(words)].sort((a, b) => b.length - a.length).map((n) => escape(n) + '(?:s|es)?').join('|')})(?![\p{L}\p{N}_])`, 'iu')
+  const all = like(trackers.flatMap(names).concat('\u0000'))
   for (const t of trackers) {
     if (taken.has(t.tag) || t.type === 'form' || t.formula) continue
-    const names = [t.label, t.tag.replaceAll('_', ' '), ...(t.words ?? [])].filter((w) => w.length > 1)
-    const pattern = new RegExp(String.raw`(?<![\p{L}\p{N}#@+_])(?:${[...new Set(names)].sort((a, b) => b.length - a.length).map((n) => escape(n) + '(?:s|es)?').join('|')})(?![\p{L}\p{N}_])`, 'iu')
+    const pattern = like(names(t))
     for (const c of clauses) {
       const hit = pattern.exec(c.text)
       if (!hit) continue
-      const found = valueIn(c.text, hit, t)
+      let found = valueIn(c.text, hit, t)
+      let to = c.at + c.text.trimEnd().length
+      const next = clauses[clauses.indexOf(c) + 1]
+      if (!found && t.type === 'timer' && next && !all.test(next.text) && length(next.text)) {
+        // "Slept badly, about six hours": a length on its own belongs to what came before it.
+        found = valueIn(next.text, hit, t)
+        to = next.at + next.text.trimEnd().length
+      }
       if (!found) continue
       const lead = c.text.length - c.text.trimStart().length
-      out.push({ tag: t.tag, from: c.at + lead, to: c.at + c.text.trimEnd().length, ...found })
+      out.push({ tag: t.tag, from: c.at + lead, to, ...found })
       break
     }
   }

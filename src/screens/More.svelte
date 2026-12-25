@@ -1,0 +1,32 @@
+<script lang="ts">
+  import type { Component } from 'svelte'
+  import Data from '../more/Data.svelte'
+  import Settings from '../more/Settings.svelte'
+  import { route } from '../state/route.svelte'
+  import Icon, { type IconName } from '../ui/Icon.svelte'
+  const parts: { id: string; name: string; about: string; icon: IconName; view: Component }[] = [
+    { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'share', view: Data },
+    { id: 'settings', name: 'Settings', about: 'Clock, start of the day, places', icon: 'gear', view: Settings },
+  ]
+  const part = $derived(parts.find((p) => p.id === route.parts[1]))
+</script>
+
+{#if part}
+  {const View = $derived(part.view)}
+  <header class="row"><a class="chip" href="#/more" aria-label="Back"><Icon name="left" size={18} /></a><h1>{part.name}</h1></header>
+  <View />
+{:else}
+  <h1>More</h1>
+  {#each parts as p (p.id)}
+    <a class="card row item" href="#/more/{p.id}"><Icon name={p.icon} size={24} /><span class="grow"><b>{p.name}</b><br /><span class="small dim">{p.about}</span></span><Icon name="right" size={18} /></a>
+  {/each}
+  <a class="card row item" href="#/lab"><Icon name="lab" size={24} /><span class="grow"><b>Lab</b><br /><span class="small dim">Compare ideas, travel in time, test this browser</span></span><Icon name="right" size={18} /></a>
+{/if}
+
+<style>
+  .item {
+    color: inherit;
+    text-decoration: none;
+    gap: 14px;
+  }
+</style>

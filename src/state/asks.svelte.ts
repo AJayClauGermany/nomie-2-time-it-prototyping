@@ -1,0 +1,110 @@
+import { SvelteSet } from 'svelte/reactivity'
+import { DAY, MIN } from '../core/time'
+import { prose, token, tokens } from '../core/text'
+import type { Answer } from '../inputs/shared'
+import type { Mark, Span, Tracker } from '../core/types'
+import { newId } from '../core/id'
+import { offsetAt } from '../core/time'
+import { lab } from '../lab/experiments.svelte'
+import { ui } from '../ui/ui.svelte'
+import { clock } from './clock.svelte'
+import { mark, start, stop } from './actions'
+import { store } from './store.svelte'
+import { say } from './toast.svelte'
+
+export type Answers = Record<string, Answer>
+
+/** Answers as text, which is all that is stored. Words come first, so a note reads like one. */
+export function answersToText(answers: Answers): string {
+  const words: string[] = []
+  const values: string[] = []
+  for (const [tag, v] of Object.entries(answers)) {
+    if (v === null || v === '') continue
+    if (store.tracker(tag).type === 'text') words.push(`${String(v).trim()} #${tag}`)
+    else values.push(token(tag, v))
+  }
+  return [...words, values.join(' ')].filter(Boolean).join('\n')
+}
+
+/** The other way round, to change answers later with the same controls. */
+export function textToAnswers(text: string): Answers {
+  const out: Answers = {}
+  for (const line of text.split('\n')) {
+    for (const t of tokens(line)) {
+      if (t.type !== 'tracker') continue
+      const v = t.value
+      out[t.name] = v.kind === 'number' ? v.n : v.kind === 'word' ? v.word : v.kind === 'length' ? v.ms : store.tracker(t.name).type === 'text' ? prose(line) : 1
+    }
+  }
+  return out
+}
+
+const known = (tags: string[] | undefined) => (tags ?? []).filter((t) => store.byTag.has(t))
+const has = (span: string, m: Mark) => (store.ix.bySpan.get(span) ?? []).some((n) => n.mark === m)
+
+export interface Waiting {
+  span: Span
+  tracker: Tracker
+  mark: 'start' | 'end'
+  tags: string[]
+}
+
+class Asks {
+  /** Questions nobody has answered or skipped yet. They wait a day, then go quietly. */
+  waiting: Waiting[] = $derived.by(() => {
+    const out: Waiting[] = []
+    for (const span of store.ix.spans.toReversed()) {
+      const tracker = store.byTag.get(span.tag)
+      if (!tracker?.ask || span.by) continue
+      if (span.end !== undefined) {
+        const tags = known(tracker.ask.end)
+        if (clock.minute - span.end < DAY && tags.length && !has(span.id, 'end')) out.push({ span, tracker, mark: 'end', tags })
+      } else {
+        const tags = known(tracker.ask.start)
+        if (clock.minute - span.start < 30 * MIN && tags.length && !has(span.id, 'start')) out.push({ span, tracker, mark: 'start', tags })
+      }
+    }
+    return out
+  })
+  /** The latest lap, while nobody has said what was in it. */
+  lap(span: Span) {
+    const tags = known(store.byTag.get(span.tag)?.ask?.lap)
+    const last = (store.ix.bySpan.get(span.id) ?? []).findLast((n) => n.mark === 'lap')
+    return tags.length && last && !last.text && !skipped.has(last.id) ? { note: last, tags } : undefined
+  }
+}
+export const asks = new Asks()
+/** Laps left without answers on purpose. Kept in memory: the empty lap itself is the record. */
+const skipped = new SvelteSet<string>()
+export const skipLap = (id: string) => skipped.add(id)
+
+export function answer(w: { span?: string; mark?: Mark; note?: string }, answers: Answers) {
+  const text = answersToText(answers)
+  const undo = store.step(() => {
+    if (w.note) store.put('note', w.note, { text })
+    else if (w.span) {
+      const s = store.get('span', w.span)
+      if (!s) return
+      const at = w.mark === 'end' ? (s.end ?? clock.now()) : w.mark === 'start' ? s.start : clock.now()
+      if (w.mark) mark(w.span, w.mark, text, at)
+      else store.put('note', newId(at), { at, off: offsetAt(at), text, span: w.span })
+    } else if (text) {
+      const at = clock.now()
+      store.put('note', newId(at), { at, off: offsetAt(at), text })
+    }
+  })
+  if (text) say('Saved', undo)
+}
+
+/** Start and stop as a person does it, followed by whatever that timer asks. */
+export function begin(tag: string, at?: number) {
+  const id = start(tag, { at })
+  const tags = known(store.byTag.get(tag)?.ask?.start)
+  if (tags.length && lab.pick('stop') === 'sheet' && !has(id, 'start')) ui.show({ kind: 'ask', tags, title: `Before ${store.tracker(tag).label.toLowerCase()}`, span: id, mark: 'start' })
+  return id
+}
+export function finish(span: Span) {
+  stop(span.id)
+  const tags = known(store.byTag.get(span.tag)?.ask?.end)
+  if (tags.length && lab.pick('stop') === 'sheet' && !has(span.id, 'end')) ui.show({ kind: 'ask', tags, title: `How was ${store.tracker(span.tag).label.toLowerCase()}?`, span: span.id, mark: 'end' })
+}

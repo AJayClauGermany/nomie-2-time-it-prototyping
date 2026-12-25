@@ -30,6 +30,10 @@ class Clock {
       document.addEventListener('visibilitychange', () => this.#beat())
     }
   }
+  /** Shows something that was just recorded without waiting for the next second. */
+  touch() {
+    this.#beat()
+  }
   #beat() {
     const now = this.now()
     this.second = now

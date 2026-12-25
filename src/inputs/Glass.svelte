@@ -12,7 +12,7 @@
     <button type="button" aria-label={String(i + 1)} aria-pressed={i < n} onclick={() => (set(i + 1 === n ? i : i + 1), cue(i < n ? 'down' : 'up'))}>
       <svg viewBox="0 0 24 30" aria-hidden="true">
         <path d="M3 2h18l-2.4 26H5.4z" class="out" />
-        {#if i < n}<path d="M4.3 9h15.4L18.2 26.500H5.800z" class="in" />{/if}
+        {#if i < n}<path d="M4.3 9h15.4L18.2 26.5H5.8z" class="in" />{/if}
         {#if usual !== undefined && i + 1 === Math.round(usual)}<circle cx="12" cy="29" r="1" />{/if}
       </svg>
     </button>

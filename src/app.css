@@ -173,6 +173,10 @@
   .button:active {
     filter: brightness(0.93);
   }
+  a.chip {
+    color: inherit;
+    text-decoration: none;
+  }
   .chip {
     display: inline-flex;
     align-items: center;

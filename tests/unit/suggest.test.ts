@@ -7,6 +7,7 @@ const say = (text: string) => suggest(text, trackers).map((s) => s.token)
 describe('what people say', () => {
   it.each([
     ['I slept seven hours', ['#sleep(7:00:00)']],
+    ['Slept badly, about 6 hours, two coffees and felt great', ['#sleep(6:00:00)', '#coffee(2)', '#mood(5)']],
     ['slept for seven and a half hours and felt great', ['#sleep(7:30:00)', '#mood(5)']],
     ['Slept 6 hours 20 minutes, two coffees, mood was a four', ['#sleep(6:20:00)', '#coffee(2)', '#mood(4)']],
     ['had a coffee', ['#coffee(1)']],

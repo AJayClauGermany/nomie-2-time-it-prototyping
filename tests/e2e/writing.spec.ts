@@ -1,0 +1,85 @@
+import { atTime, button, expect, madeUp, open, test } from './app'
+
+test('plain words become values, once accepted', async ({ page }) => {
+  await atTime(page)
+  await madeUp(page, 3)
+  await open(page)
+  await page.getByRole('textbox', { name: 'Note' }).fill('Slept about 7 hours, two coffees')
+  await button(page, '😴 Sleep 7 h').click()
+  await button(page, '☕ Coffee 2').click()
+  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('Slept about 7 hours, two coffees #sleep(7h) #coffee(2)')
+  await button(page, 'Save').click()
+  const today = page.getByRole('list').last()
+  await expect(today.getByRole('button', { name: /Sleep 7 h/ })).toBeVisible()
+  await expect(today.getByText('Coffee 2')).toBeVisible()
+})
+
+test('a tag brings up its own control', async ({ page }) => {
+  await madeUp(page, 3)
+  await open(page)
+  await page.getByRole('textbox', { name: 'Note' }).pressSequentially('Long walk #moo')
+  await page.keyboard.press('Enter')
+  await page.getByRole('radio', { name: '4' }).click()
+  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('Long walk #mood(4) ')
+})
+
+test('a new tag can be made while writing', async ({ page }) => {
+  await open(page)
+  await page.getByRole('textbox', { name: 'Note' }).pressSequentially('#guitar')
+  await page.getByRole('option', { name: 'New: guitar' }).click()
+  await button(page, 'Save').click()
+  await expect(page.getByText('• Guitar')).toBeVisible()
+})
+
+test('Markdown works, and nothing written can run', async ({ page }) => {
+  await open(page)
+  await page.getByRole('textbox', { name: 'Note' }).fill('# Plans\n- [ ] call **mum**\n- [x] tea\n<img src=x onerror=alert(1)> [x](javascript:alert(1)) https://example.com/a')
+  await button(page, 'Save').click()
+  const box = page.getByRole('checkbox', { name: 'Done' }).first()
+  await box.check()
+  await page.reload()
+  await expect(box).toBeChecked()
+  await expect(page.getByText('<img src=x onerror=alert(1)>')).toBeVisible()
+  await expect(page.locator('a[href^="javascript"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'example.com/a' })).toHaveAttribute('rel', 'noopener noreferrer')
+})
+
+test('a picture loses what is hidden in it', async ({ page }) => {
+  await open(page)
+  // A real JPEG with a note in its header, where cameras put the place it was taken.
+  const jpeg = await page.evaluate(async () => {
+    const c = Object.assign(document.createElement('canvas'), { width: 400, height: 300 })
+    c.getContext('2d')!.fillRect(0, 0, 200, 300)
+    const b = new Uint8Array(await (await new Promise<Blob>((r) => c.toBlob((x) => r(x!), 'image/jpeg'))).arrayBuffer())
+    const secret = new TextEncoder().encode('GPS 52.5200 13.4050')
+    return [...b.slice(0, 2), 0xff, 0xfe, 0, secret.length + 2, ...secret, ...b.slice(2)]
+  })
+  await page.getByLabel('Add a picture').setInputFiles({ name: 'a.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) })
+  await button(page, 'Save').click()
+  await expect(page.getByAltText('Attached')).toBeVisible()
+  const stored = await page.evaluate(
+    () =>
+      new Promise<string>((ok) => {
+        const r = indexedDB.open('time-it')
+        r.onsuccess = () => {
+          const g = r.result.transaction('blobs').objectStore('blobs').getAll()
+          g.onsuccess = () => ok(new TextDecoder('latin1').decode(g.result[0].data))
+        }
+      }),
+  )
+  expect(stored.length).toBeGreaterThan(500)
+  expect(stored).not.toContain('GPS')
+})
+
+test('a voice note is recorded, kept and can be played', async ({ page }) => {
+  await open(page)
+  await button(page, 'Record').click()
+  await expect(page.getByText('0:01')).toBeVisible()
+  await button(page, 'Stop recording').click()
+  await page.getByRole('textbox', { name: 'Note' }).fill('Said it out loud')
+  await button(page, 'Save').click()
+  await page.reload()
+  const audio = page.locator('audio')
+  await expect(audio).toBeVisible()
+  expect(await audio.evaluate(async (a: HTMLAudioElement) => (await a.play(), await new Promise((r) => setTimeout(r, 300)), a.currentTime))).toBeGreaterThan(0)
+})

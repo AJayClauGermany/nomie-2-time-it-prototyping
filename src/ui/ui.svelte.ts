@@ -1,0 +1,24 @@
+import type { Mark, TrackerType } from '../core/types'
+
+/** The one sheet that can be open. */
+export type SheetState =
+  | { kind: 'ask'; tags: string[]; title: string; span?: string; mark?: Mark; note?: string }
+  | { kind: 'span'; id: string }
+  | { kind: 'note'; id: string }
+  | { kind: 'tracker'; tag?: string; type?: TrackerType }
+  | { kind: 'library' }
+  | { kind: 'nudge'; id?: string; from?: Record<string, unknown> }
+
+class Ui {
+  sheet = $state.raw<SheetState | null>(null)
+  /** Text to put into the composer, from a link or a prompt. */
+  draft = $state('')
+  /** Which thing Now is scrolled to, after starting it elsewhere. */
+  show(sheet: SheetState) {
+    this.sheet = sheet
+  }
+  close() {
+    this.sheet = null
+  }
+}
+export const ui = new Ui()

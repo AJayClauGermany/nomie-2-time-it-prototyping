@@ -22,6 +22,7 @@ export function start(tag: string, options: { at?: number; by?: string; quiet?: 
   const id = newId(at)
   const lane = store.byTag.get(tag)?.lane
   const stopped: string[] = []
+  clock.touch()
   const undo = store.step(() => {
     if (lane) {
       for (const s of store.running) {
@@ -41,6 +42,7 @@ export function stop(id: string, options: { at?: number; quiet?: boolean } = {})
   const s = store.get('span', id)
   if (!s || s.end !== undefined) return
   const at = Math.max(s.start, options.at ?? clock.now())
+  clock.touch()
   const undo = store.step(() => store.put('span', id, { end: at, endOff: offsetAt(at) }))
   if (!options.quiet) say(`${store.tracker(s.tag).label} stopped`, undo)
 }
@@ -49,6 +51,7 @@ export function mark(id: string, kind: Mark, text = '', at = clock.now()): strin
   const s = store.get('span', id)
   if (!s) return ''
   const note = newId(at)
+  clock.touch()
   store.put('note', note, { ...here(at), text, span: id, mark: kind })
   return note
 }

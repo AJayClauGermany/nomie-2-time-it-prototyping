@@ -46,6 +46,8 @@ async function run<T>(store: StoreName, mode: IDBTransactionMode, work: (s: IDBO
   return new Promise((resolve, reject) => {
     const tx = db.transaction(store, mode)
     const r = work(tx.objectStore(store))
+    // Without this it ends when nothing more is asked of it, which can be after the page was closed.
+    if (mode === 'readwrite') tx.commit()
     tx.oncomplete = () => resolve(r ? r.result : undefined)
     tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('The storage refused a change.'))
   })

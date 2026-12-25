@@ -1,0 +1,188 @@
+<script lang="ts">
+  import { untrack, type Component } from 'svelte'
+  import LabPanel from './lab/LabPanel.svelte'
+  import { badge } from './platform/device.svelte'
+  import { offline } from './platform/offline.svelte'
+  import { follow, shared } from './state/links'
+  import { route } from './state/route.svelte'
+  import { store } from './state/store.svelte'
+  import Icon, { type IconName } from './ui/Icon.svelte'
+  import AskSheet from './ui/AskSheet.svelte'
+  import Library from './ui/Library.svelte'
+  import NoteSheet from './ui/NoteSheet.svelte'
+  import NudgeSheet from './ui/NudgeSheet.svelte'
+  import Sheet from './ui/Sheet.svelte'
+  import SpanSheet from './ui/SpanSheet.svelte'
+  import Toast from './ui/Toast.svelte'
+  import TrackerSheet from './ui/TrackerSheet.svelte'
+  import { ui } from './ui/ui.svelte'
+  import Days from './screens/Days.svelte'
+  import Insights from './screens/Insights.svelte'
+  import Lab from './screens/Lab.svelte'
+  import More from './screens/More.svelte'
+  import Night from './screens/Night.svelte'
+  import Now from './screens/Now.svelte'
+  import Theme from './screens/Theme.svelte'
+
+  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab }
+  const tabs: [string, string, IconName][] = [['now', 'Now', 'now'], ['days', 'Days', 'days'], ['insights', 'Insights', 'insights'], ['theme', 'Theme', 'theme'], ['more', 'More', 'more']]
+  const Screen = $derived(screens[route.screen] ?? Now)
+  const title = $derived.by(() => {
+    const s = ui.sheet
+    if (!s) return ''
+    if (s.kind === 'ask') return s.title
+    if (s.kind === 'span') {
+      const span = store.get('span', s.id)
+      const t = span && store.tracker(span.tag)
+      return t ? `${t.emoji} ${t.label}` : 'Stopwatch'
+    }
+    if (s.kind === 'tracker') return s.tag ? store.tracker(s.tag).label : 'New'
+    return { note: 'Note', library: 'Add to Now', nudge: 'Something to try' }[s.kind]
+  })
+  shared()
+  $effect(() => {
+    if (route.screen !== 'do') return
+    const { parts, query } = route
+    // Replaced, so that going back does not do it again.
+    history.replaceState(null, '', '#/now')
+    dispatchEvent(new HashChangeEvent('hashchange'))
+    untrack(() => follow(parts, query))
+  })
+  $effect(() => badge(store.running.length))
+  $effect(() => {
+    const c = store.settings.colours
+    if (c === 'auto') delete document.documentElement.dataset.colours
+    else document.documentElement.dataset.colours = c
+  })
+</script>
+
+{#if route.screen === 'night' && route.parts[1]}
+  <Night id={route.parts[1]} />
+{:else}
+  <div class="app">
+    <nav aria-label="Main">
+      {#each tabs as [id, name, icon] (id)}<a href="#/{id}" aria-current={route.screen === id ? 'page' : undefined}><Icon name={icon} size={22} /><span>{name}</span></a>{/each}
+    </nav>
+    <main><Screen /></main>
+  </div>
+  <LabPanel />
+{/if}
+
+{#if ui.sheet}
+  {const s = ui.sheet}
+  {#key s}
+    <Sheet {title} onclose={() => ui.sheet === s && ui.close()}>
+      {#if s.kind === 'ask'}<AskSheet ask={s} />
+      {:else if s.kind === 'span'}<SpanSheet id={s.id} />
+      {:else if s.kind === 'note'}<NoteSheet id={s.id} />
+      {:else if s.kind === 'library'}<Library />
+      {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
+      {:else}<TrackerSheet tag={s.tag} type={s.type} />{/if}
+    </Sheet>
+  {/key}
+{/if}
+<Toast />
+{#if offline.fresh && route.screen !== 'night'}<button type="button" class="fresh" onclick={() => offline.update()}>A new version is ready. Load it</button>{/if}
+{#if store.failed}<div class="failed" role="alert">{store.failed}</div>{/if}
+
+<style>
+  .app {
+    min-height: 100dvh;
+    display: grid;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: min(100%, 720px);
+    min-width: 0;
+    margin: 0 auto;
+    padding: calc(12px + var(--safe-t)) 14px calc(var(--bar) + var(--safe-b) + 8px);
+  }
+  /* Room for the Lab button. */
+  main > :global(:first-child) {
+    padding-right: 48px;
+    min-height: 40px;
+  }
+  nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    height: calc(var(--bar) + var(--safe-b));
+    padding-bottom: var(--safe-b);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+  }
+  a {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1px;
+    color: var(--dim);
+    text-decoration: none;
+    font-size: 0.74rem;
+  }
+  a[aria-current] {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .fresh {
+    position: fixed;
+    top: calc(8px + var(--safe-t));
+    left: 14px;
+    z-index: 6;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 22px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .failed {
+    position: fixed;
+    inset: auto 12px calc(var(--bar) + var(--safe-b) + 12px);
+    z-index: 30;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--warn);
+    color: var(--page);
+  }
+  :global(html:has(dialog[open])) {
+    overflow: hidden;
+  }
+  @media (min-width: 900px) {
+    .app {
+      grid-template-columns: 200px 1fr;
+    }
+    main {
+      padding: 26px 30px 14px;
+      width: min(100%, 880px);
+    }
+    nav {
+      position: sticky;
+      inset: 0 auto auto;
+      height: 100dvh;
+      grid-auto-flow: row;
+      grid-auto-rows: 48px;
+      align-content: start;
+      padding: 22px 10px;
+      border: 0;
+      border-right: 1px solid var(--line);
+    }
+    a {
+      grid-auto-flow: column;
+      justify-content: start;
+      align-items: center;
+      gap: 12px;
+      padding: 0 14px;
+      border-radius: 12px;
+      font-size: 1rem;
+    }
+    a[aria-current] {
+      background: var(--sunk);
+    }
+  }
+</style>
