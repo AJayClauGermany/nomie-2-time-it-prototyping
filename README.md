@@ -1,0 +1,55 @@
+# Time It, prototype
+
+A place to find out what Time It should be: stopwatches first, habit tracking around them, and everything on your own device. It is meant to be thrown away. What was learned is in [docs/FINDINGS.md](docs/FINDINGS.md).
+
+It is a static site without a server, an account or a UI framework. Svelte is the only library in the page, plus a QR code reader that loads when a browser has none.
+
+## Try it
+
+1. Start with **Sleep**. Press Start, put the phone away, press Stop in the morning.
+2. To see the rest without waiting a month, open the lab (the flask, or **More → Lab**) → **Time and data** → **30 days**. That can be undone.
+3. The flask is on every screen. It switches that screen to another way of doing the same thing, and lets you say which works. **Lab → Compare** collects your answers, and copies them as text.
+
+| Where                 | What to look at                                                                   |
+| --------------------- | --------------------------------------------------------------------------------- |
+| **Now**               | Timers with start, lap, pause and stop. Questions before, at each lap and after    |
+| The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures. Type “two coffees”  |
+| **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
+| **Theme**             | A direction for a season instead of goals, with small things to try                |
+| **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay             |
+| **More → Plugins**    | Code from others that cannot reach the internet or your notes                      |
+| **More → Assistants** | Off. AI that sees only what you allow                                              |
+| **Lab → Controls**    | 16 ways to enter a value                                                           |
+| **Lab → This browser** | What this device can do. Worth copying from an iPhone                             |
+
+## Publish
+
+Merge to `main` with **Settings → Pages → Source** set to **GitHub Actions**. The workflow does the rest.
+
+## Work on it
+
+Needs Node.js 22.
+
+```bash
+npm ci
+npm run dev
+```
+
+| Command              | Does                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------- |
+| `npm run check`      | Types                                                                                       |
+| `npm test`           | Logic, with random histories for merging and made-up lives for insights                     |
+| `npm run e2e`        | The built app in Chromium, including two devices, a filmed QR code and hostile plugins       |
+| `npm run e2e:webkit` | The built app in WebKitGTK, which Tauri uses on Linux. Needs `webkit2gtk-driver` and `xvfb` |
+| `npm run relay`      | Your own Time It on port 8787: the app, and a mailbox for your devices that cannot read it  |
+
+Run `npm run build` before the last three.
+
+| Folder         | Contains                                                                        |
+| -------------- | ------------------------------------------------------------------------------- |
+| `src/core`     | Logic without a browser. The part worth keeping, or worth porting to Rust       |
+| `src/platform` | Everything that touches the browser: storage, crypto, microphone, camera, WebRTC |
+| `src/state`    | What is on screen follows from this                                             |
+| `src/inputs`   | One file for each way to enter a value                                          |
+| `src/lab`      | Experiments, the time machine, and tests of the browser                         |
+| `relay`        | The optional server, one file without dependencies                              |

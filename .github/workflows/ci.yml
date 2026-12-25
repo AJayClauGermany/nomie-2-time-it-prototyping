@@ -1,0 +1,75 @@
+name: Check and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run build
+      - run: npx playwright test --shard ${{ matrix.shard }}/2
+
+  # The engine behind Tauri on Linux, and the closest to Safari that runs here.
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      # Renamed in newer versions of Ubuntu.
+      - run: |
+          sudo apt-get update -q
+          driver=$(apt-cache show webkitgtk-webdriver >/dev/null 2>&1 && echo webkitgtk-webdriver || echo webkit2gtk-driver)
+          sudo apt-get install -yq "$driver" libwebkit2gtk-4.1-0 xvfb fonts-noto-color-emoji
+      - run: npm ci
+      - run: npm run build
+      - run: npm run e2e:webkit
+
+  # Settings → Pages → Source has to be "GitHub Actions" once, by hand.
+  publish:
+    needs: [check, browser, webkit]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { pages: write, id-token: write }
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,336 @@
+<script lang="ts">
+  import { onDestroy, untrack } from 'svelte'
+  import { suggest, type Suggestion } from '../core/suggest'
+  import { token, tokens, toTag } from '../core/text'
+  import { clock as clockText, human, minuteOf, offsetAt } from '../core/time'
+  import { controlFor } from '../inputs/registry'
+  import { lab } from '../lab/experiments.svelte'
+  import { dropBlob } from '../platform/db'
+  import { load, save } from '../platform/local'
+  import { canRecord, keepPicture, record, rescue, type Kept, type Recording } from '../platform/media'
+  import { here } from '../platform/place'
+  import { canListen, listen } from '../platform/speech'
+  import { write } from '../state/actions'
+  import { clock } from '../state/clock.svelte'
+  import { store } from '../state/store.svelte'
+  import { say } from '../state/toast.svelte'
+  import Icon from '../ui/Icon.svelte'
+  import { ui } from '../ui/ui.svelte'
+
+  /** One place for anything: words, #values, a voice, a picture. `span` ties it to a stopwatch. */
+  let { span, placeholder = 'What’s going on?', onsaved }: { span?: string; placeholder?: string; onsaved?: () => void } = $props()
+
+  let text = $state('')
+  let el = $state<HTMLTextAreaElement>()
+  let caret = $state(0)
+  let media = $state<Kept[]>([])
+  let at = $state('')
+  let showTime = $state(false)
+  /** undefined: not chosen, so time decides. null: chosen to stand alone. */
+  let chosen = $state<string | null | undefined>()
+  let pick = $state(0)
+  let rec = $state.raw<Recording | null>(null)
+  let level = $state(0)
+  let seconds = $state(0)
+  let unlisten: (() => void) | undefined
+  let refused = $state<string[]>([])
+
+  $effect(() => {
+    if (!ui.draft || span) return
+    text = ui.draft
+    ui.draft = ''
+    el?.focus()
+  })
+
+  // Phones close apps in the background without asking. What was being written is still there afterwards.
+  if (!untrack(() => span)) {
+    const old = load<{ text: string; media: Kept[] } | null>('draft', null)
+    if (old) {
+      text = old.text
+      media = old.media
+    }
+    $effect(() => save('draft', text || media.length ? { text, media } : undefined))
+    void rescue().then((k) => {
+      if (!k) return
+      media.push(k)
+      say('Your recording was cut off. This much is left')
+    })
+  }
+  onDestroy(() => {
+    unlisten?.()
+    rec?.leave()
+  })
+
+  const attach = $derived(lab.pick('attach') === 'ask' && !span && store.running.length > 0)
+  const target = $derived(span ?? (attach ? (chosen === undefined ? store.running[0]?.id : (chosen ?? undefined)) : undefined))
+
+  // What is being typed right now: `#mo`, `@sa`, `+ho`.
+  const typing = $derived(/(?:^|[\s(])([#@+])([\p{L}\p{N}_]*)$/u.exec(text.slice(0, caret)))
+  // The caret is in or right behind a value: show the control for it.
+  const under = $derived.by(() => {
+    const t = tokens(text).find((t) => t.type === 'tracker' && caret > t.from && caret <= t.to)
+    const tr = t && store.byTag.get(t.name)
+    return t && tr && !['timer', 'tick', 'text', 'form'].includes(tr.type) ? { token: t, tracker: tr } : undefined
+  })
+  const options = $derived.by(() => {
+    if (!typing) return []
+    const [, sign, word] = typing
+    const w = word.toLowerCase()
+    // Written out in full: the control for it is more useful than its name.
+    if (under && under.token.name === w) return []
+    if (sign === '#') {
+      const list = store.trackers.filter((t) => !w || t.tag.includes(w) || t.label.toLowerCase().includes(w)).sort((a, b) => store.ix.of(b.tag).length - store.ix.of(a.tag).length)
+      const out = list.slice(0, 6).map((t) => ({ key: t.tag, name: `${t.emoji} ${t.label}`, put: t.tag, make: false }))
+      if (w && !store.byTag.has(w)) out.push({ key: `+${w}`, name: `New: ${w}`, put: toTag(w), make: true })
+      return out
+    }
+    const known = sign === '@' ? store.ix.people : store.ix.contexts
+    return [...known.keys()].filter((n) => n.includes(w)).sort((a, b) => known.get(b)!.length - known.get(a)!.length).slice(0, 6).map((n) => ({ key: n, name: n, put: n, make: false }))
+  })
+  const found = $derived(text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
+
+  function put(o: (typeof options)[number]) {
+    if (!typing) return
+    const from = caret - typing[2].length
+    if (o.make) store.put('tracker', o.put, { tag: o.put, label: o.put.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()), emoji: '•', colour: 'blue', type: 'tick' })
+    const rest = text.slice(caret)
+    text = text.slice(0, from) + o.put + (rest.startsWith(' ') ? '' : ' ') + rest
+    place(from + o.put.length)
+  }
+  function place(n: number) {
+    caret = n
+    queueMicrotask(() => {
+      el?.focus()
+      el?.setSelectionRange(n, n)
+    })
+  }
+  /** Browsers jump to the end when text is set by code. Until the person moves the caret again, ours counts. */
+  let ours = false
+  const moved = (e: { currentTarget: HTMLTextAreaElement }) => {
+    if (!ours) caret = e.currentTarget.selectionStart
+  }
+  function setValue(v: number | string | null) {
+    if (!under) return
+    ours = true
+    const { token: t } = under
+    const next = token(t.name, v)
+    text = text.slice(0, t.from) + next + text.slice(t.to)
+    caret = t.from + next.length
+  }
+  function accept(s: Suggestion) {
+    const t = store.tracker(s.tag)
+    // A length belongs to a stopwatch, so it becomes a stretch of time that ended just now.
+    const add = s.ms ? token(s.tag, human(s.ms).replace(' h', 'h').replace(' min', 'm')) : s.token
+    text = `${text.trimEnd()} ${add}`
+    if (t.type === 'text') refused.push(s.tag)
+  }
+
+  async function send() {
+    if (!text.trim() && !media.length) return
+    const when = at ? new Date(at).getTime() : undefined
+    const body = { text, media: $state.snapshot(media) }
+    const place = store.settings.places ? await here() : null
+    for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), from: store.me.id, on: [store.me.id] })
+    write(body.text, { ...(when ? { at: when } : {}), ...(target ? { span: target } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
+    text = ''
+    media = []
+    at = ''
+    showTime = false
+    chosen = undefined
+    refused = []
+    lab.finish('write a note')
+    onsaved?.()
+  }
+
+  function remove(m: Kept) {
+    media = media.filter((x) => x !== m)
+    // The same picture may already be part of another note.
+    if (!store.get('media', m.id)) void dropBlob(m.id)
+  }
+  async function voice() {
+    if (rec) {
+      const r = rec
+      rec = null
+      unlisten?.()
+      const kept = await r.stop()
+      if (kept) media.push(kept)
+      el?.focus()
+      return
+    }
+    try {
+      const r = await record()
+      rec = r
+      const before = text
+      if (store.settings.listen && canListen()) unlisten = await listen((heard) => (text = `${before} ${heard}`.trim()))
+      const tick = () => {
+        if (rec !== r) return
+        level = r.level()
+        seconds = Math.floor((performance.now() - r.started) / 1000)
+        requestAnimationFrame(tick)
+      }
+      tick()
+    } catch (e) {
+      say(e instanceof DOMException && e.name === 'NotAllowedError' ? 'The microphone is not allowed. Change it in the browser’s site settings.' : 'No microphone found')
+    }
+  }
+  async function pictures(files: FileList | null | undefined) {
+    for (const f of files ?? []) {
+      if (!f.type.startsWith('image/')) continue
+      try {
+        media.push(await keepPicture(f))
+      } catch {
+        say(`${f.name} could not be read`)
+      }
+    }
+  }
+  const localNow = () => new Date(clock.now() + offsetAt(clock.now()) * 60_000).toISOString().slice(0, 16)
+
+  function keys(e: KeyboardEvent) {
+    ours = false
+    if (options.length && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(e.key) && !(e.key === 'Enter' && !typing?.[2])) {
+      e.preventDefault()
+      if (e.key === 'ArrowDown') pick = (pick + 1) % options.length
+      else if (e.key === 'ArrowUp') pick = (pick - 1 + options.length) % options.length
+      else put(options[Math.min(pick, options.length - 1)])
+    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault()
+      void send()
+    }
+  }
+</script>
+
+<div class="composer">
+  {#if options.length}
+    <div class="scroll opts" role="listbox" aria-label="Suggestions">
+      {#each options as o, i (o.key)}<button type="button" class={['chip', { on: i === Math.min(pick, options.length - 1) && !!typing?.[2] }]} role="option" aria-selected={i === pick} onpointerdown={(e) => e.preventDefault()} onclick={() => put(o)}>{o.name}</button>{/each}
+    </div>
+  {:else if under}
+    {const View = $derived(controlFor(under.tracker).view)}
+    <div class="under"><View tracker={under.tracker} value={under.token.value.kind === 'number' ? under.token.value.n : under.token.value.kind === 'word' ? under.token.value.word : null} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
+  {:else if found.length}
+    <div class="scroll opts" aria-label="Found in your words">
+      {#each found as s (s.tag)}
+        {const t = $derived(store.tracker(s.tag))}
+        <button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => accept(s)}><Icon name="plus" size={14} /> {t.emoji} {t.label} {s.ms ? human(s.ms) : t.type === 'yesno' ? (s.value ? 'yes' : 'no') : (t.type === 'text' ? '' : (s.value ?? ''))}</button>
+      {/each}
+    </div>
+  {/if}
+  {#if attach && (text || media.length || rec)}
+    <div class="scroll opts" role="radiogroup" aria-label="Belongs to">
+      {#each store.running as s (s.id)}<button type="button" class="chip" role="radio" aria-checked={target === s.id} onclick={() => (chosen = s.id)}>{store.tracker(s.tag).emoji} {store.tracker(s.tag).label}</button>{/each}
+      <button type="button" class="chip" role="radio" aria-checked={!target} onclick={() => (chosen = null)}>On its own</button>
+    </div>
+  {/if}
+  {#if media.length}
+    <div class="scroll opts">
+      {#each media as m (m.id)}
+        <button type="button" class="att" onclick={() => remove(m)} aria-label="Remove attachment">{#if m.thumb}<img src={m.thumb} alt="" />{:else}🎙️ {m.seconds} s{/if}<Icon name="x" size={14} /></button>
+      {/each}
+    </div>
+  {/if}
+  {#if showTime}
+    <input type="datetime-local" aria-label="When" bind:value={at} max={localNow()} />
+  {/if}
+  <div class="row line">
+    <label class="ic"><span class="sr">Add a picture</span><Icon name="camera" /><input class="sr" type="file" accept="image/*" multiple onchange={(e) => (void pictures(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
+    {#if canRecord()}
+      <button type="button" class={['ic', { rec: !!rec }]} style:--level={level} aria-label={rec ? 'Stop recording' : 'Record'} aria-pressed={!!rec} onclick={voice}><Icon name={rec ? 'stop' : 'mic'} /></button>
+    {/if}
+    <textarea
+      rows="1" bind:this={el} bind:value={text} {placeholder} aria-label="Note" enterkeyhint="enter" autocapitalize="sentences"
+      onfocus={() => !text && lab.begin('write a note')} onselectionchange={moved} oninput={(e) => ((ours = false), moved(e), (pick = 0))} onkeyup={moved} onpointerdown={() => (ours = false)} onclick={moved}
+      onkeydown={keys} onpaste={(e) => e.clipboardData?.files.length && (e.preventDefault(), void pictures(e.clipboardData.files))}
+    ></textarea>
+    {#if rec}<span class="num small">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
+    {:else if text.trim() || media.length}
+      <button type="button" class={['ic', { set: at }]} aria-label="Change the time{at ? `, now ${clockText(minuteOf(new Date(at).getTime()))}` : ''}" aria-expanded={showTime} onclick={() => ((showTime = !showTime), (at = showTime ? localNow() : ''))}><Icon name="clock" /></button>
+      <button type="button" class="ic go" aria-label="Save" onclick={send}><Icon name="send" /></button>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .composer {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .line {
+    gap: 2px;
+    align-items: flex-end;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--card);
+    padding: 1px 3px;
+  }
+  .line:focus-within {
+    border-color: var(--accent);
+  }
+  textarea {
+    border: 0;
+    background: none;
+    outline: 0;
+    max-height: 34dvh;
+    padding: 9px 6px;
+  }
+  .ic {
+    flex: none;
+    width: 42px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    color: var(--dim);
+    cursor: pointer;
+    border-radius: 21px;
+    position: relative;
+  }
+  .ic:focus-within {
+    outline: 2px solid var(--accent);
+  }
+  .go {
+    height: 40px;
+    width: 40px;
+    margin: 2px 0;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .set {
+    color: var(--accent);
+  }
+  .rec {
+    color: #fff;
+    background: #d3302f;
+    box-shadow: 0 0 0 calc(var(--level) * 16px) rgb(211 48 47 / 0.3);
+    z-index: 1;
+  }
+  .opts {
+    margin: 0 -2px;
+    padding: 2px;
+  }
+  .found {
+    background: color-mix(in oklab, var(--accent) 14%, var(--card));
+  }
+  .under {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--card);
+  }
+  .att {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 10px 4px 4px;
+    border-radius: 10px;
+    background: var(--sunk);
+  }
+  .att img {
+    height: 44px;
+    border-radius: 7px;
+  }
+  span.small {
+    align-self: center;
+    padding: 0 12px;
+  }
+</style>

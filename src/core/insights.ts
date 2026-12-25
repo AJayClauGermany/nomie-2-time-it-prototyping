@@ -1,0 +1,356 @@
+import type { Index } from './index'
+import type { Nudge } from './types'
+import { addDays, clock, dayOf, human, MIN, HOUR, medianMinute, minuteOf, mod, turnMinutes, weekday } from './time'
+import { life } from './span'
+import { adjust, mean, median, quantile, relation, shift } from './stats'
+
+/**
+ * Sentences about someone's own data. Rules they follow:
+ * - say what was seen and on how many days, never what caused it
+ * - stay silent rather than guess: pairs are corrected for how many were tried
+ * - offer something small to try, not a target to miss
+ */
+export interface Insight {
+  id: string
+  /** The sentence. */
+  text: string
+  /** How it was reached, in one line. */
+  basis: string
+  sure: 'early' | 'likely' | 'clear'
+  tags: string[]
+  chart?: 'nights' | 'length' | 'pair' | 'weekday' | 'laps' | 'hours' | 'around'
+  /** For pairs: B is taken this many days after A. */
+  lag?: number
+  offer?: Omit<Nudge, 'id' | 'since' | 'log'>
+}
+
+export interface Ahead {
+  text: string
+  have: number
+  need: number
+}
+
+export type Series = {
+  id: string
+  tag: string
+  name: string
+  days: Map<string, number>
+  show: (n: number) => string
+  time?: boolean
+  /** For times of day: the clock time that 0 stands for. */
+  mid?: number
+}
+
+const isTimerWithSpans = (ix: Index, tag: string) => ix.of(tag).some((s) => s.span)
+
+export function show(ix: Index, tag: string, value: number): string {
+  if (ix.isTime(tag)) return human(value)
+  const t = ix.trackers.get(tag)
+  const n = String(Math.round(value * 10) / 10)
+  if (t?.type === 'yesno') return `${Math.round(value * 100)}%`
+  return t?.unit ? (/^[$€£¥]$/.test(t.unit) ? t.unit + n : `${n} ${t.unit}`) : n
+}
+
+const label = (ix: Index, tag: string) => ix.trackers.get(tag)?.label ?? tag.replaceAll('_', ' ')
+const lower = (s: string) => (/^[A-Z][A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
+
+export function insights(ix: Index, hour12 = false): Insight[] {
+  const out: Insight[] = []
+  const timers = [...ix.samples.keys()].filter((tag) => isTimerWithSpans(ix, tag))
+  for (const tag of timers) out.push(...rhythm(ix, tag, hour12), ...recently(ix, tag), ...weekends(ix, tag), ...laps(ix, tag))
+  out.push(...around(ix), ...pairs(ix, hour12))
+  const order = { clear: 0, likely: 1, early: 2 }
+  return out.sort((a, b) => order[a.sure] - order[b.sure])
+}
+
+function rhythm(ix: Index, tag: string, hour12: boolean): Insight[] {
+  const spans = ix.finished(tag).slice(-28)
+  // Days, not sessions: three times in one morning are not a habit.
+  const starts = [...ix.clockTimes(tag, 'start').values()].slice(-28)
+  if (starts.length < 3) return []
+  const mid = medianMinute(starts)
+  const off = starts.map((m) => Math.abs(turnMinutes(mid, m)))
+  const spread = median(off)
+  if (spread > 150) return []
+  const lengths = spans.map((s) => life(s, ix.bySpan.get(s.id) ?? [], s.end!).active)
+  const sure = starts.length >= 14 ? 'clear' : starts.length >= 7 ? 'likely' : 'early'
+  const often = spans.length / new Set(spans.map((s) => dayOf(s.end!, s.endOff ?? s.off, ix.dayStart))).size > 1.4
+  const time = clock(Math.round(mid / 5) * 5, hour12)
+  const long = human(Math.max(1, Math.round(median(lengths) / (5 * MIN)) * 5) * MIN)
+  const give = spread >= 20 ? ` (give or take ${human(Math.round(spread / 5) * 5 * MIN)})` : ''
+  return [{
+    id: `rhythm:${tag}`, tags: [tag], sure, chart: tag === 'sleep' ? 'nights' : 'hours',
+    text: often
+      ? `${label(ix, tag)}: the first stretch of the day usually starts around ${time}${give}, and a stretch lasts about ${long}.`
+      : `${label(ix, tag)} usually starts around ${time}${give} and lasts about ${long}.`,
+    basis: `Middle value of the last ${starts.length} days with it`,
+    ...(tag === 'sleep' && spread >= 25
+      ? {
+          offer: {
+            text: `Start winding down at ${clock(mod(Math.round(mid / 5) * 5 - 30, 1440), hour12)}`,
+            when: { kind: 'clock', minute: mod(Math.round(mid / 5) * 5 - 30, 1440) } as const,
+            watch: { tag, measure: 'start' as const },
+          },
+        }
+      : {}),
+  }]
+}
+
+function recently(ix: Index, tag: string): Insight[] {
+  const daily = ix.daily(tag)
+  const today = dayOf(ix.now, undefined, ix.dayStart)
+  const from = addDays(today, -7)
+  const recent = [...daily].filter(([d]) => d > from && d < today).map(([, v]) => v)
+  const before = [...daily].filter(([d]) => d <= from && d > addDays(from, -35)).map(([, v]) => v)
+  if (recent.length < 4 || before.length < 10) return []
+  const s = shift(before, recent)
+  if (s.low <= 0 && s.high >= 0) return []
+  if (Math.abs(s.by) < Math.max(10 * MIN, 0.08 * median(before))) return []
+  return [{
+    id: `recent:${tag}`, tags: [tag], sure: 'likely', chart: 'length',
+    text: `You spent ${human(s.by)} a day ${s.by > 0 ? 'more' : 'less'} on ${lower(label(ix, tag))} this past week than in the weeks before.`,
+    basis: `${human(median(recent))} over ${recent.length} days, against ${human(median(before))} over ${before.length}`,
+  }]
+}
+
+function weekends(ix: Index, tag: string): Insight[] {
+  const days = [...ix.daily(tag)].slice(-70)
+  const off = days.filter(([d]) => [0, 6].includes(weekday(d))).map(([, v]) => v)
+  const on = days.filter(([d]) => ![0, 6].includes(weekday(d))).map(([, v]) => v)
+  // "No meetings on Sundays" is true and tells nobody anything.
+  if (off.length < 6 || on.length < 14 || !median(off) || !median(on)) return []
+  const s = shift(on, off)
+  if (s.low <= 0 && s.high >= 0) return []
+  if (Math.abs(s.by) < Math.max(20 * MIN, 0.1 * median(on))) return []
+  return [{
+    id: `weekend:${tag}`, tags: [tag], sure: off.length >= 10 ? 'clear' : 'likely', chart: 'weekday',
+    text: `You spend ${human(s.by)} ${s.by > 0 ? 'more' : 'less'} on ${lower(label(ix, tag))} at weekends.`,
+    basis: `${human(median(off))} on ${off.length} weekend days, ${human(median(on))} on ${on.length} weekdays`,
+  }]
+}
+
+function laps(ix: Index, tag: string): Insight[] {
+  const runs = ix.finished(tag).slice(-20).map((s) => life(s, ix.bySpan.get(s.id) ?? [], s.end!).laps).filter((l) => l.length >= 3)
+  if (runs.length < 5) return []
+  // Compares laps of the same session, so a good day and a bad day count alike. The first lap is left out, since
+  // getting ready usually ends up in it.
+  const change = runs.map((l) => l.at(-1)!.active / Math.max(1000, l[1].active) - 1)
+  const same = change.filter((c) => Math.sign(c) === Math.sign(median(change))).length
+  if (Math.abs(median(change)) < 0.08 || same < runs.length * 0.75) return []
+  return [{
+    id: `laps:${tag}`, tags: [tag], sure: runs.length >= 10 ? 'likely' : 'early', chart: 'laps',
+    text: `In ${lower(label(ix, tag))}, the last lap takes about ${Math.abs(Math.round(median(change) * 100))}% ${median(change) > 0 ? 'longer' : 'less time'} than the second.`,
+    basis: `${same} of ${runs.length} sessions with three laps or more`,
+  }]
+}
+
+/** What people write during something, compared with the rest of their day. */
+function around(ix: Index): Insight[] {
+  const found: { insight: Insight; p: number }[] = []
+  const timers = [...ix.samples.keys()].filter((t) => isTimerWithSpans(ix, t) && t !== 'sleep')
+  const ratings = [...ix.trackers.values()].filter((t) => t.type === 'range').map((t) => t.tag)
+  for (const tag of timers) {
+    const spans = ix.finished(tag)
+    if (spans.length < 6) continue
+    for (const rating of ratings) {
+      // Once per session: the change from the first to the last answer in it.
+      const moves = spans.flatMap((s) => {
+        const v = (ix.bySpan.get(s.id) ?? []).flatMap((n) => ix.of(rating).filter((x) => x.note === n))
+        return v.length >= 2 ? [v.at(-1)!.value - v[0].value] : []
+      })
+      if (moves.length < 6) continue
+      const moved = moves.filter((m) => m !== 0)
+      const up = moved.filter((m) => m > 0).length
+      const share = Math.max(up, moved.length - up)
+      const p = moved.length ? sign(share, moved.length) : 1
+      const by = mean(moves)
+      found.push({
+        p,
+        insight: {
+          id: `around:${tag}:${rating}`, tags: [tag, rating], sure: 'likely', chart: 'around',
+          text: `${label(ix, rating)} tends to go ${by > 0 ? 'up' : 'down'} during ${lower(label(ix, tag))}, by ${show(ix, rating, Math.abs(by))} on average.`,
+          basis: `Went ${by > 0 ? 'up' : 'down'} in ${share} of ${moves.length} sessions with an answer at both ends`,
+        },
+      })
+    }
+  }
+  const q = adjust(found.map((f) => f.p))
+  return found.filter((f, i) => q[i] < 0.1).map((f) => f.insight)
+}
+
+/** Chance of at least `k` of `n` going the same way, either way, if both were equally likely. */
+function sign(k: number, n: number): number {
+  let c = 1
+  let total = 0
+  for (let i = 0; i <= n; i++) {
+    if (i >= k) total += c
+    c = (c * (n - i)) / (i + 1)
+  }
+  return Math.min(1, (2 * total) / 2 ** n)
+}
+
+export function series(ix: Index, hour12 = false): Series[] {
+  const out: Series[] = []
+  for (const tag of ix.samples.keys()) {
+    const t = ix.trackers.get(tag)
+    if (t && ['text', 'choice', 'form'].includes(t.type)) continue
+    const days = ix.daily(tag)
+    if (days.size >= 14 && new Set(days.values()).size > 1) out.push({ id: tag, tag, name: lower(label(ix, tag)), days, show: (n) => show(ix, tag, n) })
+    if (isTimerWithSpans(ix, tag)) {
+      const starts = ix.clockTimes(tag, 'start')
+      if (starts.size < 14) continue
+      const mid = medianMinute([...starts.values()])
+      const rel = new Map([...starts].map(([d, m]) => [d, turnMinutes(mid, m)]))
+      out.push({ id: `${tag}@start`, tag, name: `the start of ${lower(label(ix, tag))}`, days: rel, show: (n) => clock(mid + n, hour12), time: true, mid })
+    }
+  }
+  return out
+}
+
+/** Values of A and B on days that have both. With a lag, B is taken from that many days later. */
+export function paired(a: Map<string, number>, b: Map<string, number>, lag = 0): { day: string; x: number; y: number }[] {
+  const out: { day: string; x: number; y: number }[] = []
+  for (const [day, x] of a) {
+    const y = b.get(lag ? addDays(day, lag) : day)
+    if (y !== undefined) out.push({ day, x, y })
+  }
+  return out.sort((p, q) => (p.day < q.day ? -1 : 1))
+}
+
+export interface Pair {
+  a: Series
+  b: Series
+  lag: number
+  n: number
+  r: number
+  p: number
+  /** After correcting for how many pairs were tried. */
+  q: number
+}
+
+/**
+ * Pairs that must go together because of how they are recorded. Without this most findings are of the kind "on days
+ * with a workout there are more reps": certain, and worthless.
+ */
+function sameThing(ix: Index, a: string, b: string): boolean {
+  const [ta, tb] = [ix.trackers.get(a), ix.trackers.get(b)]
+  if (ta?.lane && ta.lane === tb?.lane) return true
+  if (ta?.formula?.includes(b) || tb?.formula?.includes(a)) return true
+  const inside = (x: string, y: string) => {
+    if (ix.isMean(x)) return false
+    const list = ix.of(x)
+    const spans = new Set(ix.of(y).map((s) => s.span?.id).filter(Boolean))
+    return spans.size > 0 && list.filter((s) => s.note?.span && spans.has(s.note.span)).length > list.length / 2
+  }
+  if (inside(a, b) || inside(b, a)) return true
+  // Answers given in one go colour each other, and tags written together are one event.
+  const notes = new Set(ix.of(a).map((s) => s.note).filter(Boolean))
+  const together = ix.of(b).filter((s) => s.note && notes.has(s.note)).length
+  return together > 0.5 * Math.min(ix.of(a).length, ix.of(b).length)
+}
+
+export function findPairs(ix: Index, hour12 = false): Pair[] {
+  const all = series(ix, hour12)
+  const skip = new Map<string, boolean>()
+  const tried: Omit<Pair, 'q'>[] = []
+  for (const a of all) {
+    for (const b of all) {
+      if (a.tag === b.tag) continue
+      const key = [a.tag, b.tag].sort().join('+')
+      if (!skip.has(key)) skip.set(key, sameThing(ix, a.tag, b.tag))
+      if (skip.get(key)) continue
+      // The same day once per pair. The next day both ways, since yesterday can only affect today.
+      // A night counts for the day it ends, so what happened the evening before is one day earlier.
+      for (const lag of a.id < b.id ? [0, 1] : [1]) {
+        const both = paired(a.days, b.days, lag).slice(-120)
+        if (both.length < 14) continue
+        const weekend = both.map((x) => (weekday(x.day) % 6 ? 0 : 1))
+        const { r, p } = relation(both.map((x) => x.x), both.map((x) => x.y), weekend)
+        tried.push({ a, b, lag, n: both.length, r, p })
+      }
+    }
+  }
+  const q = adjust(tried.map((t) => t.p))
+  return tried.map((t, i) => ({ ...t, q: q[i] }))
+}
+
+function pairs(ix: Index, hour12: boolean): Insight[] {
+  const good = findPairs(ix, hour12).filter((x) => x.q < 0.1 && Math.abs(x.r) >= 0.25).sort((a, b) => a.p - b.p)
+  const out: Insight[] = []
+  const seen = new Set<string>()
+  for (const x of good) {
+    // One sentence per two trackers: the strongest.
+    const key = [x.a.tag, x.b.tag].sort().join('+')
+    if (seen.has(key)) continue
+    seen.add(key)
+    // What someone does comes first, how they felt second. Otherwise whatever happens earlier in the day.
+    const feels = (tag: string) => ix.trackers.get(tag)?.type === 'range'
+    const hour = (tag: string) => median(ix.of(tag).slice(-60).map((s) => mod(minuteOf(s.at, s.off) - ix.dayStart * 60, 1440)))
+    const swap = x.lag === 0 && (feels(x.a.tag) === feels(x.b.tag) ? hour(x.b.tag) < hour(x.a.tag) : feels(x.a.tag))
+    const [a, b] = swap ? [x.b, x.a] : [x.a, x.b]
+    const both = paired(a.days, b.days, x.lag).slice(-120)
+    const xs = both.map((p) => p.x)
+    const someDays = xs.filter((v) => v > 0).length
+    const yesNo = !a.time && someDays >= 5 && xs.length - someDays >= 5 && quantile(xs, 0.35) === 0
+    const cut = yesNo ? 0 : median(xs)
+    const hi = both.filter((p) => p.x > cut).map((p) => p.y)
+    const lo = both.filter((p) => (yesNo ? p.x <= cut : p.x < cut)).map((p) => p.y)
+    if (hi.length < 5 || lo.length < 5) continue
+    const mid = (v: number[]) => (ix.isTime(b.tag) || b.time ? median(v) : mean(v))
+    if (b.show(mid(hi)) === b.show(mid(lo))) continue
+    const day = x.lag ? 'The day after ' : 'On days '
+    const [ta, tb] = [ix.trackers.get(a.tag), ix.trackers.get(b.tag)]
+    const rated = ta?.type === 'range'
+    const named = !ta || ta.type === 'yesno' || ta.type === 'tick' ? `“${a.name}”` : a.name
+    const cond = yesNo
+      ? x.lag ? named : `with ${named}`
+      : a.time || rated
+        ? `${x.lag ? '' : 'when '}${a.name} ${x.lag ? 'was' : 'is'} ${a.time ? 'after' : 'above'} ${a.show(cut)}`
+        : `${x.lag ? '' : 'with '}more than ${a.show(cut)} of ${a.name}`
+    const does = b.time ? 'is at' : ix.isTime(b.tag) ? 'typically comes to' : 'averages'
+    const more = mid(hi) > mid(lo)
+    const wanted = tb?.good && !b.time ? (more === (tb.good === 'up') ? 'more' : 'less') : undefined
+    const canDo = ta && ['timer', 'tick', 'yesno', 'value'].includes(ta.type) && !a.time && ta.tag !== 'sleep'
+    out.push({
+      id: `pair:${a.id}:${b.id}:${x.lag}`, tags: [a.tag, b.tag], sure: x.q < 0.01 ? 'clear' : 'likely', chart: 'pair', lag: x.lag,
+      text: `${day}${cond}, ${b.name} ${does} ${b.show(mid(hi))} rather than ${b.show(mid(lo))}.`,
+      basis: `${hi.length} days against ${lo.length}. They go together, which does not say why`,
+      ...(wanted && canDo
+        ? {
+            offer: {
+              text: wanted === 'more' ? `Make room for ${named}` : `Go without ${named} today`, tag: wanted === 'more' ? a.tag : undefined,
+              when: { kind: 'clock', minute: Math.round(mod(hour(a.tag) + ix.dayStart * 60 - 30, 1440) / 15) * 15 % 1440 } as const,
+              watch: { tag: b.tag, measure: 'total' as const },
+            },
+          }
+        : {}),
+    })
+    if (out.length >= 8) break
+  }
+  return out
+}
+
+/** What comes next, so that an empty page says when to look again instead of nothing. */
+export function ahead(ix: Index): Ahead[] {
+  const out: Ahead[] = []
+  const tag = ix.finished('sleep').length ? 'sleep' : ([...ix.samples.keys()].find((t) => isTimerWithSpans(ix, t)) ?? 'sleep')
+  const name = lower(label(ix, tag))
+  const n = ix.finished(tag).length
+  if (n < 3) out.push({ text: `When ${name} usually starts, and for how long`, have: n, need: 3 })
+  const days = ix.daily(tag).size
+  if (n >= 3 && days < 14) out.push({ text: 'What changed this week', have: days, need: 14 })
+  const others = [...ix.samples.keys()].filter((t) => t !== tag)
+  if (!others.length) out.push({ text: `What goes together with ${name}, once you log one more thing`, have: 0, need: 1 })
+  else if (!series(ix).some((s) => s.tag !== tag) || days < 14) {
+    const most = Math.max(0, ...others.map((t) => new Set(ix.of(t).map((s) => s.day)).size))
+    out.push({ text: `What goes together with ${name}`, have: Math.min(most, days), need: 14 })
+  }
+  return out
+}
+
+/** Longest a span of this kind plausibly runs, to ask about forgotten ones. */
+export function tooLong(ix: Index, tag: string): number {
+  const lengths = ix.finished(tag).map((s) => s.end! - s.start)
+  if (lengths.length < 3) return tag === 'sleep' ? 14 * HOUR : 12 * HOUR
+  return Math.max(quantile(lengths, 0.9) * 1.6, median(lengths) + HOUR)
+}

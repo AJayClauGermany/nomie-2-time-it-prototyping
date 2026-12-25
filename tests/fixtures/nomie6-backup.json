@@ -1,0 +1,156 @@
+{
+	"nomie": {
+		"number": "6.2.1",
+		"created": "2023-03-01T09:00:00.000Z",
+		"startDate": "2023-03-01T09:00:00.000Z",
+		"endDate": "2023-03-01T09:00:00.000Z"
+	},
+	"goals": [{ "id": "g1", "tag": "#water", "target": 8 }],
+	"boards": [{ "id": "b1", "label": "Health", "elements": ["#water", "#sleep", "#run"] }],
+	"events": [
+		{
+			"_id": "evt0000002",
+			"note": "Slept well #sleep(07:45:00) +vacation(10days)",
+			"end": "2023-02-02T07:00:00.000Z",
+			"start": "2023-02-01T23:15:00.000Z",
+			"score": 1,
+			"lat": null,
+			"lng": null,
+			"location": "",
+			"source": null,
+			"modified": false
+		},
+		{
+			"_id": "evt0000001",
+			"note": "Morning #coffee #water(2) with @Alice, then @bob's place.",
+			"end": "2023-02-01T08:30:00.000Z",
+			"start": "2023-02-01T08:29:59.000Z",
+			"score": 2,
+			"lat": 51.5,
+			"lng": -0.12,
+			"location": "Home",
+			"offset": 0,
+			"source": null,
+			"modified": false
+		},
+		{
+			"_id": "evt0000003",
+			"note": "#meditate(600) #run(5.2) #walk(1.6mile)",
+			"end": 1675411200000,
+			"start": 1675411199000,
+			"score": 0
+		},
+		{
+			"_id": "evt0000004",
+			"note": "  Rough day.\n#mood(-2) #pushups(10+15)\nTalked to @😡 about it  ",
+			"end": "2023-02-04T21:00:00.000Z",
+			"pinned": true,
+			"modified": 1675544400000
+		},
+		{
+			"_id": "evt0000005",
+			"note": "",
+			"end": "2023-02-05T12:00:00.000Z",
+			"lat": 40.7,
+			"lng": -74.0,
+			"location": "Office"
+		},
+		{
+			"_id": "evt0000006",
+			"note": "Scale says #weight(heavy) #Water",
+			"end": "2023-02-06T07:00:00.000Z"
+		},
+		{
+			"note": "Old log without an id #coffee",
+			"end": "2023-01-15T10:00:00.000Z"
+		},
+		{
+			"_id": "evt0000001",
+			"note": "Morning #coffee #water(2) with @Alice, then @bob's place.",
+			"end": "2023-02-01T08:30:00.000Z",
+			"start": "2023-02-01T08:29:59.000Z",
+			"score": 2,
+			"lat": 51.5,
+			"lng": -0.12,
+			"location": "Home"
+		},
+		{
+			"_id": "evt0000007",
+			"note": "Broken date #coffee",
+			"end": "not a date"
+		}
+	],
+	"trackers": {
+		"coffee": {
+			"id": "t1",
+			"tag": "coffee",
+			"label": "Coffee",
+			"type": "tick",
+			"color": "#7A4E2D",
+			"math": "sum",
+			"uom": "num",
+			"emoji": "☕"
+		},
+		"water": {
+			"id": "t2",
+			"tag": "water",
+			"label": "Water",
+			"type": "value",
+			"math": "sum",
+			"uom": "cup",
+			"emoji": "💧"
+		},
+		"sleep": {
+			"id": "t3",
+			"tag": "sleep",
+			"label": "Sleep",
+			"type": "timer",
+			"math": "sum",
+			"uom": "timer",
+			"started": null,
+			"timeTracked": 0
+		},
+		"meditate": {
+			"id": "t4",
+			"tag": "meditate",
+			"label": "Meditate",
+			"type": "timer",
+			"math": "sum",
+			"uom": "num"
+		},
+		"run": {
+			"id": "t5",
+			"tag": "run",
+			"label": "Run",
+			"type": "value",
+			"math": "sum",
+			"uom": "mile"
+		},
+		"walk": {
+			"id": "t6",
+			"tag": "walk",
+			"label": "Walk",
+			"type": "value",
+			"math": "sum",
+			"uom": "km"
+		},
+		"mood": {
+			"id": "t7",
+			"tag": "mood",
+			"label": "Mood",
+			"type": "range",
+			"math": "mean",
+			"uom": "num",
+			"min": "-5",
+			"max": "5",
+			"step": "1"
+		}
+	},
+	"people": {
+		"alice": { "username": "alice", "displayName": "Alice", "notes": "" },
+		"bob": { "username": "bob", "displayName": "Bob", "notes": "" }
+	},
+	"locations": [{ "id": "l1", "name": "Home", "lat": 51.5, "lng": -0.12 }],
+	"dashboards": [{ "id": "d1", "label": "Main", "widgets": [] }],
+	"context": [{ "tag": "vacation", "label": "Vacation", "duration": 10 }]
+}

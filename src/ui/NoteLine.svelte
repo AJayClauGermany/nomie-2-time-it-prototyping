@@ -1,0 +1,46 @@
+<script lang="ts">
+  import { check } from '../core/markdown'
+  import { clock as clockText, minuteOf } from '../core/time'
+  import type { Note } from '../core/types'
+  import Media from '../now/Media.svelte'
+  import { store } from '../state/store.svelte'
+  import Md from './Md.svelte'
+  import { ui } from './ui.svelte'
+  let { note, time = true }: { note: Note; time?: boolean } = $props()
+  const names = { start: 'Before', lap: 'Lap', pause: 'Paused', resume: 'Went on', end: 'After' }
+</script>
+
+<div class="line">
+  {#if time}<button type="button" class="num dim small" onclick={() => ui.show({ kind: 'note', id: note.id })} aria-label="Edit note from {clockText(minuteOf(note.at, note.off), store.settings.hour12)}">{clockText(minuteOf(note.at, note.off), store.settings.hour12)}</button>{/if}
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the time beside it is the button) -->
+  <div class="body" onclick={(e) => !(e.target as Element).closest('a, audio, input, button') && ui.show({ kind: 'note', id: note.id })}>
+    {#if note.mark}<span class="dim small">{names[note.mark]}{note.text ? ' ' : ''}</span>{/if}
+    {#if note.text}<Md text={note.text} oncheck={(l) => store.put('note', note.id, { text: check(note.text, l) })} />{/if}
+    {#each note.media ?? [] as m (m)}<Media id={m} />{/each}
+    {#if note.place?.name}<span class="dim small">📍 {note.place.name}</span>{/if}
+    {#if note.by && note.by !== 'nomie' && note.by !== 'demo'}<span class="dim small">by {note.by.replace(/^plugin:/, '')}</span>{/if}
+  </div>
+</div>
+
+<style>
+  .line {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 8px;
+    align-items: start;
+  }
+  .line:not(:has(> button)) {
+    grid-template-columns: 1fr;
+  }
+  .line > button {
+    min-height: 32px;
+    align-content: center;
+  }
+  .body {
+    min-width: 0;
+    padding: 4px 0;
+    display: grid;
+    gap: 6px;
+    cursor: pointer;
+  }
+</style>

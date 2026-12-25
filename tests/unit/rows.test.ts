@@ -1,0 +1,103 @@
+import * as fc from 'fast-check'
+import { describe, expect, it } from 'vitest'
+import { alive, gone, Hlc, isRow, latest, merge, write, type Row } from '../../src/core/rows'
+
+/** Random histories on three devices with clocks that disagree, then every way of exchanging them. */
+const change = fc.record({
+  device: fc.constantFrom('a', 'b', 'c'),
+  id: fc.constantFrom('x', 'y'),
+  field: fc.constantFrom('text', 'at', 'span'),
+  value: fc.option(fc.integer({ min: 0, max: 9 }), { nil: undefined }),
+  del: fc.boolean(),
+  meet: fc.option(fc.constantFrom('a', 'b', 'c'), { nil: undefined }),
+})
+
+function play(changes: (typeof change extends fc.Arbitrary<infer T> ? T : never)[]) {
+  let t = 1000
+  const skew: Record<string, number> = { a: 0, b: 5000, c: -5000 }
+  const clocks = Object.fromEntries(['a', 'b', 'c'].map((d) => [d, new Hlc(d, () => Math.max(0, t + skew[d]))]))
+  const stores: Record<string, Map<string, Row>> = { a: new Map(), b: new Map(), c: new Map() }
+  const give = (from: string, to: string) => {
+    for (const [id, row] of stores[from]) {
+      clocks[to].see(latest(row))
+      stores[to].set(id, merge(stores[to].get(id), row))
+    }
+  }
+  for (const c of changes) {
+    t += 10
+    const row = stores[c.device].get(c.id)
+    const stamp = clocks[c.device].stamp()
+    stores[c.device].set(c.id, c.del && row ? gone(row, stamp) : write(row, 'note', c.id, { [c.field]: c.value }, stamp))
+    if (c.meet && c.meet !== c.device) give(c.device, c.meet)
+  }
+  return { stores, give }
+}
+const view = (m: Map<string, Row>) => JSON.stringify([...m].sort().map(([id, r]) => [id, Object.entries(r.f).sort(), Object.entries(r.t).sort(), r.del, r.life]))
+
+describe('merging', () => {
+  it('ends the same on every device, whatever the order', () => {
+    fc.assert(fc.property(fc.array(change, { maxLength: 40 }), fc.shuffledSubarray(['ab', 'ba', 'ac', 'ca', 'bc', 'cb'], { minLength: 6 }), (changes, order) => {
+      const { stores, give } = play(changes)
+      for (let i = 0; i < 3; i++) for (const [from, to] of order) give(from, to)
+      expect(view(stores.b)).toBe(view(stores.a))
+      expect(view(stores.c)).toBe(view(stores.a))
+    }), { numRuns: 500 })
+  })
+  it('is unchanged by repeats, and says so', () => {
+    fc.assert(fc.property(fc.array(change, { minLength: 1, maxLength: 20 }), (changes) => {
+      const { stores } = play(changes)
+      for (const row of stores.a.values()) expect(merge(row, structuredClone(row))).toBe(row)
+    }))
+  })
+  it('keeps edits to different fields made at the same time', () => {
+    const [a, b] = [new Hlc('a', () => 1), new Hlc('b', () => 1)]
+    const base = write(undefined, 'note', 'n', { text: 'old', at: 1 }, a.stamp())
+    b.see(latest(base))
+    const both = merge(write(base, 'note', 'n', { text: 'new' }, a.stamp()), write(base, 'note', 'n', { at: 2 }, b.stamp()))
+    expect(both.f).toEqual({ text: 'new', at: 2 })
+  })
+  it('lets a deletion win, and keeps nothing of what was deleted', () => {
+    let t = 1
+    const clock = new Hlc('a', () => t++)
+    const row = write(undefined, 'note', 'n', { text: 'secret', at: 1 }, clock.stamp())
+    const del = gone(row, clock.stamp())
+    // Changed on another device that had not heard of it, even later.
+    const late = write(row, 'note', 'n', { text: 'secret 2' }, clock.stamp())
+    for (const r of [merge(del, late), merge(late, del), merge(undefined, { ...late, del: clock.stamp() })]) {
+      expect(alive(r)).toBe(false)
+      expect(JSON.stringify(r)).not.toContain('secret')
+    }
+  })
+  it('brings a row back whole, also on devices that saw something else', () => {
+    let t = 1
+    const clock = new Hlc('a', () => t++)
+    const row = write(undefined, 'note', 'n', { text: 'x', at: 1 }, clock.stamp())
+    const del = gone(row, clock.stamp())
+    const late = write(row, 'note', 'n', { text: 'y' }, clock.stamp())
+    const back = write(del, 'note', 'n', row.f, clock.stamp())
+    for (const r of [merge(del, back), merge(back, del), merge(late, back), merge(back, late)]) expect(r).toBe(back)
+  })
+})
+
+describe('clock', () => {
+  it('never repeats or goes back, even when the device’s time does', () => {
+    const times = [5, 5, 3, 9, 1]
+    const c = new Hlc('a', () => times.shift() ?? 0)
+    const stamps = Array.from({ length: 8 }, () => c.stamp())
+    expect(stamps.toSorted()).toEqual(stamps)
+    expect(new Set(stamps).size).toBe(8)
+  })
+  it('comes after what it has seen, even from a device whose time is ahead', () => {
+    const ahead = new Hlc('b', () => 1e13).stamp()
+    const c = new Hlc('a', () => 1)
+    c.see(ahead)
+    expect(c.stamp() > ahead).toBe(true)
+  })
+})
+
+it('refuses rows that are not rows', () => {
+  const stamp = new Hlc('a').stamp()
+  const good = { id: 'n', kind: 'note', f: { text: 'x' }, t: { text: stamp } }
+  expect(isRow(good)).toBe(true)
+  for (const bad of [null, 1, {}, { ...good, kind: 'script' }, { ...good, t: { text: 'zzzzzzzzzzzzzzzz' } }, { ...good, f: { text: 'x', more: 1 } }, { ...good, id: '' }]) expect(isRow(bad)).toBe(false)
+})

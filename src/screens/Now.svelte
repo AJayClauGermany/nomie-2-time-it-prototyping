@@ -1,0 +1,209 @@
+<script lang="ts">
+  import { effect as effectOf, isDue } from '../core/nudges'
+  import { tooLong } from '../core/insights'
+  import { clock as clockText, dayOf, human, HOUR, minuteOf, turnMinutes } from '../core/time'
+  import type { Tile as TileRow } from '../core/types'
+  import { lab } from '../lab/experiments.svelte'
+  import Composer from '../now/Composer.svelte'
+  import Tile from '../now/Tile.svelte'
+  import TimerTile from '../now/TimerTile.svelte'
+  import { forget, start, stop, write } from '../state/actions'
+  import { asks, answer } from '../state/asks.svelte'
+  import { clock } from '../state/clock.svelte'
+  import { route, go } from '../state/route.svelte'
+  import { store } from '../state/store.svelte'
+  import { board as boardOf } from '../state/trackers'
+  import { token } from '../core/text'
+  import Icon from '../ui/Icon.svelte'
+  import Stream from '../ui/Stream.svelte'
+  import { ui } from '../ui/ui.svelte'
+
+  const today = $derived(dayOf(clock.minute, undefined, store.settings.dayStart))
+  const board = $derived(store.boards.find((b) => b.id === route.query.get('board')) ?? boardOf())
+  const layout = $derived(lab.pick('board'))
+  const tiles = $derived.by(() => {
+    const have = new Set(board.tiles.map((t) => t.tag))
+    // Something that runs is always in sight, even if it was started elsewhere.
+    const extra: TileRow[] = [...new Set(store.running.map((s) => s.tag))].filter((t) => !have.has(t)).map((tag) => ({ tag, size: 2 }))
+    return [...extra, ...board.tiles].filter((t) => store.byTag.has(t.tag) || store.running.some((s) => s.tag === t.tag))
+  })
+  const isTimer = (tag: string) => store.tracker(tag).type === 'timer'
+
+  /** For the layout with one big timer: what runs, or what usually starts around now. */
+  const focus = $derived.by(() => {
+    const timers = tiles.filter((t) => isTimer(t.tag))
+    const live = timers.find((t) => store.running.some((s) => s.tag === t.tag))
+    if (live) return live.tag
+    const now = minuteOf(clock.minute)
+    const away = (tag: string) => {
+      const s = [...store.ix.clockTimes(tag, 'start').values()].slice(-14)
+      return s.length ? s.filter((m) => Math.abs(turnMinutes(m, now)) < 60).length / 14 : 0
+    }
+    return timers.toSorted((a, b) => away(b.tag) - away(a.tag))[0]?.tag
+  })
+
+  const due = $derived(store.all('nudge').filter((n) => isDue(n, store.ix)))
+  const did = (id: string, what: 'did' | 'skip') => store.put('nudge', id, { log: { ...store.get('nudge', id)!.log, [today]: what } })
+  const forgotten = $derived(store.running.filter((s) => clock.minute - s.start > tooLong(store.ix, s.tag)))
+  const later = $derived(asks.waiting.filter((w) => w.mark === 'end' && !(lab.pick('stop') === 'inline' && tiles.some((t) => t.tag === w.tracker.tag))))
+  const theme = $derived(store.all('theme').find((t) => t.from <= today && today <= t.until))
+  const fresh = $derived(store.ix.spans.length === 0 && store.ix.notes.length === 0)
+  const date = $derived(new Date(clock.minute).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))
+  const usualEnd = (tag: string, from: number) => from + (store.ix.usual(tag) ?? 8 * HOUR)
+</script>
+
+<header class="row spread top">
+  <div class="grow">
+    <h1>{date}</h1>
+    {#if theme}<a class="small" href="#/theme">{theme.name}</a>{/if}
+  </div>
+</header>
+
+{#if store.boards.length > 1}
+  <nav class="scroll" aria-label="Boards">{#each store.boards as b (b.id)}<a class={['chip', { on: b.id === board.id }]} href="#/now?board={b.id}">{b.name}</a>{/each}</nav>
+{/if}
+
+{#if fresh}
+  <section class="card stack">
+    <h2>Start with tonight</h2>
+    <p>Everybody sleeps, so that is all there is for now. Press <b>Start</b> when you go to bed and put the phone away. Press <b>Stop</b> when you get up. It keeps counting while the app is closed.</p>
+    <p class="dim small">Everything stays on this device. After three nights there is something to see.</p>
+    <div class="row wrap"><button type="button" class="button small" onclick={() => ui.show({ kind: 'library' })}>Add something else</button><a class="button small quiet" href="#/lab">Fill with made-up data</a></div>
+  </section>
+{/if}
+
+{#each due as n (n.id)}
+  {const e = $derived(effectOf(n, store.ix))}
+  <section class="card stack nudge">
+    <p><b>{n.text}</b>{#if e.taken}<br /><span class="dim small">You took this up {e.taken} of {e.offered} times</span>{/if}</p>
+    <div class="row wrap">
+      <button type="button" class="button small main" onclick={() => (did(n.id, 'did'), n.tag && (isTimer(n.tag) ? start(n.tag) : write(token(n.tag))))}>{n.tag ? (isTimer(n.tag) ? `Start ${store.tracker(n.tag).label.toLowerCase()}` : `Log ${store.tracker(n.tag).label.toLowerCase()}`) : 'Did it'}</button>
+      <button type="button" class="button small" onclick={() => did(n.id, 'skip')}>Not today</button>
+      <a class="button small quiet" href="#/theme">Change</a>
+    </div>
+  </section>
+{/each}
+
+{#each forgotten as s (s.id)}
+  {const t = $derived(store.tracker(s.tag))}
+  {const guess = $derived(usualEnd(s.tag, s.start))}
+  <section class="card stack nudge">
+    <p><b>{t.label} has been running for {human(clock.minute - s.start)}.</b> Did you forget to stop it?</p>
+    <div class="row wrap">
+      <button type="button" class="button small main" onclick={() => stop(s.id, { at: Math.min(guess, clock.now()) })}>It ended {clockText(minuteOf(guess), store.settings.hour12)}</button>
+      <button type="button" class="button small" onclick={() => ui.show({ kind: 'span', id: s.id })}>Another time</button>
+      <button type="button" class="button small" onclick={() => forget('span', s.id)}>Never happened</button>
+    </div>
+  </section>
+{/each}
+
+{#if later.length}
+  <section class="card">
+    <h2 class="sr">Open questions</h2>
+    {#each later as w (w.span.id)}
+      <div class="row wait">
+        <button type="button" class="grow" onclick={() => ui.show({ kind: 'ask', tags: w.tags, title: `How was ${w.tracker.label.toLowerCase()}?`, span: w.span.id, mark: 'end' })}>
+          <span aria-hidden="true">{w.tracker.emoji}</span> <b>How was {w.tracker.label.toLowerCase()}?</b> <span class="dim small num">{human(w.span.end! - w.span.start)}</span>
+        </button>
+        <button type="button" class="chip" aria-label="Skip" onclick={() => answer({ span: w.span.id, mark: 'end' }, {})}><Icon name="x" size={16} /></button>
+      </div>
+    {/each}
+  </section>
+{/if}
+
+{#if layout === 'focus' && focus}
+  <TimerTile tracker={store.tracker(focus)} big />
+  <div class="strip">
+    {#each tiles.filter((t) => t.tag !== focus) as t (t.tag)}
+      <div class={{ timer: isTimer(t.tag) }}>{#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} />{:else}<Tile tracker={store.tracker(t.tag)} />{/if}</div>
+    {/each}
+    <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /> Add</button>
+  </div>
+{:else}
+  <div class={['board', layout]}>
+    {#each tiles as t (t.tag)}
+      {#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} />{/if}
+    {/each}
+    <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /> Add</button>
+  </div>
+{/if}
+
+{#if !fresh}
+  <section>
+    <div class="row spread"><h2>Today so far</h2><button type="button" class="button small quiet" onclick={() => go(`days/${today}`)}>All days</button></div>
+    <Stream day={today} />
+  </section>
+{/if}
+
+<div class="dock"><Composer /></div>
+
+<style>
+  .top {
+    min-height: 44px;
+  }
+  .board {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-auto-flow: dense;
+  }
+  .board.list {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .add {
+    min-height: 96px;
+    border-radius: var(--r);
+    border: 2px dashed var(--line);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    color: var(--dim);
+  }
+  .list .add {
+    min-height: 48px;
+    grid-column: 1 / -1;
+  }
+  .strip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -14px;
+    padding: 0 14px;
+    scroll-snap-type: x proximity;
+    align-items: flex-start;
+  }
+  .strip > * {
+    flex: 0 0 150px;
+    scroll-snap-align: start;
+    scroll-margin: 14px;
+  }
+  .strip > .timer {
+    flex-basis: 300px;
+  }
+  .nudge {
+    border: 1.5px solid var(--accent);
+    gap: 10px;
+  }
+  .wait {
+    min-height: 44px;
+  }
+  .wait .grow {
+    min-height: 44px;
+  }
+  .dock {
+    position: sticky;
+    bottom: calc(var(--bar) + var(--safe-b) + 8px);
+    z-index: 4;
+    margin-top: auto;
+    padding-top: 6px;
+    background: linear-gradient(transparent, var(--page) 34%);
+  }
+  @media (min-width: 900px) {
+    .dock {
+      bottom: 14px;
+    }
+  }
+</style>

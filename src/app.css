@@ -1,0 +1,273 @@
+/* Plain on purpose: this prototype is about what works. Everything is drawn from these few values. */
+@layer base, parts;
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f4f4f2, #101012);
+  --card: light-dark(#ffffff, #1b1b1e);
+  --sunk: light-dark(#ebebe7, #26262a);
+  --ink: light-dark(#191919, #f1f1ef);
+  --dim: light-dark(#62625e, #a3a3a0);
+  --line: light-dark(#dcdcd6, #36363b);
+  --accent: light-dark(#2f4be0, #8fa2ff);
+  --on-accent: light-dark(#ffffff, #101012);
+  --warn: light-dark(#a33a12, #ffb38f);
+
+  /* Chart and tracker colours, chosen to stay apart for colour-blind people in this order. */
+  --blue: light-dark(#257de0, #338ced);
+  --orange: light-dark(#f47230, #e76624);
+  --aqua: light-dark(#00b894, #00a888);
+  --yellow: light-dark(#f2a600, #d28e05);
+  --magenta: light-dark(#ee7fac, #e24d8b);
+  --green: light-dark(#008a17, #0aac23);
+  --violet: light-dark(#6a4ce2, #9887ef);
+  --red: light-dark(#ec4647, #eb6263);
+
+  --r: 14px;
+  --bar: 58px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  font: 16px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  accent-color: var(--accent);
+  -webkit-text-size-adjust: 100%;
+  interpolate-size: allow-keywords;
+}
+:root[data-colours='light'] {
+  color-scheme: light;
+}
+:root[data-colours='dark'] {
+  color-scheme: dark;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+  }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+    overflow-wrap: anywhere;
+  }
+  h1, h2, h3, p, ul, ol, dl, dd, figure {
+    margin: 0;
+    padding: 0;
+  }
+  h1 {
+    font-size: 1.6rem;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: 1.1rem;
+    line-height: 1.25;
+  }
+  h3 {
+    font-size: 1rem;
+  }
+  ul,
+  ol {
+    list-style: none;
+  }
+  a {
+    color: var(--accent);
+    text-underline-offset: 0.18em;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+    border: 0;
+    background: none;
+    padding: 0;
+    text-align: inherit;
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  /* At least, not exactly: Safari draws `switch` as a real switch, which is wider. */
+  input[type='checkbox'] {
+    min-width: 24px;
+    min-height: 24px;
+    flex: none;
+    margin: 0 4px 0 0;
+    accent-color: var(--accent);
+  }
+  /* Below 16 px, iPhones zoom in on every field. */
+  input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),
+  select,
+  textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+  }
+  textarea {
+    field-sizing: content;
+    resize: none;
+    display: block;
+  }
+  label {
+    display: block;
+  }
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  svg {
+    display: block;
+  }
+  dialog {
+    color: inherit;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  code,
+  pre {
+    font: 0.86rem/1.5 ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+  }
+}
+
+@layer parts {
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: var(--sunk);
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .button.main {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .button.small {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 0.9rem;
+  }
+  .button.quiet {
+    background: none;
+    color: var(--accent);
+    padding: 0 8px;
+  }
+  .button.danger {
+    color: var(--warn);
+  }
+  .button:active {
+    filter: brightness(0.93);
+  }
+  a.chip {
+    color: inherit;
+    text-decoration: none;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 13px;
+    border-radius: 18px;
+    background: var(--sunk);
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+  .chip[aria-pressed='true'],
+  .chip[aria-checked='true'],
+  .chip.on {
+    background: var(--ink);
+    color: var(--page);
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .wrap {
+    flex-wrap: wrap;
+  }
+  .spread {
+    justify-content: space-between;
+  }
+  .stack {
+    display: grid;
+    /* Long words and pasted code may not make a column wider than the screen. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: var(--r);
+    padding: 14px;
+  }
+  .dim {
+    color: var(--dim);
+  }
+  .small {
+    font-size: 0.88rem;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .scroll {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .scroll > * {
+    flex: none;
+  }
+  .cut {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*) {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}

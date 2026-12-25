@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <script>
+      // Nothing here may talk to anyone but the place it came from, and addresses someone has allowed by hand. A page
+      // on GitHub Pages cannot send this as a header, so it is set before anything else can run.
+      ;(() => {
+        if ('%MODE%' === 'development') return
+        let hosts = []
+        try {
+          hosts = JSON.parse(localStorage.getItem('time-it:hosts') || '[]')
+        } catch {}
+        const allowed = hosts.filter((h) => /^(https?|wss?):\/\/[\w.:[\]-]+$/.test(h)).join(' ')
+        const meta = document.createElement('meta')
+        meta.httpEquiv = 'Content-Security-Policy'
+        meta.content = [
+          "default-src 'none'", "script-src 'self' 'sha256-__BOOT__' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self' blob: data:", "media-src 'self' blob:", "font-src 'self'",
+          `connect-src 'self' ${allowed}`, "worker-src 'self' blob:", "frame-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'", "object-src 'none'",
+          "require-trusted-types-for 'script'", "trusted-types svelte-trusted-html time-it time-it-frame",
+        ].join('; ')
+        document.head.prepend(meta)
+      })()
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>Time It</title>
+    <meta name="description" content="Time what you do, note what you feel, see what goes together. Everything stays on your device." />
+    <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101012" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Time It" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icon-180.png" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>Time It works on your device, not on a server, so it needs JavaScript.</noscript>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,71 @@
+import type { Tile, Tracker } from './types'
+
+type Def = Omit<Tracker, 'id'>
+
+/** Where everyone starts: one stopwatch. Everything else is added when it is wanted. */
+export const SLEEP: Def = {
+  tag: 'sleep', label: 'Sleep', emoji: '😴', colour: 'violet', type: 'timer', good: 'up',
+  ask: { end: ['rested'] }, words: ['slept', 'asleep', 'sleeping'],
+}
+export const RESTED: Def = {
+  tag: 'rested', label: 'Rested', emoji: '🔋', colour: 'aqua', type: 'range', min: 1, max: 5, step: 1, input: 'battery',
+  minLabel: 'Drained', maxLabel: 'Rested', good: 'up', words: ['rested', 'refreshed'],
+}
+
+export interface Pack {
+  id: string
+  name: string
+  about: string
+  trackers: Def[]
+  tiles: Tile[]
+}
+
+export const packs: Pack[] = [
+  {
+    id: 'nights', name: 'Better picture of nights', about: 'Dreams, waking up, and what came before bed',
+    trackers: [
+      { tag: 'dream', label: 'Dream', emoji: '💭', colour: 'blue', type: 'text', words: ['dreamt', 'dreamed'] },
+      { tag: 'woke', label: 'Woke up', emoji: '👀', colour: 'orange', type: 'tick', good: 'down', words: ['woken'] },
+      { tag: 'coffee', label: 'Coffee', emoji: '☕', colour: 'orange', type: 'tick', words: ['coffees', 'espresso', 'latte'] },
+      { tag: 'screen', label: 'Screen in bed', emoji: '📱', colour: 'red', type: 'yesno', good: 'down' },
+    ],
+    tiles: [{ tag: 'coffee', size: 1 }, { tag: 'woke', size: 1 }, { tag: 'dream', size: 1 }],
+  },
+  {
+    id: 'training', name: 'Training', about: 'A workout with sets as laps, and how it felt before and after',
+    trackers: [
+      {
+        tag: 'workout', label: 'Workout', emoji: '🏋️', colour: 'red', type: 'timer', good: 'up',
+        ask: { start: ['plan', 'energy'], lap: ['reps', 'weight'], end: ['effort', 'energy'] }, words: ['exercise', 'exercised', 'gym', 'trained'],
+      },
+      { tag: 'plan', label: 'Plan', emoji: '📋', colour: 'blue', type: 'choice', picks: ['push', 'pull', 'legs', 'warm-up only'], input: 'chips' },
+      { tag: 'reps', label: 'Reps', emoji: '🔁', colour: 'blue', type: 'value', min: 0, max: 50, step: 1, input: 'stepper' },
+      { tag: 'weight', label: 'Weight', emoji: '🪨', colour: 'orange', type: 'value', unit: 'kg', min: 0, max: 200, step: 2.5, math: 'mean', input: 'stepper' },
+      { tag: 'effort', label: 'Effort', emoji: '🔥', colour: 'red', type: 'range', min: 1, max: 10, step: 1, input: 'thermo', minLabel: 'Easy', maxLabel: 'All out' },
+      { tag: 'energy', label: 'Energy', emoji: '⚡', colour: 'yellow', type: 'range', min: 1, max: 5, step: 1, input: 'battery', good: 'up', minLabel: 'Flat', maxLabel: 'Buzzing' },
+    ],
+    tiles: [{ tag: 'workout', size: 2 }, { tag: 'energy', size: 1 }],
+  },
+  {
+    id: 'work', name: 'Where the day goes', about: 'Tasks that replace each other, with no gaps to fill in later',
+    trackers: [
+      { tag: 'focus', label: 'Focus', emoji: '🎯', colour: 'blue', type: 'timer', lane: 'work', good: 'up', ask: { end: ['went_well'] }, words: ['focused', 'deep work'] },
+      { tag: 'meetings', label: 'Meetings', emoji: '🗣️', colour: 'orange', type: 'timer', lane: 'work', words: ['meeting'] },
+      { tag: 'admin', label: 'Admin', emoji: '📎', colour: 'yellow', type: 'timer', lane: 'work', words: ['email', 'emails'] },
+      { tag: 'went_well', label: 'Went well', emoji: '👍', colour: 'green', type: 'range', min: 1, max: 5, step: 1, input: 'faces', good: 'up' },
+    ],
+    tiles: [{ tag: 'focus', size: 2 }, { tag: 'meetings', size: 2 }, { tag: 'admin', size: 2 }],
+  },
+  {
+    id: 'checkin', name: 'Quick check-in', about: 'Several questions on one card, done in seconds',
+    trackers: [
+      { tag: 'checkin', label: 'Check-in', emoji: '📝', colour: 'aqua', type: 'form', items: ['mood', 'stress', 'water', 'walked', 'ate'] },
+      { tag: 'mood', label: 'Mood', emoji: '🙂', colour: 'yellow', type: 'range', min: 1, max: 5, step: 1, input: 'faces', good: 'up', minLabel: 'Low', maxLabel: 'Great', words: ['feeling', 'feel', 'felt'] },
+      { tag: 'stress', label: 'Stress', emoji: '😬', colour: 'red', type: 'range', min: 0, max: 10, step: 1, input: 'slider', good: 'down', minLabel: 'None', maxLabel: 'Lots', words: ['stressed'] },
+      { tag: 'water', label: 'Water', emoji: '💧', colour: 'blue', type: 'value', unit: 'glasses', min: 0, max: 12, step: 1, input: 'glass', good: 'up', words: ['glasses of water', 'glass of water'] },
+      { tag: 'walked', label: 'Walked', emoji: '🚶', colour: 'green', type: 'yesno', good: 'up', words: ['walk', 'went for a walk'] },
+      { tag: 'ate', label: 'Ate', emoji: '🍽️', colour: 'orange', type: 'choice', picks: ['breakfast', 'lunch', 'dinner', 'snack'], input: 'chips' },
+    ],
+    tiles: [{ tag: 'checkin', size: 2 }, { tag: 'mood', size: 1 }, { tag: 'water', size: 1 }],
+  },
+]

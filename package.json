@@ -1,0 +1,33 @@
+{
+  "name": "time-it-prototype",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A place to try out ideas for Time It: stopwatches first, habit tracking around them, everything on your own device.",
+  "license": "Unlicense",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "e2e:webkit": "node tests/webkit/run.mjs",
+    "relay": "node relay/server.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^22.20.8",
+    "fast-check": "^5.0.1",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "jsqr": "^1.4.0"
+  }
+}
