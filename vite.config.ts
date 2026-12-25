@@ -33,6 +33,6 @@ export default defineConfig({
   // Relative, so the same build works at the root of a server and in a folder on GitHub Pages.
   base: './',
   plugins: [svelte(), offline()],
-  build: { target: ['safari18', 'chrome130', 'firefox133'], rolldownOptions: { input: { index: 'index.html' } } },
+  build: { modulePreload: false, target: ['safari18', 'chrome130', 'firefox133'], rolldownOptions: { input: { index: 'index.html' } } },
   test: { include: ['tests/unit/**/*.test.ts'], env: { TZ: 'Europe/Berlin' } },
 })

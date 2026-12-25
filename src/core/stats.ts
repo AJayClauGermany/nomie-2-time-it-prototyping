@@ -12,35 +12,43 @@ export function quantile(x: number[], q: number): number {
 export const median = (x: number[]) => quantile(x, 0.5)
 
 export function ranks(x: number[]): number[] {
-  const order = x.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0])
+  const order = x.map((_, i) => i).sort((a, b) => x[a] - x[b])
   const out = new Array<number>(x.length)
   for (let i = 0; i < order.length; ) {
     let j = i
-    while (j + 1 < order.length && order[j + 1][0] === order[i][0]) j++
-    for (let k = i; k <= j; k++) out[order[k][1]] = (i + j) / 2 + 1
+    while (j + 1 < order.length && x[order[j + 1]] === x[order[i]]) j++
+    for (let k = i; k <= j; k++) out[order[k]] = (i + j) / 2 + 1
     i = j + 1
   }
   return out
 }
 
-export function pearson(x: number[], y: number[]): number {
-  const mx = mean(x)
-  const my = mean(y)
+/** `n` pairs, starting at different places. No copies, since this runs thousands of times. */
+function correlation(x: number[], y: number[], fromX: number, fromY: number, n: number): number {
+  let mx = 0
+  let my = 0
+  for (let i = 0; i < n; i++) {
+    mx += x[fromX + i]
+    my += y[fromY + i]
+  }
+  mx /= n
+  my /= n
   let xy = 0
   let xx = 0
   let yy = 0
-  for (let i = 0; i < x.length; i++) {
-    xy += (x[i] - mx) * (y[i] - my)
-    xx += (x[i] - mx) ** 2
-    yy += (y[i] - my) ** 2
+  for (let i = 0; i < n; i++) {
+    const dx = x[fromX + i] - mx
+    const dy = y[fromY + i] - my
+    xy += dx * dy
+    xx += dx * dx
+    yy += dy * dy
   }
   return xx && yy ? xy / Math.sqrt(xx * yy) : 0
 }
+export const pearson = (x: number[], y: number[]) => correlation(x, y, 0, 0, x.length)
 
 /** How much a series resembles itself `lag` steps later. */
-export function echo(x: number[], lag = 1): number {
-  return x.length > lag + 3 ? pearson(x.slice(0, -lag), x.slice(lag)) : 0
-}
+export const echo = (x: number[], lag = 1) => (x.length > lag + 3 ? correlation(x, x, 0, lag, x.length - lag) : 0)
 
 /** Chance of a value at least this far from 0 on a normal curve, both sides (Abramowitz & Stegun 7.1.26). */
 export function twoSided(z: number): number {
@@ -54,7 +62,7 @@ export function twoSided(z: number): number {
  * separate evidence. The number of days is reduced to what they are worth before judging (Bartlett's formula).
  * Without that, two unrelated but slowly changing things look connected far too often.
  *
- * With `group`, only differences inside each group count. Weekends change almost everything, so without it most
+ * With `group` (small whole numbers), only differences inside each group count. Weekends change almost everything, so without it most
  * things would seem connected through them.
  */
 export function relation(x: number[], y: number[], group?: number[]): { r: number; p: number; n: number; worth: number } {
@@ -62,10 +70,13 @@ export function relation(x: number[], y: number[], group?: number[]): { r: numbe
   const within = (v: number[]) => {
     const r = ranks(v)
     if (!group) return r
-    const by = new Map<number, number[]>()
-    group.forEach((g, i) => by.set(g, [...(by.get(g) ?? []), r[i]]))
-    const centre = new Map([...by].map(([g, all]) => [g, mean(all)]))
-    return r.map((q, i) => q - centre.get(group[i])!)
+    const total: number[] = []
+    const count: number[] = []
+    group.forEach((g, i) => {
+      total[g] = (total[g] ?? 0) + r[i]
+      count[g] = (count[g] ?? 0) + 1
+    })
+    return r.map((q, i) => q - total[group[i]] / count[group[i]])
   }
   const rx = within(x)
   const ry = within(y)

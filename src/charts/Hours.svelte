@@ -5,7 +5,7 @@
   /** When in the week something happens. One hue, darker for more often. */
   let { tag }: { tag: string } = $props()
   const t = $derived(store.tracker(tag))
-  const grid = $derived(hours(store.ix, tag))
+  const grid = $derived(hours(store.past, tag))
   const h12 = $derived(store.settings.hour12)
   let on = $state('')
 </script>

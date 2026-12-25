@@ -35,7 +35,7 @@ export async function launch({ port = 4460, width = 420, height = 860 } = {}) {
       await wait(150)
     }
   }
-  const binary = globSync('/usr/{lib,libexec}/**/webkit2gtk-4.*/MiniBrowser')[0]
+  const binary = globSync('/usr/{lib,libexec}/**/{webkit2gtk-4,webkitgtk-6}.*/MiniBrowser').sort()[0]
   const session = async () => {
     const { sessionId, capabilities } = await call('POST', '/session', {
       capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary, args: ['--automation'] } } },

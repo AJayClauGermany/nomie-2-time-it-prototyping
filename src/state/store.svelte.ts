@@ -1,4 +1,7 @@
+import { untrack } from 'svelte'
 import { Index } from '../core/index'
+import { insights, series } from '../core/insights'
+import { DAY, dayOf } from '../core/time'
 import { newId } from '../core/id'
 import { RESTED, SLEEP } from '../core/library'
 import { alive, gone, Hlc, latest, merge, write, type Row } from '../core/rows'
@@ -43,7 +46,8 @@ class Store {
   #channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('time-it')
   /** Collects what a group of changes replaced, to undo them together. */
   #before: Map<string, Row | undefined> | undefined
-  #saving = Promise.resolve()
+  #saving: Promise<void> = Promise.resolve()
+  #unsaved = new Map<string, db.Stored>()
 
   async open() {
     try {
@@ -156,12 +160,26 @@ class Store {
     if (!stored.length) return Promise.resolve()
     this.#version++
     this.#channel?.postMessage(stored)
-    return (this.#saving = this.#saving.then(() => db.putRows(stored)).then(
-      () => {},
-      (e) => {
+    return this.#save(stored)
+  }
+  /**
+   * Everything one tap changes is written as one transaction, which starts before the tap is over. Nothing waits for
+   * an earlier one: phones close apps the moment they are put away, and what had not started by then would be lost.
+   */
+  #save(stored: db.Stored[]) {
+    const first = !this.#unsaved.size
+    for (const s of stored) this.#unsaved.set(s.id, s)
+    if (!first) return this.#saving
+    const earlier = this.#saving
+    return (this.#saving = Promise.resolve().then(async () => {
+      const rows = [...this.#unsaved.values()]
+      this.#unsaved.clear()
+      try {
+        await Promise.all([db.putRows(rows), earlier])
+      } catch (e) {
         this.failed = `Could not save: ${e instanceof Error ? e.message : e}`
-      },
-    ))
+      }
+    }))
   }
   /** Resolves when everything so far is written down. */
   saved = () => this.#saving
@@ -230,6 +248,19 @@ class Store {
   boards = $derived(this.all('board').sort((a, b) => a.order - b.order))
   settings: Settings = $derived({ ...settingDefaults, ...Object.fromEntries(this.all('setting').map((s: Setting) => [s.id, s.value])) })
   ix = $derived(new Index(this.all('note'), this.all('span'), this.trackers, Math.max(clock.minute, clock.now()), this.settings.dayStart))
+  /**
+   * The last months only. People change, and so should what is said about them. It also keeps the work the same
+   * after ten years, and it is not repeated every minute like the index above.
+   */
+  past = $derived.by(() => {
+    void this.#today
+    const now = untrack(() => clock.now())
+    const from = now - 170 * DAY
+    return new Index(this.all('note').filter((n) => n.at >= from), this.all('span').filter((s) => (s.end ?? now) >= from), this.trackers, now, this.settings.dayStart)
+  })
+  #today = $derived(dayOf(clock.minute, undefined, this.settings.dayStart))
+  series = $derived(series(this.past, this.settings.hour12))
+  insights = $derived(insights(this.past, this.settings.hour12))
   running = $derived(this.all('span').filter((s) => s.end === undefined).sort((a, b) => b.start - a.start))
 
   set<K extends keyof Settings>(key: K, value: Settings[K]) {

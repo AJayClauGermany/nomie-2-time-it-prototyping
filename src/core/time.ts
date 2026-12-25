@@ -25,11 +25,22 @@ export function dayBegins(day: string, dayStart = 4): number {
 }
 
 export function addDays(day: string, n: number): string {
+  if (n === 1) return tomorrow(day)
   return new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10)
 }
+/** Asked for the same few hundred days many thousand times while looking for patterns. */
+function remembered<T>(f: (day: string) => T): (day: string) => T {
+  const known = new Map<string, T>()
+  return (day) => {
+    let v = known.get(day)
+    if (v === undefined) known.set(day, (v = f(day)))
+    return v
+  }
+}
+const tomorrow = remembered((day) => new Date(Date.parse(`${day}T12:00:00Z`) + DAY).toISOString().slice(0, 10))
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY)
 /** 0 is Sunday. */
-export const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay()
+export const weekday = remembered((day) => new Date(`${day}T12:00:00Z`).getUTCDay())
 
 export function dayRange(from: string, until: string): string[] {
   const out: string[] = []

@@ -16,8 +16,8 @@
   let by = $state<'start' | 'end'>('end')
   let on = $state<{ note: Note; span: Span } | null>(null)
   const t = $derived(store.tracker(tag))
-  const spans = $derived(store.ix.finished(tag).slice(-rows).toReversed())
-  const usual = $derived(store.ix.usual(tag) ?? HOUR)
+  const spans = $derived(store.past.finished(tag).slice(-rows).toReversed())
+  const usual = $derived(store.past.usual(tag) ?? HOUR)
   const before = $derived(Math.max(HOUR, Math.min(6 * HOUR, usual * 0.8)))
   const after = $derived(Math.max(HOUR, Math.min(4 * HOUR, usual * 0.5)))
   const longest = $derived(Math.max(...spans.map((s) => s.end! - s.start), HOUR / 4))
@@ -27,8 +27,8 @@
   const lines = $derived(
     spans.map((s) => {
       const zero = by === 'end' ? s.end! : s.start
-      const notes = store.ix.notes.filter((n) => n.at >= zero + from && n.at <= zero + to && n.text)
-      return { s, l: life(s, store.ix.bySpan.get(s.id) ?? [], s.end!), zero, notes }
+      const notes = store.past.notes.filter((n) => n.at >= zero + from && n.at <= zero + to && n.text)
+      return { s, l: life(s, store.past.bySpan.get(s.id) ?? [], s.end!), zero, notes }
     }),
   )
   const face = (n: Note) => {

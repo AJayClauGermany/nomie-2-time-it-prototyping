@@ -91,10 +91,14 @@ test('over a relay: by itself, even when one is asleep, and the relay cannot rea
     await expect(a.page.locator('img[src^="blob:"]')).toBeVisible()
 
     const [room] = await readdir(data)
+    let read = 0
     for (const name of await readdir(join(data, room))) {
-      const raw = await readFile(join(data, room, name), 'latin1')
+      // The relay may just have replaced it with a newer one.
+      const raw = await readFile(join(data, room, name), 'latin1').catch(() => '')
+      read += raw.length
       for (const word of ['laptop', 'Laptop', 'asleep', 'tracker', 'JFIF']) expect(raw).not.toContain(word)
     }
+    expect(read).toBeGreaterThan(1000)
     expect([...a.errors, ...b.errors]).toEqual([])
     await Promise.all([a.context.close(), b.context.close()])
   } finally {

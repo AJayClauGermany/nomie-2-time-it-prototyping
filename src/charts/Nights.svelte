@@ -5,7 +5,7 @@
   import Plot, { type Col } from './Plot.svelte'
   let { tag, days = 28 }: { tag: string; days?: number } = $props()
   const h12 = $derived(store.settings.hour12)
-  const data = $derived(nights(store.ix, tag, days))
+  const data = $derived(nights(store.past, tag, days))
   // The axis has whole hours of the clock, while the data is measured from the usual start.
   const lo = $derived(Math.min(...data.spans.map((s) => s.from), -60))
   const hi = $derived(Math.max(...data.spans.map((s) => s.to), 60))

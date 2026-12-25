@@ -134,3 +134,19 @@ test('deleting leaves nothing behind, and can be undone until then', async ({ pa
   await page.reload()
   await expect.poll(async () => (await left()).blobs).toBe(0)
 })
+
+test('a tap counts even if the app is closed in the same moment', async ({ page, context }) => {
+  await open(page)
+  await page.getByLabel('Add a picture').setInputFiles('public/icon-192.png')
+  await page.getByRole('textbox', { name: 'Note' }).fill('Just in time')
+  await expect(button(page, 'Remove attachment')).toBeVisible()
+  // What went wrong once, on a slow machine: the picture was written first, and the note would have come after it.
+  await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 10 })
+  await page.evaluate(() => {
+    ;[...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Save' || b.innerText.trim() === 'Save')!.click()
+    // As early as anything can happen after a tap.
+    setTimeout(() => location.reload())
+  })
+  await expect(page.getByText('Just in time')).toBeVisible()
+  await expect(page.getByAltText('Attached')).toBeVisible()
+})

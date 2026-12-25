@@ -7,9 +7,9 @@
   const min = $derived(t.min ?? 1)
   const max = $derived(t.max ?? 5)
   const list = $derived(
-    store.ix.finished(tag).slice(-30).flatMap((s) => {
-      const notes = new Set(store.ix.bySpan.get(s.id) ?? [])
-      const v = store.ix.of(rating).filter((x) => x.note && notes.has(x.note)).map((x) => x.value)
+    store.past.finished(tag).slice(-30).flatMap((s) => {
+      const notes = new Set(store.past.bySpan.get(s.id) ?? [])
+      const v = store.past.of(rating).filter((x) => x.note && notes.has(x.note)).map((x) => x.value)
       return v.length >= 2 ? [[v[0], v.at(-1)!] as const] : []
     }),
   )

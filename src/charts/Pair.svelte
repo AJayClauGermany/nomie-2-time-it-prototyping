@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { paired, series, show } from '../core/insights'
+  import { paired, show } from '../core/insights'
   import { mean, median } from '../core/stats'
   import { HOUR } from '../core/time'
   import { store } from '../state/store.svelte'
@@ -7,7 +7,7 @@
   import { hourTicks, niceTicks } from './Plot.svelte'
   /** Every day as a dot. `a` and `b` are series ids: a tag, or `sleep@start`. */
   let { a, b, lag = 0 }: { a: string; b: string; lag?: number } = $props()
-  const all = $derived(series(store.ix, store.settings.hour12))
+  const all = $derived(store.series)
   const [A, B] = $derived([all.find((s) => s.id === a), all.find((s) => s.id === b)])
   const pts = $derived(A && B ? paired(A.days, B.days, lag).slice(-120) : [])
   let width = $state(320)
@@ -16,7 +16,7 @@
   const H = 230
   const L = 52
   /** Two answers only, such as yes and no: columns of dots instead of a scale. */
-  const two = $derived(!!A && !A.time && !store.ix.isTime(A.tag) && new Set(pts.map((p) => p.x)).size === 2)
+  const two = $derived(!!A && !A.time && !store.past.isTime(A.tag) && new Set(pts.map((p) => p.x)).size === 2)
   const range = (v: number[]) => {
     const [lo, hi] = [Math.min(...v), Math.max(...v)]
     const pad = (hi - lo || 1) * 0.06
@@ -29,14 +29,14 @@
   // Dots with the same values would hide each other, so they move apart a little, always the same way.
   const jitter = (day: string, k: number) => (((parseInt(day.slice(8)) * 7919 * k + parseInt(day.slice(5, 7)) * 104729) % 100) / 100 - 0.5) * (two && k === 3 ? 70 : 7)
   const few = $derived(new Set(pts.map((p) => p.x)).size <= 12)
-  const tick = (s: NonNullable<typeof A>, v: number) => (!s.time && store.ix.isTime(s.tag) ? `${Math.round((v / HOUR) * 10) / 10}h` : s.show(v).replace(/ .*$/, ''))
-  const ticksFor = (s: NonNullable<typeof A>, r: number[]) => (s.time ? hourTicks(r[0] + s.mid!, r[1] + s.mid!, 60).map((v) => v - s.mid!) : store.ix.isTime(s.tag) ? hourTicks(r[0], r[1], HOUR) : niceTicks(r[0], r[1]))
+  const tick = (s: NonNullable<typeof A>, v: number) => (!s.time && store.past.isTime(s.tag) ? `${Math.round((v / HOUR) * 10) / 10}h` : s.show(v).replace(/ .*$/, ''))
+  const ticksFor = (s: NonNullable<typeof A>, r: number[]) => (s.time ? hourTicks(r[0] + s.mid!, r[1] + s.mid!, 60).map((v) => v - s.mid!) : store.past.isTime(s.tag) ? hourTicks(r[0], r[1], HOUR) : niceTicks(r[0], r[1]))
   /** Middle of the lower and the upper half, which is what the sentence compares. */
   const halves = $derived.by(() => {
     if (pts.length < 10) return []
     const cut = two ? Math.min(...pts.map((p) => p.x)) : median(pts.map((p) => p.x))
     // The same kind of middle as in the sentence.
-    const middle = B && (B.time || store.ix.isTime(B.tag)) ? median : mean
+    const middle = B && (B.time || store.past.isTime(B.tag)) ? median : mean
     return [pts.filter((p) => p.x <= cut), pts.filter((p) => p.x > cut)].filter((h) => h.length >= 4).map((h) => ({ from: Math.min(...h.map((p) => p.x)), to: Math.max(...h.map((p) => p.x)), y: middle(h.map((p) => p.y)) }))
   })
   const near = (e: PointerEvent) => {
@@ -68,7 +68,7 @@
     <div class="row spread small dim"><span>↑ {B.name}. {halves.length === 2 ? two ? 'Dashes: the middle' : 'Dashes: middle of each half' : ''}</span><button type="button" class="tb" onclick={() => (table = !table)}>{table ? 'Chart' : 'Table'}</button></div>
   </div>
 {:else}
-  <p class="dim small">Not enough days with both of these yet{#if store.byTag.has(a) && store.ix.usual(a) !== undefined}. {store.tracker(a).label} is usually {show(store.ix, a, store.ix.usual(a)!)}{/if}.</p>
+  <p class="dim small">Not enough days with both of these yet{#if store.byTag.has(a) && store.past.usual(a) !== undefined}. {store.tracker(a).label} is usually {show(store.past, a, store.past.usual(a)!)}{/if}.</p>
 {/if}
 
 <style>

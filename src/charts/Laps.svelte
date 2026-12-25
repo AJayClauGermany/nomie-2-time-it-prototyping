@@ -7,7 +7,7 @@
   import Plot, { hourTicks, type Col } from './Plot.svelte'
   let { tag }: { tag: string } = $props()
   const t = $derived(store.tracker(tag))
-  const runs = $derived(store.ix.finished(tag).slice(-20).map((s) => life(s, store.ix.bySpan.get(s.id) ?? [], s.end!).laps.map((l) => l.active)).filter((l) => l.length))
+  const runs = $derived(store.past.finished(tag).slice(-20).map((s) => life(s, store.past.bySpan.get(s.id) ?? [], s.end!).laps.map((l) => l.active)).filter((l) => l.length))
   const data = $derived.by(() => {
     const out: { v: number; n: number }[] = []
     for (let i = 0; i < 20; i++) {

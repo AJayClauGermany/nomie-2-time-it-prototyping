@@ -1,6 +1,5 @@
 <script lang="ts">
   import { dayName } from '../charts/charts'
-  import { insights } from '../core/insights'
   import { toCalendar } from '../core/ics'
   import { newId } from '../core/id'
   import { effect } from '../core/nudges'
@@ -23,7 +22,7 @@
   const themes = $derived(store.all('theme').sort((a, b) => (a.from < b.from ? 1 : -1)))
   const theme = $derived(themes.find((t) => t.from <= today && today <= t.until))
   const nudges = $derived(store.all('nudge').sort((a, b) => b.since - a.since))
-  const offers = $derived(insights(store.ix, store.settings.hour12).filter((i) => i.offer && !nudges.some((n) => n.text === i.offer!.text)).slice(0, 3))
+  const offers = $derived(store.insights.filter((i) => i.offer && !nudges.some((n) => n.text === i.offer!.text)).slice(0, 3))
   let day = $state('')
   const at = $derived(day || today)
   const marks = $derived(store.get('day', at)?.marks ?? {})
