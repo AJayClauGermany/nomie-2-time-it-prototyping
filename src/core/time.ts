@@ -58,6 +58,11 @@ export function human(ms: number): string {
 }
 
 /** "7:05 PM" or "19:05", from minutes since midnight. */
+/** "3 min ago", for when the exact time does not matter. */
+export function ago(then: number, now: number): string {
+  const min = Math.floor((now - then) / MIN)
+  return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : min < 60 * 24 ? `${Math.floor(min / 60)} h ago` : `${Math.floor(min / 60 / 24)} d ago`
+}
 export function clock(minute: number, hour12 = false): string {
   const m = mod(Math.round(minute), 1440)
   const h = Math.floor(m / 60)

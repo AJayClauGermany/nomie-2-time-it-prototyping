@@ -1,16 +1,19 @@
 <script lang="ts">
   import { mediaUrl } from '../platform/media'
+  import { peers } from '../state/peers.svelte'
   import { store } from '../state/store.svelte'
   /** A picture or recording. If only another device has it, the preview still shows and says where it is. */
   let { id }: { id: string } = $props()
   const m = $derived(store.get('media', id))
   let url = $state<string | null | undefined>()
   $effect(() => {
+    // Looks again when another device brought it, or when it was let go of.
+    void m?.on
     const p = mediaUrl(id)
     void p.then((u) => (url = u))
     return () => void p.then((u) => u && URL.revokeObjectURL(u))
   })
-  const elsewhere = $derived(url === null ? `On ${m?.on?.filter((n) => n !== store.me.name).join(', ') || 'another device'}` : '')
+  const elsewhere = $derived(url === null ? `On ${m?.on?.filter((d) => d !== store.me.id).map(peers.nameOf).join(', ') || 'another device'}` : '')
 </script>
 
 {#if m?.type.startsWith('image/')}

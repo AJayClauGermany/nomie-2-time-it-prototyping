@@ -4,6 +4,7 @@
   import { badge } from './platform/device.svelte'
   import { offline } from './platform/offline.svelte'
   import { follow, shared } from './state/links'
+  import { peers } from './state/peers.svelte'
   import { route } from './state/route.svelte'
   import { store } from './state/store.svelte'
   import Icon, { type IconName } from './ui/Icon.svelte'
@@ -22,9 +23,10 @@
   import More from './screens/More.svelte'
   import Night from './screens/Night.svelte'
   import Now from './screens/Now.svelte'
+  import Pair from './screens/Pair.svelte'
   import Theme from './screens/Theme.svelte'
 
-  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab }
+  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair }
   const tabs: [string, string, IconName][] = [['now', 'Now', 'now'], ['days', 'Days', 'days'], ['insights', 'Insights', 'insights'], ['theme', 'Theme', 'theme'], ['more', 'More', 'more']]
   const Screen = $derived(screens[route.screen] ?? Now)
   const title = $derived.by(() => {
@@ -49,6 +51,11 @@
     untrack(() => follow(parts, query))
   })
   $effect(() => badge(store.running.length))
+  peers.start()
+  $effect(() => {
+    void store.version
+    peers.changed()
+  })
   $effect(() => {
     const c = store.settings.colours
     if (c === 'auto') delete document.documentElement.dataset.colours

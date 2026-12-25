@@ -108,7 +108,7 @@
     const when = at ? new Date(at).getTime() : undefined
     const body = { text, media: $state.snapshot(media) }
     const place = store.settings.places ? await here() : null
-    for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), on: [store.me.name] })
+    for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), from: store.me.id, on: [store.me.id] })
     write(body.text, { ...(when ? { at: when } : {}), ...(target ? { span: target } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
     text = ''
     media = []

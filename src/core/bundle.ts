@@ -1,4 +1,4 @@
-import { aesKey, join, open, passphraseKey, randomKey, seal, text, toBase64, unzip, utf8, zip } from './crypto'
+import { aesKey, derive, join, open, passphraseKey, seal, text, unzip, utf8, zip } from './crypto'
 import { isRow, type Row } from './rows'
 
 /**
@@ -17,9 +17,18 @@ export interface Bundle {
   media: { id: string; type: string; data: Uint8Array<ArrayBuffer> }[]
 }
 
-export async function pack(b: Bundle, pass: string, rounds?: number): Promise<Uint8Array<ArrayBuffer>> {
+/** With a passphrase for anyone, or with the key two devices share already, so nothing has to be typed. */
+const PASSPHRASE = 1
+const PAIRED = 2
+type Lock = string | Uint8Array<ArrayBuffer>
+const keyOf = async (lock: Lock, salt: Uint8Array<ArrayBuffer>, rounds?: number) => (typeof lock === 'string' ? passphraseKey(lock, salt, rounds) : aesKey(await derive(join(lock, salt), 'file')))
+
+/** Whether a file is meant for a device it was paired with. */
+export const isPaired = (file: Uint8Array) => file[MAGIC.length] === PAIRED
+
+export async function pack(b: Bundle, pass: Lock, rounds?: number): Promise<Uint8Array<ArrayBuffer>> {
   const salt = crypto.getRandomValues(new Uint8Array(16))
-  const key = await passphraseKey(pass, salt, rounds)
+  const key = await keyOf(pass, salt, rounds)
   const parts: Uint8Array[] = []
   const add = async (data: Uint8Array<ArrayBuffer>, about: string) => {
     const sealed = await seal(key, data, about)
@@ -31,13 +40,13 @@ export async function pack(b: Bundle, pass: string, rounds?: number): Promise<Ui
   await add(await zip(utf8(JSON.stringify(head))), 'rows')
   // Recordings and pictures are compressed already.
   for (const m of b.media) await add(m.data, m.id)
-  return join(MAGIC, new Uint8Array([1]), salt, ...parts)
+  return join(MAGIC, new Uint8Array([typeof pass === 'string' ? PASSPHRASE : PAIRED]), salt, ...parts)
 }
 
-export async function unpack(file: Uint8Array<ArrayBuffer>, pass: string, rounds?: number): Promise<Bundle> {
-  if (text(file.subarray(0, MAGIC.length)) !== 'TIMEIT1' || file[MAGIC.length] !== 1) throw new Error('This is not a Time It file.')
+export async function unpack(file: Uint8Array<ArrayBuffer>, pass: Lock, rounds?: number): Promise<Bundle> {
+  if (text(file.subarray(0, MAGIC.length)) !== 'TIMEIT1' || ![PASSPHRASE, PAIRED].includes(file[MAGIC.length])) throw new Error('This is not a Time It file.')
   let at = MAGIC.length + 1
-  const key = await passphraseKey(pass, file.slice(at, (at += 16)), rounds)
+  const key = await keyOf(pass, file.slice(at, (at += 16)), rounds)
   const next = async (about: string) => {
     const size = new DataView(file.buffer, file.byteOffset + at, 4).getUint32(0)
     at += 4
@@ -56,9 +65,8 @@ export async function unpack(file: Uint8Array<ArrayBuffer>, pass: string, rounds
   return { device: String(head.device), name: String(head.name), rows: head.rows.filter(isRow), media }
 }
 
-/** Easy to read out loud, hard to guess: five of 1,024 short words are 50 bits, slowed down by PBKDF2. */
-export function phrase(words: string[]): string {
-  const pick = crypto.getRandomValues(new Uint32Array(5))
-  return [...pick].map((n) => words[n % words.length]).join('-')
+/** Easy to read out loud, hard to guess: 48 random bits as made-up words, slowed down by PBKDF2. */
+export function phrase(): string {
+  const [c, v] = ['bdfghjklmnprstvz', 'aiou']
+  return [...crypto.getRandomValues(new Uint16Array(3))].map((n) => c[n >> 12] + v[(n >> 10) & 3] + c[(n >> 6) & 15] + v[(n >> 4) & 3] + c[n & 15]).join('-')
 }
-export { aesKey, randomKey, toBase64 }

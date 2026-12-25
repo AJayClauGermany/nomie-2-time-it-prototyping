@@ -146,7 +146,9 @@ export interface Media {
   /** Small preview as a data URL, kept when the original moves to another device. */
   thumb?: string
   seconds?: number
-  /** Names of the devices known to hold the original. */
+  /** The device it was made on. Only that one may let go of it, so two devices never drop it at the same time. */
+  from?: string
+  /** Ids of the devices known to hold the original. */
   on?: string[]
 }
 

@@ -1,0 +1,183 @@
+import * as fc from 'fast-check'
+import { describe, expect, it } from 'vitest'
+import { isPaired, pack, phrase, unpack } from '../../src/core/bundle'
+import { randomKey, sha256, utf8 } from '../../src/core/crypto'
+import { receive, receiveMedia, send, sendMedia, type Box, type Mate } from '../../src/core/letters'
+import { Hlc, latest, merge, write, type Row } from '../../src/core/rows'
+import type { Host } from '../../src/core/sync'
+import { read, squeeze, unsqueeze, write as sdp } from '../../src/platform/rtc'
+import { start } from '../../relay/server.mjs'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+type Bytes = Uint8Array<ArrayBuffer>
+
+function device(name: string) {
+  const rows = new Map<string, { row: Row; rev: number; from?: string }>()
+  const blobs = new Map<string, Bytes>()
+  const cursors = new Map<string, { epoch: string; rev: number }>()
+  const clock = new Hlc(name)
+  let rev = 0
+  const host: Host = {
+    device: name, name, epoch: `${name}-1`,
+    changes: (since, except) => ({ rows: [...rows.values()].filter((r) => r.rev > since && (!except || r.from !== except)).map((r) => r.row), rev }),
+    apply: async (list, from) => {
+      for (const r of list) {
+        clock.see(latest(r))
+        const old = rows.get(r.id)
+        const row = merge(old?.row, r)
+        if (row !== old?.row) rows.set(r.id, { row, rev: ++rev, ...(JSON.stringify(row) === JSON.stringify(r) ? { from } : {}) })
+      }
+    },
+    cursor: (p) => cursors.get(p),
+    setCursor: async (p, epoch, r) => void cursors.set(p, { epoch, rev: r }),
+    missing: async () => [...rows.values()].flatMap((r) => (r.row.f.media as string[]) ?? []).filter((id) => !blobs.has(id)),
+    blob: async (id) => (blobs.has(id) ? { type: 'audio/mp4', data: blobs.get(id)! } : undefined),
+    store: async (id, _, data) => void blobs.set(id, data),
+    held: async () => {},
+  }
+  const put = (id: string, f: Record<string, unknown>) => rows.set(id, { row: write(rows.get(id)?.row, 'note', id, f, clock.stamp()), rev: ++rev })
+  const texts = () => [...rows].sort().map(([id, r]) => `${id}=${r.row.f.text}`)
+  return { host, put, texts, blobs }
+}
+function box(): Box & { all: Map<string, Bytes> } {
+  const all = new Map<string, Bytes>()
+  return { all, put: async (n, d) => void all.set(n, d), get: async (n) => all.get(n), drop: async (n) => void all.delete(n) }
+}
+
+describe('letters', () => {
+  it('bring two devices together that are never awake at the same time', async () => {
+    const [a, b, shared, secret] = [device('phone'), device('laptop'), box(), randomKey()]
+    let ma: Mate = { secret, role: 'a' }
+    let mb: Mate = { secret, role: 'b' }
+    a.put('1', { text: 'slept' })
+    await send(shared, a.host, ma)
+    mb = (await receive(shared, b.host, mb))!.mate
+    b.put('2', { text: 'typed on the laptop' })
+    await send(shared, b.host, mb)
+    ma = (await receive(shared, a.host, ma))!.mate
+    a.put('1', { text: 'slept well' })
+    // Only what is new, now that the laptop said how far it has read.
+    expect((await send(shared, a.host, ma)).rows).toBe(1)
+    await receive(shared, b.host, mb)
+    expect(b.texts()).toEqual(['1=slept well', '2=typed on the laptop'])
+    expect(a.texts()).toEqual(b.texts())
+  })
+
+  it('end up the same in whatever order they are written, lost and read', async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(fc.record({ who: fc.boolean(), what: fc.constantFrom('write', 'send', 'receive', 'lose'), id: fc.constantFrom('x', 'y', 'z') }), { maxLength: 30 }), async (steps) => {
+        const [a, b, shared, secret] = [device('a'), device('b'), box(), randomKey()]
+        const mates: Record<string, Mate> = { a: { secret, role: 'a' }, b: { secret, role: 'b' } }
+        const get = async (n: 'a' | 'b') => (mates[n] = (await receive(shared, (n === 'a' ? a : b).host, mates[n]))?.mate ?? mates[n])
+        for (const [i, s] of steps.entries()) {
+          const [n, d] = s.who ? (['a', a] as const) : (['b', b] as const)
+          if (s.what === 'write') d.put(s.id, { text: `${i}` })
+          else if (s.what === 'send') await send(shared, d.host, mates[n])
+          else if (s.what === 'receive') await get(n)
+          else shared.all.delete(n)
+        }
+        for (let i = 0; i < 2; i++) {
+          await send(shared, a.host, mates.a)
+          await get('b')
+          await send(shared, b.host, mates.b)
+          await get('a')
+        }
+        expect(a.texts()).toEqual(b.texts())
+      }),
+      { numRuns: 40 },
+    )
+  })
+
+  it('carry recordings without showing which ones, and reject swapped ones', async () => {
+    const [a, b, shared, secret] = [device('a'), device('b'), box(), randomKey()]
+    const data = utf8('a voice')
+    const id = await sha256(data)
+    a.blobs.set(id, data)
+    a.put('1', { text: 'voice', media: [id] })
+    const mate: Mate = { secret, role: 'a' }
+    await sendMedia(shared, a.host, mate, [id])
+    await send(shared, a.host, mate)
+    expect([...shared.all.keys()].join()).not.toContain(id.slice(0, 12))
+    await receive(shared, b.host, { secret, role: 'b' })
+    const [name, sealed] = [...shared.all].find(([n]) => n.startsWith('m-'))!
+    shared.all.set(name, shared.all.get('a')!)
+    expect(await receiveMedia(shared, b.host, { secret, role: 'b' }, () => 'audio/mp4')).toEqual([])
+    shared.all.set(name, sealed)
+    expect(await receiveMedia(shared, b.host, { secret, role: 'b' }, () => 'audio/mp4')).toEqual([id])
+    expect(shared.all.has(name)).toBe(false)
+  })
+
+  it('mean nothing without the key', async () => {
+    const [a, b, shared] = [device('a'), device('b'), box()]
+    a.put('1', { text: 'private' })
+    await send(shared, a.host, { secret: randomKey(), role: 'a' })
+    await expect(receive(shared, b.host, { secret: randomKey(), role: 'b' })).rejects.toThrow('could not be opened')
+    expect(b.texts()).toEqual([])
+  })
+})
+
+describe('files', () => {
+  it('for a connected device need no words', async () => {
+    const secret = randomKey()
+    const file = await pack({ device: 'a', name: 'Phone', rows: [], media: [] }, secret)
+    expect(isPaired(file)).toBe(true)
+    expect((await unpack(file, secret)).name).toBe('Phone')
+    await expect(unpack(file, randomKey())).rejects.toThrow()
+  })
+  it('get words that can be read out loud', () => {
+    for (let i = 0; i < 50; i++) expect(phrase()).toMatch(/^([b-z][aiou][b-z][aiou][b-z]-){2}[b-z][aiou][b-z][aiou][b-z]$/)
+  })
+})
+
+describe('session descriptions', () => {
+  const chromium = 'v=0\r\no=- 46 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\na=candidate:1 1 udp 2113937151 192.168.1.7 50123 typ host generation 0\r\na=candidate:2 1 udp 2113937151 0f3b5bd5-9b8c-4e13-93a8-b1d1f7f0c001.local 50124 typ host\r\na=candidate:3 1 udp 2113939711 fd00::1c2:3 50125 typ host\r\na=candidate:4 1 tcp 1518214911 192.168.1.7 9 typ host tcptype active\r\na=ice-ufrag:Ab+/\r\na=ice-pwd:abcdefghijklmnopqrstuv12\r\na=fingerprint:sha-256 ' + Array.from({ length: 32 }, (_, i) => (i * 7 % 256).toString(16).padStart(2, '0').toUpperCase()).join(':') + '\r\na=setup:actpass\r\na=mid:0\r\na=sctp-port:5000\r\n'
+  it('fit into a code that is easy to scan, and come back', () => {
+    const w = read(chromium)
+    const small = squeeze(w)
+    expect(small.length).toBeLessThan(140)
+    const back = unsqueeze(small)
+    expect(back.hosts.map((h) => h.port)).toEqual([50123, 50124, 50125])
+    expect(back.hosts[2].host).toBe('fd00:0000:0000:0000:0000:0000:01c2:0003')
+    expect(read(sdp(back))).toEqual(back)
+  })
+  it('cannot smuggle in lines of their own', () => {
+    const w = read(chromium)
+    expect(() => unsqueeze(squeeze({ ...w, ufrag: 'abcd\r\na=evil:1' }))).toThrow('damaged')
+    fc.assert(fc.property(fc.uint8Array({ maxLength: 200 }), (b) => {
+      try {
+        expect(sdp(unsqueeze(Uint8Array.from(b))).split('\r\n').every((l) => /^(\w=.*)?$/.test(l))).toBe(true)
+      } catch (e) {
+        expect(e).toBeInstanceOf(Error)
+      }
+    }))
+  })
+})
+
+describe('the relay', () => {
+  it('keeps letters, tells the other device, and refuses to leave its folder', async () => {
+    const data = await mkdtemp(join(tmpdir(), 'time-it-'))
+    const { port, stop } = await start({ port: 0, data, app: join(data, 'none') })
+    const url = `http://localhost:${port}`
+    const room = 'abcdefghijklmnopqrstuv'
+    try {
+      expect(await (await fetch(`${url}/relay`)).text()).toBe('time-it')
+      expect((await fetch(`${url}/relay/${room}/a`)).status).toBe(204)
+      const events = await fetch(`${url}/relay/${room}`)
+      const reader = events.body!.pipeThrough(new TextDecoderStream()).getReader()
+      await reader.read()
+      expect((await fetch(`${url}/relay/${room}/a`, { method: 'PUT', body: utf8('sealed') })).status).toBe(204)
+      expect((await reader.read()).value).toBe('data: a\n\n')
+      await reader.cancel()
+      expect(await (await fetch(`${url}/relay/${room}/a`)).text()).toBe('sealed')
+      expect(await readdir(join(data, room))).toEqual(['a'])
+      for (const bad of [`/relay/short/a`, `/relay/${room}/..%2f..%2fx`, `/relay/${room}/a.b`]) expect((await fetch(url + bad, { method: 'PUT', body: 'x' })).ok).toBe(false)
+      for (const bad of ['/..%2f..%2fpackage.json', '/%2e%2e/%2e%2e/package.json', '/....//package.json']) expect((await fetch(url + bad)).status).toBe(404)
+      expect(await readFile(join(data, room, 'a'), 'utf8')).toBe('sealed')
+    } finally {
+      stop()
+      await rm(data, { recursive: true })
+    }
+  })
+})

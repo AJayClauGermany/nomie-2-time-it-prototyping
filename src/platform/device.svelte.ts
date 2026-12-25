@@ -36,10 +36,12 @@ export function badge(n: number) {
   void (n ? nav.setAppBadge?.(n) : nav.clearAppBadge?.())?.catch(() => {})
 }
 
-export async function shareFile(file: File): Promise<'shared' | 'saved' | 'stopped'> {
-  if (navigator.canShare?.({ files: [file] })) {
+/** `plain` is the same under a name that Chrome is willing to share. It only knows some kinds of files. */
+export async function shareFile(file: File, plain = file): Promise<'shared' | 'saved' | 'stopped'> {
+  const willing = [file, plain].find((f) => navigator.canShare?.({ files: [f] }))
+  if (willing) {
     try {
-      await navigator.share({ files: [file] })
+      await navigator.share({ files: [willing] })
       return 'shared'
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return 'stopped'
