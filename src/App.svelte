@@ -29,6 +29,8 @@
   import Theme from './screens/Theme.svelte'
 
   agents.offer()
+  // Going back on a phone. Chrome closes dialogs by itself then, Safari does not.
+  addEventListener('hashchange', () => ui.close())
   const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair }
   const tabs: [string, string, IconName][] = [['now', 'Now', 'now'], ['days', 'Days', 'days'], ['insights', 'Insights', 'insights'], ['theme', 'Theme', 'theme'], ['more', 'More', 'more']]
   const Screen = $derived(screens[route.screen] ?? Now)

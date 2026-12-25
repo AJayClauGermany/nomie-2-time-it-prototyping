@@ -121,3 +121,12 @@ test('links start and stop timers, but only fill in text', async ({ page }) => {
   await page.goto('./#/now')
   await expect(page.getByRole('listitem').filter({ hasText: 'Hello' })).toHaveCount(0)
 })
+
+test('going to another screen closes what was open', async ({ page }) => {
+  await open(page, 'more')
+  await open(page)
+  await button(page, 'Add').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.evaluate(() => history.back())
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

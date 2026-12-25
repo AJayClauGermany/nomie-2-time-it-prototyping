@@ -123,6 +123,31 @@ const parts = {
       writeFileSync(`${out}/x-${x}.png`, Buffer.from(await s.shot(), 'base64'))
     }
   },
+  async 'a dialog on a large window, closed by going back'(_, browser) {
+    const w = await browser({ width: 1100, height: 760 })
+    try {
+      await w.go(url)
+      await w.ready()
+      const [height, center] = await w.run(async () => {
+        await T.go('#/more')
+        await T.go('#/now')
+        await T.press(/^Add$/)
+        const d = await T.until(() => document.querySelector('dialog[open]'), 'the dialog')
+        await T.wait(400)
+        const r = d.getBoundingClientRect()
+        const inside = d.querySelector('.in').getBoundingClientRect()
+        return [r.height - Math.min(inside.height, 820, innerHeight * 0.88), (r.top + r.bottom) / 2 - innerHeight / 2]
+      })
+      writeFileSync(`${out}/dialog.png`, Buffer.from(await w.shot(), 'base64'))
+      if (Math.abs(height) > 3 || Math.abs(center) > 3) throw new Error(`${height} px taller than what is in it, ${center} px off the middle`)
+      await w.run(async () => {
+        history.back()
+        await T.until(() => !document.querySelector('dialog[open]'), 'it to close')
+      })
+    } finally {
+      await w.close()
+    }
+  },
   async 'offline'(s) {
     await s.run(() => navigator.serviceWorker.ready.then(() => T.wait(500)))
     const files = await s.run(async () => (await (await caches.open((await caches.keys())[0])).keys()).length)
@@ -210,8 +235,8 @@ await Promise.all(Array.from({ length: 4 }, async () => {
   for (let n; (n = names.shift()); ) {
     const began = Date.now()
     const drivers = []
-    const browser = async () => {
-      const d = await launch({ port: port++ })
+    const browser = async (size = {}) => {
+      const d = await launch({ port: port++, ...size })
       drivers.push(d)
       const s = await d.session()
       s.ready = async () => {
