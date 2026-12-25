@@ -1,8 +1,10 @@
 <script lang="ts">
   import { feedback } from '../inputs/feedback.svelte'
+  import { disallow, hosts } from '../platform/hosts'
   import { canListen, mayStay, where } from '../platform/speech'
   import { store, type Settings } from '../state/store.svelte'
   const s = $derived(store.settings)
+  const list = hosts()
   let speech = $state(canListen() ? 'unknown' : 'none')
   $effect(() => {
     if (s.listen) void where().then((w) => (speech = w))
@@ -25,6 +27,13 @@
   {@render toggle('places', 'Remember where', 'Adds the place to new notes, only to about 100 m. Never leaves in anything a plugin or assistant can read')}
   {@render toggle('listen', 'Turn speech into text', speech === 'none' ? 'This browser cannot. The microphone on your keyboard does the same' : speech === 'here' ? 'Happens on this device' : !s.listen && mayStay() ? 'Your browser can do this on the device if it has your language. Otherwise it may send the sound to its maker' : 'Your browser may send the sound to its maker to do this. The recording itself stays here', speech === 'none')}
 </section>
+{#if list.length}
+  <section class="card stack">
+    <h2>May talk to</h2>
+    <p class="small dim">Besides the place it was loaded from, this app can reach only these. The browser enforces it.</p>
+    {#each list as h (h)}<div class="row spread"><span>{h}</span><button type="button" class="button small" onclick={() => (disallow(h), location.reload())}>Remove</button></div>{/each}
+  </section>
+{/if}
 <label class="card small dim">This device is called<input value={store.me.name} maxlength="30" onchange={(e) => e.currentTarget.value.trim() && store.rename(e.currentTarget.value.trim())} /></label>
 
 <style>

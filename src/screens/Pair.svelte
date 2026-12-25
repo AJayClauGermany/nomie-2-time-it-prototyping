@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import Direct from '../more/Direct.svelte'
-  import { load, save } from '../platform/local'
+  import { allow, isAllowed } from '../platform/hosts'
+  import { save } from '../platform/local'
   import { isRelay } from '../platform/relay'
   import { canConnect } from '../platform/rtc'
   import { peers, readCode } from '../state/peers.svelte'
@@ -28,10 +29,8 @@
   async function accept() {
     yes = true
     if (code?.kind !== 'relay') return
-    const { origin } = new URL(code.relay)
-    const hosts = load<string[]>('hosts', [])
-    if (origin !== location.origin && !hosts.includes(origin)) {
-      save('hosts', [...hosts, origin])
+    if (!isAllowed(code.relay)) {
+      allow(code.relay)
       sessionStorage.setItem('time-it:agreed', raw)
       history.replaceState(null, '', `#/pair/${raw}`)
       return location.reload()

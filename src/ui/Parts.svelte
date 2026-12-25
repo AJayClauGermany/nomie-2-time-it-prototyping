@@ -2,7 +2,8 @@
   import type { Inline } from '../core/markdown'
   import { store } from '../state/store.svelte'
   import { human } from '../core/time'
-  let { parts }: { parts: Inline[] } = $props()
+  /** Without `links`, an address is only text: words from a model could otherwise carry something out with one tap. */
+  let { parts, links = true }: { parts: Inline[]; links?: boolean } = $props()
   const shown = (p: Extract<Inline, { is: 'token' }>) => {
     const { token: t } = p
     if (t.type !== 'tracker') return p.text
@@ -17,7 +18,7 @@
   }
 </script>
 
-{#each parts as p}{#if p.is === 'text'}{p.text}{:else if p.is === 'b'}<b>{p.text}</b>{:else if p.is === 'i'}<em>{p.text}</em>{:else if p.is === 's'}<s>{p.text}</s>{:else if p.is === 'code'}<code>{p.text}</code>{:else if p.is === 'link'}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else if p.is === 'token'}<span class={['tok', p.token.type]} style:--c="var(--{store.byTag.get(p.token.name)?.colour ?? 'blue'})">{shown(p)}</span>{/if}{/each}
+{#each parts as p}{#if p.is === 'text'}{p.text}{:else if p.is === 'b'}<b>{p.text}</b>{:else if p.is === 'i'}<em>{p.text}</em>{:else if p.is === 's'}<s>{p.text}</s>{:else if p.is === 'code'}<code>{p.text}</code>{:else if p.is === 'link' && !links}{p.text} ({new URL(p.href).host}){:else if p.is === 'link'}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else if p.is === 'token'}<span class={['tok', p.token.type]} style:--c="var(--{store.byTag.get(p.token.name)?.colour ?? 'blue'})">{shown(p)}</span>{/if}{/each}
 
 <style>
   .tok {

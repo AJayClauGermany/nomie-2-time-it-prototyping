@@ -1,14 +1,14 @@
 <script lang="ts">
   import { blocks } from '../core/markdown'
   import Parts from './Parts.svelte'
-  let { text, oncheck }: { text: string; oncheck?: (line: number) => void } = $props()
+  let { text, oncheck, links = true }: { text: string; oncheck?: (line: number) => void; links?: boolean } = $props()
 </script>
 
 <div class="md">
   {#each blocks(text) as b}
-    {#if b.is === 'p'}<p><Parts parts={b.parts} /></p>
-    {:else if b.is === 'quote'}<blockquote><Parts parts={b.parts} /></blockquote>
-    {:else if b.is === 'h'}<strong class="h{b.level}"><Parts parts={b.parts} /></strong>
+    {#if b.is === 'p'}<p><Parts parts={b.parts} {links} /></p>
+    {:else if b.is === 'quote'}<blockquote><Parts parts={b.parts} {links} /></blockquote>
+    {:else if b.is === 'h'}<strong class="h{b.level}"><Parts parts={b.parts} {links} /></strong>
     {:else if b.is === 'code'}<pre>{b.text}</pre>
     {:else if b.is === 'rule'}<hr />
     {:else if b.is === 'list'}
@@ -16,7 +16,7 @@
         {#each b.items as i}
           <li class={{ box: i.done !== undefined }}>
             {#if i.done !== undefined}<input type="checkbox" checked={i.done} disabled={!oncheck} onclick={(e) => (e.stopPropagation(), oncheck?.(i.line))} aria-label="Done" />{/if}
-            <span><Parts parts={i.parts} /></span>
+            <span><Parts parts={i.parts} {links} /></span>
           </li>
         {/each}
       </svelte:element>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Component } from 'svelte'
   import Devices from '../more/Devices.svelte'
+  import Assistants from '../more/Assistants.svelte'
   import Data from '../more/Data.svelte'
   import Plugins from '../more/Plugins.svelte'
   import Settings from '../more/Settings.svelte'
@@ -10,6 +11,7 @@
     { id: 'devices', name: 'Devices', about: 'Phone and laptop, in step and in private', icon: 'share', view: Devices },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
     { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },
+    { id: 'assistants', name: 'Assistants', about: 'Off. AI that sees only what you allow', icon: 'pen', view: Assistants },
     { id: 'settings', name: 'Settings', about: 'Clock, start of the day, places', icon: 'gear', view: Settings },
   ]
   const part = $derived(parts.find((p) => p.id === route.parts[1]))

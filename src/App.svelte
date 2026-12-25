@@ -5,6 +5,8 @@
   import { offline } from './platform/offline.svelte'
   import { follow, shared } from './state/links'
   import { peers } from './state/peers.svelte'
+  import { agents } from './state/agents.svelte'
+  import Wants from './more/Wants.svelte'
   import { route } from './state/route.svelte'
   import { store } from './state/store.svelte'
   import Icon, { type IconName } from './ui/Icon.svelte'
@@ -26,6 +28,7 @@
   import Pair from './screens/Pair.svelte'
   import Theme from './screens/Theme.svelte'
 
+  agents.offer()
   const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair }
   const tabs: [string, string, IconName][] = [['now', 'Now', 'now'], ['days', 'Days', 'days'], ['insights', 'Insights', 'insights'], ['theme', 'Theme', 'theme'], ['more', 'More', 'more']]
   const Screen = $derived(screens[route.screen] ?? Now)
@@ -89,6 +92,7 @@
   {/key}
 {/if}
 <Toast />
+<Wants />
 {#if offline.fresh && route.screen !== 'night'}<button type="button" class="fresh" onclick={() => offline.update()}>A new version is ready. Load it</button>{/if}
 {#if store.failed}<div class="failed" role="alert">{store.failed}</div>{/if}
 

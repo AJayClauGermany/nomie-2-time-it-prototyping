@@ -2,6 +2,7 @@
   import { phrase } from '../core/bundle'
   import { ago } from '../core/time'
   import { shareFile } from '../platform/device.svelte'
+  import { allow, isAllowed } from '../platform/hosts'
   import { load, save } from '../platform/local'
   import { isRelay, ownRelay } from '../platform/relay'
   import { canConnect } from '../platform/rtc'
@@ -35,14 +36,10 @@
       return void (error = 'This is not an address.')
     }
     const base = url.href.replace(/\/+$/, '')
-    if (url.origin !== location.origin) {
-      const hosts = load<string[]>('hosts', [])
-      if (!hosts.includes(url.origin)) {
-        // The page was opened with a list of addresses it may talk to. A new one needs a new page.
-        save('hosts', [...hosts, url.origin])
-        location.hash = `#/more/devices?relay=${encodeURIComponent(base)}`
-        return location.reload()
-      }
+    if (!isAllowed(base)) {
+      allow(base)
+      location.hash = `#/more/devices?relay=${encodeURIComponent(base)}`
+      return location.reload()
     }
     if (!(await isRelay(base))) return void (error = location.protocol === 'https:' && url.protocol === 'http:' ? 'A page with https can only talk to a relay with https.' : 'There is no Time It relay at this address.')
     save('relay', base)
