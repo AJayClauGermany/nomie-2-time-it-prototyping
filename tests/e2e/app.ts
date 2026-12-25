@@ -50,7 +50,8 @@ export async function later(page: Page, ms: number) {
     localStorage.setItem('time-it:clock', JSON.stringify({ ...s, app: s.app + by }))
   }, ms)
   await page.reload()
-  await page.getByRole('heading').first().waitFor()
+  // The nightstand has no heading, only a clock.
+  await page.getByRole('heading').or(page.getByRole('timer')).or(page.locator('.night')).first().waitFor()
 }
 export async function madeUp(page: Page, days: number) {
   await open(page, 'lab/time')

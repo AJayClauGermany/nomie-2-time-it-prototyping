@@ -9,6 +9,7 @@ import { lab } from '../lab/experiments.svelte'
 import { ui } from '../ui/ui.svelte'
 import { clock } from './clock.svelte'
 import { mark, start, stop } from './actions'
+import { alerts, hold } from './alerts.svelte'
 import { store } from './store.svelte'
 import { say } from './toast.svelte'
 
@@ -97,8 +98,12 @@ export function answer(w: { span?: string; mark?: Mark; note?: string }, answers
 }
 
 /** Start and stop as a person does it, followed by whatever that timer asks. */
-export function begin(tag: string, at?: number) {
-  const id = start(tag, { at })
+export function begin(tag: string, at?: number, aim?: number) {
+  const id = start(tag, { at, aim })
+  if (store.get('span', id)?.aim) {
+    alerts.arm()
+    if (alerts.prefs.lock) void hold(id).catch(() => {})
+  }
   const tags = known(store.byTag.get(tag)?.ask?.start)
   if (tags.length && lab.pick('stop') === 'sheet' && !has(id, 'start')) ui.show({ kind: 'ask', tags, title: `Before ${store.tracker(tag).label.toLowerCase()}`, span: id, mark: 'start' })
   return id

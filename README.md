@@ -13,9 +13,13 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | Where                 | What to look at                                                                   |
 | --------------------- | --------------------------------------------------------------------------------- |
 | **Now**               | Timers with start, lap, pause and stop. Questions before, at each lap and after    |
+| **Add**, on Now       | Ready-made sets, or your own: a stopwatch, a countdown, a scale, a choice …        |
+| Add → **Focus and breaks** | Countdowns that go on past zero, stop, or start the next one                  |
 | The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures. Type “two coffees”  |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
+| **More → Alerts**     | What this device may tell you, how, and what works while it is locked              |
+| **More → Settings**   | Whether a new day begins after you sleep, at midnight or at another hour           |
 | **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay             |
 | **More → Plugins**    | Code from others that cannot reach the internet or your notes                      |
 | **More → Assistants** | Off. AI that sees only what you allow                                              |
@@ -41,7 +45,7 @@ npm run dev
 | `npm test`           | Logic, with random histories for merging and made-up lives for insights                     |
 | `npm run e2e`        | The built app in Chromium, including two devices, a filmed QR code and hostile plugins       |
 | `npm run e2e:webkit` | The built app in WebKitGTK, which Tauri uses on Linux. Needs `webkit2gtk-driver` and `xvfb` |
-| `npm run relay`      | Your own Time It on port 8787: the app, and a mailbox for your devices that cannot read it  |
+| `npm run relay`      | Your own Time It on port 8787: the app, a mailbox for your devices, and an alarm clock. It can read neither |
 
 Run `npm run build` before the last three.
 

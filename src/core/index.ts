@@ -1,6 +1,7 @@
 import type { Note, Span, Tracker } from './types'
 import { arithmetic, tokens, type Token } from './text'
-import { addDays, dayOf, HOUR, minuteOf } from './time'
+import { Days } from './days'
+import { addDays, HOUR, minuteOf } from './time'
 import { life } from './span'
 
 /** One value of a tracker, wherever it came from. */
@@ -34,6 +35,8 @@ export class Index {
   readonly contexts = new Map<string, Sample[]>()
   /** Days with anything on them, in order. */
   readonly days: string[]
+  /** What counts as one day. */
+  readonly calendar: Days
   #daily = new Map<string, Map<string, number>>()
 
   constructor(
@@ -41,8 +44,11 @@ export class Index {
     spans: Span[],
     trackers: Tracker[],
     readonly now: number,
+    /** The hour a day begins at. With `bySleep`, only where no night was recorded. */
     readonly dayStart = 4,
+    readonly bySleep = false,
   ) {
+    this.calendar = new Days(dayStart, bySleep ? spans.filter((s) => s.tag === 'sleep') : undefined, now)
     this.notes = notes.toSorted((a, b) => a.at - b.at)
     this.spans = spans.toSorted((a, b) => a.start - b.start)
     this.trackers = new Map(trackers.map((t) => [t.tag, t]))
@@ -58,7 +64,7 @@ export class Index {
         if (list) list.push(note)
         else this.bySpan.set(note.span, [note])
       }
-      const day = dayOf(note.at, note.off, dayStart)
+      const day = this.dayOf(note.at, note.off)
       days.add(day)
       for (const t of tokensOf(note)) {
         const v = t.value
@@ -71,13 +77,20 @@ export class Index {
     }
     for (const span of this.spans) {
       const end = span.end ?? now
-      const day = dayOf(end, span.endOff ?? span.off, dayStart)
+      const day = this.dayOf(end, span.endOff ?? span.off)
       days.add(day)
       const l = life(span, this.bySpan.get(span.id) ?? [], now)
       push(this.samples, { tag: span.tag, at: end, off: span.endOff ?? span.off, day, value: l.active, span })
     }
     for (const list of this.samples.values()) list.sort((a, b) => a.at - b.at)
     this.days = [...days].sort()
+  }
+
+  dayOf(ms: number, off?: number): string {
+    return this.calendar.of(ms, off)
+  }
+  get today(): string {
+    return this.dayOf(this.now)
   }
 
   of(tag: string): Sample[] {
@@ -141,7 +154,7 @@ export class Index {
   clockTimes(tag: string, which: 'start' | 'end'): Map<string, number> {
     const out = new Map<string, number>()
     for (const s of this.finished(tag)) {
-      const day = dayOf(s.end!, s.endOff ?? s.off, this.dayStart)
+      const day = this.dayOf(s.end!, s.endOff ?? s.off)
       if (which === 'end') out.set(day, minuteOf(s.end!, s.endOff ?? s.off))
       else if (!out.has(day)) out.set(day, minuteOf(s.start, s.off))
     }
@@ -159,7 +172,7 @@ export class Index {
   }
 
   recentDays(n: number): string[] {
-    const today = dayOf(this.now, undefined, this.dayStart)
+    const today = this.today
     return Array.from({ length: n }, (_, i) => addDays(today, i - n + 1))
   }
 }

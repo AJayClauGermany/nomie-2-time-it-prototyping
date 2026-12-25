@@ -1,8 +1,13 @@
 <script lang="ts">
-  import { hms, human, MIN } from '../core/time'
+  import { clock as clockText, hms, human, MIN, minuteOf } from '../core/time'
   import type { Life } from '../core/span'
+  import { store } from '../state/store.svelte'
   /** What a running timer shows besides its digits. */
-  let { face, life, usual, big = false }: { face: string; life: Life; usual?: number; big?: boolean } = $props()
+  let { face, life, usual, big = false, aim, up = false }: { face: string; life: Life; usual?: number; big?: boolean; aim?: number; up?: boolean } = $props()
+
+  const left = $derived((aim ?? 0) - life.active)
+  const share = $derived(aim ? Math.max(0, Math.min(1, left / aim)) : 0)
+  const until = $derived(clockText(minuteOf(life.current.to + left), store.settings.hour12))
 
   const laps = $derived([...life.laps, life.current])
   const longest = $derived(Math.max(1, ...laps.map((l) => l.active)))
@@ -13,7 +18,7 @@
   const gap = $derived(Math.min(3.6, 46 / (rings + 1)))
 </script>
 
-<div class={['face', face, { big, paused: life.isPaused }]}>
+<div class={['face', face, { big, paused: life.isPaused, over: aim && left <= 0 }]}>
   {#if face === 'rings'}
     <svg class="tree" viewBox="-50 -50 100 100" aria-hidden="true">
       {#each { length: rings } as _, i}<circle r={(i + 1) * gap} class={{ fifth: (i + 1) % 5 === 0 }} />{/each}
@@ -21,13 +26,21 @@
       <circle r="1.4" class="core" />
     </svg>
   {/if}
+  {#if aim && face === 'disc'}
+    <svg class="disc" viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle r="48" class="rim" />
+      {#if left > 0}<circle r="22.5" class="pie" pathLength="1" stroke-dasharray="{share} 1" />{/if}
+    </svg>
+  {/if}
   <div class="text">
-    <span class="num time" role="timer">{hms(life.active)}</span>
+    <span class="num time" role="timer">{#if aim && !up}{left > 0 ? hms(Math.ceil(left / 1000) * 1000) : `+${hms(-left)}`}{:else}{hms(life.active)}{/if}</span>
     <span class="dim small num">
-      {#if life.isPaused}Paused{:else if laps.length > 1}Lap {laps.length} · {hms(life.current.active)}{:else if usual}usually {human(usual)}{/if}
+      {#if life.isPaused}Paused{:else if aim && left > 0}{up ? `of ${human(aim)}, ` : ''}until {until}{:else if aim}{up ? `${human(-left)} over ${human(aim)}` : `over ${human(aim)}`}{:else if laps.length > 1}Lap {laps.length} · {hms(life.current.active)}{:else if usual}usually {human(usual)}{/if}
     </span>
   </div>
-  {#if face === 'usual' && usual}
+  {#if aim && face === 'bar'}
+    <div class="bar" role="img" aria-label="{Math.round(share * 100)}% left"><i style:width="{share * 100}%"></i></div>
+  {:else if face === 'usual' && usual}
     <div class="bar" role="img" aria-label="{Math.round(part * 100)}% of the usual {human(usual)}">
       <i style:width="{Math.min(100, part > 1 ? 100 / part : part * 100)}%"></i>{#if part > 1}<u style:width="{100 - 100 / part}%"></u>{/if}
     </div>
@@ -61,22 +74,45 @@
   .paused .time {
     opacity: 0.5;
   }
-  .rings {
+  .rings,
+  .disc.face {
     grid-template-columns: auto 1fr;
     align-items: center;
     gap: 14px;
   }
-  .rings.big {
+  .rings.big,
+  .disc.face.big {
     grid-template-columns: 1fr;
     justify-items: center;
   }
-  .rings.big .text {
+  .rings.big .text,
+  .disc.big .text {
     justify-content: center;
   }
-  .tree {
+  .tree,
+  svg.disc {
     width: 84px;
   }
-  .big .tree {
+  svg.disc {
+    rotate: -90deg;
+  }
+  .disc .rim {
+    stroke-width: 2;
+    opacity: 0.5;
+  }
+  .disc .pie {
+    stroke-width: 45;
+    opacity: 1;
+    /* Empties clockwise, like the hands of a clock take it away. */
+    transform: scaleY(-1);
+  }
+  .over .rim {
+    stroke: var(--ink);
+    opacity: 1;
+    stroke-width: 4;
+  }
+  .big .tree,
+  .big svg.disc {
     width: min(62vw, 260px);
   }
   circle {

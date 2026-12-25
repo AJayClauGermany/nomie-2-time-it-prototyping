@@ -21,7 +21,7 @@ export function nights(ix: Index, tag: string, days: number) {
   const starts = ix.finished(tag).map((s) => minuteOf(s.start, s.off))
   const mid = starts.length ? medianMinute(starts) : 0
   const spans = ix.finished(tag).flatMap((s) => {
-    const i = list.indexOf(dayOf(s.end!, s.endOff ?? s.off, ix.dayStart))
+    const i = list.indexOf(ix.dayOf(s.end!, s.endOff ?? s.off))
     if (i < 0) return []
     const from = turnMinutes(mid, minuteOf(s.start, s.off))
     return [{ i, from, to: from + (s.end! - s.start) / MIN, span: s }]

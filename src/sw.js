@@ -18,6 +18,32 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('message', (e) => {
   if (e.data === 'now') void self.skipWaiting()
 })
+// A countdown that is up, posted by the person's own relay. Safari can show it without waking this.
+self.addEventListener('push', (e) => {
+  let n
+  try {
+    n = e.data.json().notification
+  } catch {
+    // Browsers insist that something is shown.
+  }
+  const { title = 'Time It', navigate = './', actions = [], ...more } = n ?? {}
+  const links = Object.fromEntries(actions.map((a) => [a.action, a.navigate]))
+  e.waitUntil(self.registration.showNotification(title, { ...more, icon: './icon-192.png', badge: './icon-192.png', actions: actions.map(({ action, title }) => ({ action, title })), data: { navigate, links } }))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const { navigate = './', links = {} } = e.notification.data ?? {}
+  const to = new URL(links[e.action] ?? navigate, self.registration.scope)
+  if (to.origin !== location.origin) return
+  e.waitUntil(
+    (async () => {
+      const open = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).find((c) => c.url.startsWith(self.registration.scope))
+      if (!open) return self.clients.openWindow(to.href)
+      open.postMessage({ go: to.hash })
+      return open.focus()
+    })(),
+  )
+})
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return

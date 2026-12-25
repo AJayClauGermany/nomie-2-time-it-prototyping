@@ -1,7 +1,7 @@
 import { untrack } from 'svelte'
 import { Index } from '../core/index'
 import { insights, series } from '../core/insights'
-import { DAY, dayOf } from '../core/time'
+import { DAY } from '../core/time'
 import { newId } from '../core/id'
 import { RESTED, SLEEP } from '../core/library'
 import { alive, gone, Hlc, latest, merge, write, type Row } from '../core/rows'
@@ -24,6 +24,8 @@ const SEED = '000000000.0000.seed'
 export const settingDefaults = {
   hour12: false,
   dayStart: 4,
+  /** A day lasts from one night to the next. `dayStart` fills in where no night was recorded. */
+  bySleep: true,
   people: false,
   places: false,
   /** Ask the speech recognition of the browser, which may be a service of its maker. */
@@ -247,18 +249,18 @@ class Store {
   byTag = $derived(new Map(this.trackers.map((t) => [t.tag, t])))
   boards = $derived(this.all('board').sort((a, b) => a.order - b.order))
   settings: Settings = $derived({ ...settingDefaults, ...Object.fromEntries(this.all('setting').map((s: Setting) => [s.id, s.value])) })
-  ix = $derived(new Index(this.all('note'), this.all('span'), this.trackers, Math.max(clock.minute, clock.now()), this.settings.dayStart))
+  ix = $derived(new Index(this.all('note'), this.all('span'), this.trackers, Math.max(clock.minute, clock.now()), this.settings.dayStart, this.settings.bySleep))
   /**
    * The last months only. People change, and so should what is said about them. It also keeps the work the same
    * after ten years, and it is not repeated every minute like the index above.
    */
   past = $derived.by(() => {
-    void this.#today
+    void this.today
     const now = untrack(() => clock.now())
     const from = now - 170 * DAY
-    return new Index(this.all('note').filter((n) => n.at >= from), this.all('span').filter((s) => (s.end ?? now) >= from), this.trackers, now, this.settings.dayStart)
+    return new Index(this.all('note').filter((n) => n.at >= from), this.all('span').filter((s) => (s.end ?? now) >= from), this.trackers, now, this.settings.dayStart, this.settings.bySleep)
   })
-  #today = $derived(dayOf(clock.minute, undefined, this.settings.dayStart))
+  today = $derived(this.ix.today)
   series = $derived(series(this.past, this.settings.hour12))
   insights = $derived(insights(this.past, this.settings.hour12))
   running = $derived(this.all('span').filter((s) => s.end === undefined).sort((a, b) => b.start - a.start))

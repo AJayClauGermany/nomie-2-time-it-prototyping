@@ -1,7 +1,7 @@
 <script lang="ts">
   import { newId } from '../core/id'
   import { life } from '../core/span'
-  import { clamp, clock as clockText, DAY, dayBegins, HOUR, human, MIN, minuteOf, offsetAt } from '../core/time'
+  import { clamp, clock as clockText, HOUR, human, MIN, minuteOf, offsetAt } from '../core/time'
   import type { Span } from '../core/types'
   import { drag } from '../inputs/gestures'
   import { clock } from '../state/clock.svelte'
@@ -12,8 +12,15 @@
   /** A calendar column. Tap an empty hour to add something, drag the ends of a block to correct it. */
   let { day }: { day: string } = $props()
   const PX = 44
-  const from = $derived(dayBegins(day, store.settings.dayStart))
-  const until = $derived(from + DAY)
+  const from = $derived(store.ix.calendar.begins(day))
+  // A day that goes by sleep can be long or short. Today is as long as it has become.
+  const until = $derived(Math.min(from + 40 * HOUR, Math.max(store.ix.calendar.ends(day), day === store.today ? clock.minute + HOUR : 0, from + 6 * HOUR)))
+  const hours = $derived((until - from) / HOUR)
+  /** Full hours, wherever the day began. */
+  const lines = $derived.by(() => {
+    const first = from + ((60 - (minuteOf(from) % 60)) % 60) * MIN
+    return Array.from({ length: Math.floor((until - first) / HOUR) + 1 }, (_, i) => ({ at: first + i * HOUR, hour: Math.floor(minuteOf(first + i * HOUR) / 60) }))
+  })
   const y = (ms: number) => ((clamp(ms, from, until) - from) / HOUR) * PX
   const end = (s: Span) => s.end ?? clock.minute
   const h12 = $derived(store.settings.hour12)
@@ -67,8 +74,8 @@
     <div class="scroll">{#each timers as t (t.tag)}<button type="button" class="chip" onclick={() => add(t.tag)}>{t.emoji} {t.label}</button>{/each}<button type="button" class="chip" onclick={() => (draft = null)}>Cancel</button></div>
   </div>
 {/if}
-<div class="col" style:height="{24 * PX}px">
-  {#each { length: 25 } as _, h}<div class="hour" style:top="{h * PX}px"><span class="num dim">{h % 2 ? '' : clockText((store.settings.dayStart + h) * 60, h12)}</span></div>{/each}
+<div class="col" style:height="{hours * PX}px">
+  {#each lines as l (l.at)}<div class={['hour', { midnight: l.hour === 0 }]} style:top="{((l.at - from) / HOUR) * PX}px"><span class="num dim">{l.hour % 2 ? '' : clockText(l.hour * 60, h12)}</span></div>{/each}
   <button
     type="button" class="field" aria-label="Add at a time"
     onclick={(e) => {
@@ -118,6 +125,9 @@
     inset: auto 0;
     border-top: 1px solid var(--line);
     pointer-events: none;
+  }
+  .midnight {
+    border-top: 1px dashed var(--dim);
   }
   .hour span {
     position: absolute;

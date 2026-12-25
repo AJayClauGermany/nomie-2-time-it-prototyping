@@ -41,7 +41,7 @@ export function importMarkdown(files: { name: string; text: string }[]): { undo:
     for (const part of f.text.split(/(?=^---\ndate: )/m)) {
       const day = /^date: (\d{4}-\d\d-\d\d)$/m.exec(part)?.[1] ?? /(\d{4}-\d\d-\d\d)/.exec(f.name)?.[1]
       if (!day || !part.trim()) continue
-      const r = readMarkdown(day, part, store.settings.dayStart)
+      const r = readMarkdown(day, part)
       all.notes.push(...r.notes)
       all.spans.push(...(r.spans as Loose['spans']))
       days++

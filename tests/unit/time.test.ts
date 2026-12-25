@@ -82,6 +82,6 @@ it('a note is close to a span when it was written during or just after it', () =
 
 it('finds the stretches nothing covers', () => {
   const spans = [span('2026-05-01T09:00', '2026-05-01T12:00'), span('2026-05-01T11:00', '2026-05-01T13:00'), span('2026-05-01T13:20', '2026-05-01T20:00')]
-  const found = gaps('2026-05-01', spans, at('2026-05-01T22:00')).map((g) => `${clock(minuteOf(g.from))}-${clock(minuteOf(g.to))}`)
+  const found = gaps(at('2026-05-01T04:00'), at('2026-05-02T04:00'), spans, at('2026-05-01T22:00')).map((g) => `${clock(minuteOf(g.from))}-${clock(minuteOf(g.to))}`)
   expect(found).toEqual(['04:00-09:00', '20:00-22:00'])
 })

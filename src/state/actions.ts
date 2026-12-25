@@ -1,6 +1,6 @@
 import { newId } from '../core/id'
 import { tokens } from '../core/text'
-import { life } from '../core/span'
+import { followerId, lengthOf, life, reaches } from '../core/span'
 import { DAY, MIN, offsetAt, dayBegins, dayOf } from '../core/time'
 import type { Mark, Note, Span } from '../core/types'
 import { clock } from './clock.svelte'
@@ -15,11 +15,15 @@ export function runningOf(tag: string): Span | undefined {
   return store.running.find((s) => s.tag === tag)
 }
 
-export function start(tag: string, options: { at?: number; by?: string; quiet?: boolean } = {}): string {
+/** How long the next one is, if this timer counts down. */
+export const usualAim = (tag: string) => lengthOf(store.byTag.get(tag)?.aim, store.ix.of(tag).filter((s) => s.span && s.day === store.today).length)
+
+export function start(tag: string, options: { at?: number; by?: string; quiet?: boolean; aim?: number; id?: string } = {}): string {
   const already = runningOf(tag)
   if (already) return already.id
   const at = options.at ?? clock.now()
-  const id = newId(at)
+  const id = options.id ?? newId(at)
+  const aim = options.aim ?? usualAim(tag)
   const lane = store.byTag.get(tag)?.lane
   const stopped: string[] = []
   clock.touch()
@@ -32,7 +36,7 @@ export function start(tag: string, options: { at?: number; by?: string; quiet?: 
         stopped.push(other.label)
       }
     }
-    store.put('span', id, { tag, start: at, off: offsetAt(at), ...(options.by ? { by: options.by } : {}) })
+    store.put('span', id, { tag, start: at, off: offsetAt(at), ...(aim ? { aim } : {}), ...(options.by ? { by: options.by } : {}) })
   })
   if (!options.quiet) say(stopped.length ? `${store.tracker(tag).label} started, ${stopped.join(' and ')} stopped` : `${store.tracker(tag).label} started`, undo)
   return id
@@ -45,6 +49,38 @@ export function stop(id: string, options: { at?: number; quiet?: boolean } = {})
   clock.touch()
   const undo = store.step(() => store.put('span', id, { end: at, endOff: offsetAt(at) }))
   if (!options.quiet) say(`${store.tracker(s.tag).label} stopped`, undo)
+}
+
+/** Works for one that was deleted a moment ago, too. */
+export const lifeOf = (id: string) => {
+  const s = store.get('span', id)
+  return s ? lifeNow(s) : life({ id, tag: '', start: 0, off: 0, end: 0 }, [], 0)
+}
+const lifeNow = (s: Span) => life(s, store.ix.bySpan.get(s.id) ?? [], clock.now())
+export const zeroOf = (s: Span) => reaches(s, lifeNow(s))
+/** Says when in this many minutes from now. Counted without pauses, like everything else about it. */
+export const aimIn = (s: Span, ms: number) => store.put('span', s.id, { aim: Math.round(lifeNow(s).active + ms) })
+
+/**
+ * Does what countdowns do at zero. The moment is worked out, not waited for: if the app was closed, it happened then
+ * all the same. But only the first step. What someone did after a break nobody saw the end of is not ours to invent.
+ */
+export function settle(): { span: Span; at: number; next?: string }[] {
+  const done: { span: Span; at: number; next?: string }[] = []
+  for (const s of store.running) {
+    const aim = store.byTag.get(s.tag)?.aim
+    if (!s.aim || !aim || aim.then === 'on') continue
+    const at = zeroOf(s)
+    if (at === undefined || at > clock.now()) continue
+    store.put('span', s.id, { end: at, endOff: offsetAt(at) })
+    clock.touch()
+    const next = aim.then === 'next' && aim.next && store.byTag.has(aim.next) ? aim.next : undefined
+    const ms = next && usualAim(next)
+    const goes = next && (!ms || at + ms > clock.now())
+    if (goes) start(next, { at, ...(ms ? { aim: ms } : {}), id: followerId(s, at), quiet: true })
+    done.push({ span: s, at, ...(goes ? { next } : {}) })
+  }
+  return done
 }
 
 export function mark(id: string, kind: Mark, text = '', at = clock.now()): string {

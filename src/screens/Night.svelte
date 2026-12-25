@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { life as lifeOf } from '../core/span'
-  import { clock as clockText, human, minuteOf } from '../core/time'
+  import { life as lifeOf, reaches } from '../core/span'
+  import { clock as clockText, human, medianMinute, minuteOf } from '../core/time'
   import { token } from '../core/text'
   import { cue } from '../inputs/feedback.svelte'
   import Composer from '../now/Composer.svelte'
   import { wake } from '../platform/device.svelte'
-  import { write } from '../state/actions'
+  import { aimIn, write } from '../state/actions'
+  import { alerts } from '../state/alerts.svelte'
   import { finish } from '../state/asks.svelte'
   import { clock } from '../state/clock.svelte'
   import { go } from '../state/route.svelte'
@@ -21,6 +22,21 @@
   const life = $derived(span && lifeOf(span, store.ix.bySpan.get(id) ?? [], clock.minute))
   const woke = $derived(store.ix.notes.filter((n) => n.span === id && /#woke\b/.test(n.text)))
   let writing = $state(false)
+  let setting = $state(false)
+  const alarm = $derived(span && life && reaches(span, life))
+  const usualUp = $derived(store.ix.finished('sleep').length > 2 ? medianMinute([...store.ix.clockTimes('sleep', 'end').values()].slice(-14)) : 7 * 60)
+  let time = $state('')
+  function wakeAt(e: SubmitEvent) {
+    e.preventDefault()
+    if (!span) return
+    const minute = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+    const now = new Date(clock.now())
+    let at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, minute).getTime()
+    if (at <= clock.now()) at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, minute).getTime()
+    aimIn(span, at - clock.now())
+    alerts.arm(true)
+    setting = false
+  }
   let hold = $state(0)
   let frame = 0
   let from = 0
@@ -78,7 +94,16 @@
     <span class="how">Tap: I’m awake · Hold: I’m up</span>
   </button>
   <button type="button" class="corner left" aria-label="Leave this screen, keep sleeping" onclick={() => go('now')}><Icon name="down" /></button>
-  <button type="button" class="corner right" aria-label="Write down a dream" onclick={() => (writing = !writing)}><Icon name="pen" /></button>
+  <button type="button" class="corner right" aria-label="Write down a dream" onclick={() => ((writing = !writing), (setting = false))}><Icon name="pen" /></button>
+  <button type="button" class="corner alarm num" aria-label={alarm ? `Alarm at ${clockText(minuteOf(alarm), store.settings.hour12)}` : 'Set an alarm'} onclick={() => ((setting = !setting), (writing = false), (time = clockText(alarm ? minuteOf(alarm) : Math.round(usualUp / 5) * 5)))}><Icon name="bell" />{#if alarm}{clockText(minuteOf(alarm), store.settings.hour12)}{/if}</button>
+  {#if setting}
+    <form class="write row" onsubmit={wakeAt}>
+      <label class="grow row">Wake me at<input type="time" bind:value={time} required /></label>
+      {#if span?.aim}<button type="button" class="button" onclick={() => (store.put('span', id, { aim: undefined }), (setting = false))}>Off</button>{/if}
+      <button class="button">Set</button>
+      <p class="small">Works while this screen stays open. Until you trust it, set a second one.</p>
+    </form>
+  {/if}
   {#if writing}<div class="write"><Composer span={id} placeholder="A dream, a thought…" onsaved={() => (writing = false)} /></div>{/if}
 </main>
 
@@ -141,6 +166,27 @@
     height: 52px;
     display: grid;
     place-items: center;
+  }
+  .alarm {
+    left: 50%;
+    translate: -50%;
+    width: auto;
+    min-width: 72px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+  }
+  .write.row {
+    flex-wrap: wrap;
+    padding-inline: 18px;
+  }
+  .write input {
+    width: auto;
+  }
+  .write .button {
+    background: #2c1d16;
+    color: #d79a78;
   }
   .left {
     left: 10px;

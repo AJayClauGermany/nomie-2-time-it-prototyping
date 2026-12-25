@@ -8,6 +8,7 @@
   import { finish, textToAnswers } from '../state/asks.svelte'
   import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
+  import AimEdit from './AimEdit.svelte'
   import Icon from './Icon.svelte'
   import NoteLine from './NoteLine.svelte'
   import Parts from './Parts.svelte'
@@ -29,8 +30,9 @@
 {#if span && tracker && life}
   <div class="stack" style:--c="var(--{tracker.colour})">
     {#if span.end === undefined}
-      <Face face={lab.pick('face')} {life} usual={store.ix.usual(span.tag)} />
+      <Face face={lab.pick(span.aim && tracker.aim ? 'left' : 'face')} {life} usual={store.ix.usual(span.tag)} aim={span.aim} up={!tracker.aim || tracker.aim.up} />
       <button type="button" class="button main" onclick={() => (ui.close(), finish(span))}><Icon name="stop" size={18} /> Stop</button>
+      <AimEdit {span} />
       <Reach {span} {tracker} />
     {/if}
     <TimeEdit {span} />

@@ -5,6 +5,10 @@
   import { store, type Settings } from '../state/store.svelte'
   const s = $derived(store.settings)
   const list = hosts()
+  function begin(v: string) {
+    store.set('bySleep', v === 'sleep')
+    store.set('dayStart', v === 'sleep' ? 4 : Number(v))
+  }
   let speech = $state(canListen() ? 'unknown' : 'none')
   $effect(() => {
     if (s.listen) void where().then((w) => (speech = w))
@@ -17,8 +21,8 @@
 
 <section class="card">
   {@render toggle('hour12', '12-hour clock', '7:05 PM instead of 19:05')}
-  <label class="row spread set"><span class="grow"><b>A day starts at</b><br /><span class="small dim">Before that, it still counts as the evening before</span></span>
-    <select value={s.dayStart} onchange={(e) => store.set('dayStart', Number(e.currentTarget.value))}>{#each [0, 1, 2, 3, 4, 5, 6] as h (h)}<option value={h}>{h}:00</option>{/each}</select></label>
+  <label class="row spread set"><span class="grow"><b>A new day begins</b><br /><span class="small dim">{s.bySleep ? `At one in the morning it is still today, until you sleep. Naps do not count. Without a recorded night, at ${s.dayStart}:00` : 'Before that, it still counts as the evening before'}</span></span>
+    <select value={s.bySleep ? 'sleep' : String(s.dayStart)} onchange={(e) => begin(e.currentTarget.value)}><option value="sleep">After I sleep</option>{#each [0, 1, 2, 3, 4, 5, 6] as h (h)}<option value={String(h)}>{h === 0 ? 'At midnight' : `At ${h}:00`}</option>{/each}</select></label>
   <label class="row spread set"><span class="grow"><b>Colours</b></span>
     <select value={s.colours} onchange={(e) => store.set('colours', e.currentTarget.value as Settings['colours'])}><option value="auto">Like the device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   <label class="row spread set"><span class="grow"><b>Sound</b><br /><span class="small dim">Soft clicks while setting values</span></span><input type="checkbox" switch bind:checked={feedback.sound} /></label>

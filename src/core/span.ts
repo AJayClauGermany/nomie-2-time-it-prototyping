@@ -1,5 +1,5 @@
-import type { Note, Span } from './types'
-import { dayBegins, DAY, MIN } from './time'
+import type { Aim, Note, Span } from './types'
+import { MIN } from './time'
 
 export interface Lap {
   /** Moments, not lengths. */
@@ -62,6 +62,29 @@ export function life(span: Span, notes: Note[], now: number): Life {
   }
 }
 
+/** The moment it has run for `aim`, if nothing pauses it from here on. Unknown while it is paused before that. */
+export function reaches(span: Span, l: Life, aim = span.aim): number | undefined {
+  if (aim === undefined) return
+  let left = aim
+  for (const [a, b] of l.parts) {
+    if (b - a >= left) return a + left
+    left -= b - a
+  }
+  return span.end === undefined && !l.isPaused ? l.parts.at(-1)![1] + left : undefined
+}
+
+/** How long the next one of a day takes. */
+export function lengthOf(aim: Aim | undefined, before: number): number | undefined {
+  if (!aim?.ms.length) return
+  return aim.long && aim.long.every > 1 && (before + 1) % aim.long.every === 0 ? aim.long.ms : aim.ms[0]
+}
+
+/**
+ * The id of what a countdown starts by itself. Every device that sees the same zero comes to the same one, so two
+ * of them do not make two breaks out of one.
+ */
+export const followerId = (span: Span, at: number) => at.toString(36).padStart(9, '0') + span.id.slice(-8)
+
 export type Closeness = 'during' | 'before' | 'after'
 
 /**
@@ -82,10 +105,9 @@ export interface Gap {
   to: number
 }
 
-/** Stretches of a day that no span covers. */
-export function gaps(day: string, spans: Span[], now: number, atLeast = 45 * MIN, dayStart = 4): Gap[] {
-  const a = dayBegins(day, dayStart)
-  const b = Math.min(now, a + DAY)
+/** Stretches between two moments that no span covers. */
+export function gaps(a: number, until: number, spans: Span[], now: number, atLeast = 45 * MIN): Gap[] {
+  const b = Math.min(now, until)
   const out: Gap[] = []
   let at = a
   for (const s of [...spans].sort((x, y) => x.start - y.start)) {

@@ -1,3 +1,4 @@
+import { MIN } from './time'
 import type { Tile, Tracker } from './types'
 
 type Def = Omit<Tracker, 'id'>
@@ -55,6 +56,14 @@ export const packs: Pack[] = [
       { tag: 'went_well', label: 'Went well', emoji: '👍', colour: 'green', type: 'range', min: 1, max: 5, step: 1, input: 'faces', good: 'up' },
     ],
     tiles: [{ tag: 'focus', size: 2 }, { tag: 'meetings', size: 2 }, { tag: 'admin', size: 2 }],
+  },
+  {
+    id: 'rounds', name: 'Focus and breaks', about: 'Pomodoro: 25 minutes, then a break. Go on past zero if it flows',
+    trackers: [
+      { tag: 'round', label: 'Focus round', emoji: '🍅', colour: 'red', type: 'timer', lane: 'rounds', good: 'up', aim: { ms: [25 * MIN, 15 * MIN, 50 * MIN], then: 'on', next: 'break' }, words: ['pomodoro', 'round'] },
+      { tag: 'break', label: 'Break', emoji: '🌿', colour: 'green', type: 'timer', lane: 'rounds', aim: { ms: [5 * MIN, 10 * MIN], then: 'on', next: 'round', long: { every: 4, ms: 15 * MIN } }, words: ['pause'] },
+    ],
+    tiles: [{ tag: 'round', size: 2 }, { tag: 'break', size: 2 }],
   },
   {
     id: 'checkin', name: 'Quick check-in', about: 'Several questions on one card, done in seconds',

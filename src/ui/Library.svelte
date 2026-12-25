@@ -1,13 +1,14 @@
 <script lang="ts">
   import { packs } from '../core/library'
   import type { TrackerType } from '../core/types'
-  import { addPack } from '../state/trackers'
+  import { addPack, board } from '../state/trackers'
   import { store } from '../state/store.svelte'
   import Icon from './Icon.svelte'
   import { ui } from './ui.svelte'
 
-  const kinds: { type: TrackerType; emoji: string; name: string; about: string }[] = [
+  const kinds: { type: TrackerType; down?: boolean; emoji: string; name: string; about: string }[] = [
     { type: 'timer', emoji: '⏱️', name: 'Stopwatch', about: 'Start, stop, lap. With questions if you like' },
+    { type: 'timer', down: true, emoji: '⏳', name: 'Countdown', about: 'Tells you when the time is up. Stop, go on, or start the next' },
     { type: 'tick', emoji: '👆', name: 'Count', about: 'One tap each time it happens' },
     { type: 'range', emoji: '🎚️', name: 'Scale', about: 'How much, how strong, how good' },
     { type: 'value', emoji: '🔢', name: 'Amount', about: 'A number with a unit' },
@@ -16,6 +17,7 @@
     { type: 'text', emoji: '✍️', name: 'Words', about: 'A thought under its own name' },
     { type: 'form', emoji: '📝', name: 'Card', about: 'Several of these, asked together' },
   ]
+  const shown = $derived(new Set(board().tiles.map((t) => t.tag)))
 </script>
 
 <div class="stack">
@@ -33,9 +35,15 @@
   <section class="stack">
     <h3>Your own</h3>
     <div class="grid">
-      {#each kinds as k (k.type)}
-        <button type="button" class="pack" onclick={() => ui.show({ kind: 'tracker', type: k.type })}><span aria-hidden="true">{k.emoji}</span> <b>{k.name}</b><small class="dim">{k.about}</small></button>
+      {#each kinds as k (k.name)}
+        <button type="button" class="pack" onclick={() => ui.show({ kind: 'tracker', type: k.type, down: k.down })}><span aria-hidden="true">{k.emoji}</span> <b>{k.name}</b><small class="dim">{k.about}</small></button>
       {/each}
+    </div>
+  </section>
+  <section class="stack">
+    <h3>What you have</h3>
+    <div class="row wrap">
+      {#each store.trackers as t (t.tag)}<button type="button" class="chip" onclick={() => ui.show({ kind: 'tracker', tag: t.tag })}>{t.emoji} {t.label}{#if !shown.has(t.tag)}<span class="dim small">not on Now</span>{/if}</button>{/each}
     </div>
   </section>
 </div>
@@ -45,6 +53,9 @@
     padding: 12px;
     border-radius: 12px;
     background: var(--sunk);
+  }
+  .grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .grid {
     display: grid;

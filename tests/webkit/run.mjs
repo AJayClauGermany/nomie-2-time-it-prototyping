@@ -39,7 +39,7 @@ const helpers = () => {
       const e = await until(() => document.querySelector(sel), sel)
       e.focus()
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, v)
-      e.setSelectionRange?.(v.length, v.length)
+      if (e.type !== 'number') e.setSelectionRange?.(v.length, v.length)
       e.dispatchEvent(new InputEvent('input', { bubbles: true }))
     },
     go: async (h) => {
@@ -147,6 +147,31 @@ const parts = {
     } finally {
       await w.close()
     }
+  },
+  async 'something of your own'(s) {
+    await s.run(async () => {
+      await T.press(/^Add$/)
+      await T.press(/Stopwatch/)
+      await T.wait(600)
+      await T.type('dialog[open] input', 'Reading')
+      await T.press('Add Reading')
+      await T.until(() => document.querySelector('dialog[open] input[aria-label=Name]')?.value === 'Reading', 'its settings')
+      document.querySelector('dialog[open] [aria-label=Close]').click()
+      await T.press('Start', await T.tile('Reading'))
+    })
+  },
+  async 'a countdown, past zero and on to the break'(s) {
+    await s.run(async () => {
+      await T.press(/^Add$/)
+      await T.press(/Focus and breaks/)
+      const round = await T.tile('Focus round')
+      await T.type('article[aria-label="Focus round"] input', '0.1')
+      await T.press(/Start 0.1/, round)
+      const alert = await T.until(() => document.querySelector('[role=alertdialog]'), 'the alert', 9000)
+      if (!alert.textContent.includes('6 s are up')) throw new Error(alert.textContent)
+      await T.press(/Start break/, alert)
+      await T.until(async () => (await T.tile('Break')).querySelector('[role=timer]')?.textContent.trim().startsWith('4:5'), 'the break')
+    })
   },
   async 'offline'(s) {
     await s.run(() => navigator.serviceWorker.ready.then(() => T.wait(500)))
