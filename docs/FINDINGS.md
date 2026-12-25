@@ -10,6 +10,15 @@ Tested in Chromium 159 and WebKitGTK 2.52.6, not on a real iPhone or Mac. What o
 
 **Questions belong to moments.** Start, lap and stop each have their own list, and the last answers are one tap away (“Same as last: 8 × 40 kg”).
 
+**A countdown is a stopwatch with an aim.** Nothing else about it is different, so laps, questions, pauses and insights work without knowing about countdowns, and any stopwatch can be told to speak up after a while. What happens at zero is a choice for each: go on counting (the default, since a good hour should not be cut short), stop, or start the next. The time past zero counts, and one tap says “that was over at 18:25”. If the app was closed, it works out what happened in between, but starts at most one next timer. Otherwise it would invent a whole afternoon of focus.
+
+**A day ends with sleep.** What happens at half past one belongs to the evening before, and “today” changes on getting up. This is only a way of looking at the data, so it can be switched to midnight or any other hour at any time. What had to be decided:
+
+- A night is at least three hours of sleep in total. Getting up for less than that does not split it, and a nap does not end the day
+- It belongs to the date on which it ends
+- If a night was not recorded, a day still ends: at the fixed hour, but not before 20 hours after getting up
+- Every time in an export carries its own date where someone could guess wrong
+
 **Insights that know when to be quiet.** With enough trackers, something always seems to go together. The obvious approach finds connections in random data. What fixed it:
 
 - Correcting for how many pairs were tried
@@ -34,7 +43,25 @@ Some offer one small thing to try, which becomes a nudge and is judged later by 
 | Relay that passes data along live              | Phone and laptop are rarely awake together. A mailbox with sealed letters works better, and is as simple           |
 | The browser's private file system (OPFS)       | Missing in WebKitGTK. IndexedDB with plain bytes works everywhere                                                 |
 | The browser's speech recognition               | May send the voice to its maker. It is off by default. The microphone on the phone's keyboard does the same       |
-| Reminders as notifications                     | The web cannot schedule one without a push server. Nudges export to the calendar instead                          |
+
+## Alerts
+
+No browser lets a web app set an alarm. This is how far it gets without one:
+
+| When                      | What works                                                     | Its price                                                              |
+| ------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The app is in front       | A bell and a message with buttons                              | None                                                                   |
+| Another tab or window is  | The same, as a notification                                    | Has to be allowed. Phones pause the app soon after                     |
+| The phone is locked       | A recording: silence of the right length, then the bell        | Holds the lock screen, stops music. Only for something already running |
+| The app is closed         | A push from your own relay                                     | A relay on the internet, and on iPhones the app on the Home Screen     |
+| On an iPhone, always      | A shortcut that starts the phone's own timer                   | Has to be made once by hand, and does not follow later changes         |
+| A nudge at a time of day  | Export to the calendar                                         | Does not follow later changes                                          |
+
+- The push is encrypted and signed on the device, long before it is due, and always has the same size. The relay and the maker of the browser learn when something is due, not what. Without a relay, nobody learns anything.
+- Tested up to the door of the browser's maker: sealed, posted on time by the relay, opened again and shown. Not tested: Apple's, Google's and Mozilla's own services, a locked phone, and a tab that was hidden for hours.
+- What to tell, and how, is set on each device. Only “time is up” is on at first.
+- The nightstand has an alarm. I would not rely on it for a flight: it needs the screen to stay on.
+- **This is the second best reason for a native app.** There, all of it is one call to the system, without a relay.
 
 ## Plugins
 
@@ -63,7 +90,7 @@ Assistants use the same gate, plus names replaced with “person 1”, a yes for
 
 - **Missing in WebKitGTK, so also in Tauri on Linux:** WebRTC, OPFS, `navigator.storage`, the share sheet, speech recognition, vibration, Temporal. The app says so, and offers another way.
 - **Missing in Safari:** a QR code reader, scheduled notifications, vibration (toggling a hidden switch may give a tap on iPhones, untested), styled menus, small floating windows for pages.
-- **Behaves differently:** popovers were as tall as the screen, and `MediaRecorder` only writes MP4.
+- **Behaves differently:** whether a bell stops music (Safari lets the app choose), popovers were as tall as the screen, and `MediaRecorder` only writes MP4.
 - **Good enough everywhere to build on:** popovers, dialogs, container queries, `light-dark()`, growing text fields, wake lock, Web Crypto with X25519, compression streams, service workers, Trusted Types.
 
 ## Speed
@@ -84,7 +111,8 @@ Insights took 5.3 s after three years until they looked at the last 170 days onl
 1. Take `src/core`: data model, merging, statistics, gate. It has no browser code, so it can move to `crates/core` of the Tauri template. The tests describe it well enough to port against.
 2. Start as a web app. Go native for what the web cannot do: finding devices in the network, lock screen timers (Live Activities), scheduled reminders, a widget.
 3. Keep everything synced as one kind of thing (rows with stamped fields). It made the file, the relay and the direct connection the same few lines.
-4. Test on slow machines. The worst bug, a note lost when the app closed right after saving, only showed there.
+4. Test on slow machines. A note lost when the app closed right after saving only showed there.
+5. Test the way in, not only the way it should go. In the first published version nothing of your own could be added, because one sheet could not open another. All tests passed, since none of them had tried.
 
 ## What only you can find out
 
@@ -97,10 +125,12 @@ Insights took 5.3 s after three years until they looked at the last 170 days onl
 - **Devices → As a file** → AirDrop to a Mac. Does it open there without fiddling?
 - **Devices → Next to each other**, with the laptop. Does iOS ask for access to the local network?
 - Scan a code with the normal camera app. It opens Safari, whose data is separate from the Home Screen app. Is that confusing?
+- **More → Alerts → Try it in 10 seconds**, then lock the phone. Once as it is, once with “Hold the lock screen”. Does it ring?
 - Is a sleep timer still right after a night with the app closed? It should be: only the start is stored.
 
 **Decisions**
 
+- Does a day that ends with sleep feel right after a late night, and after one without sleep?
 - Is it fine that insights only look at the last 170 days?
 - Should deleting win even if the same note was edited later on another device? It does now.
 - Are plugins that draw themselves worth the risk? I would leave them out.

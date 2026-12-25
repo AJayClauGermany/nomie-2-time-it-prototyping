@@ -9,6 +9,7 @@
   import Wants from './more/Wants.svelte'
   import { clock as clockText, minuteOf } from './core/time'
   import { settle } from './state/actions'
+  import { alerts, followHeld } from './state/alerts.svelte'
   import { clock } from './state/clock.svelte'
   import { route } from './state/route.svelte'
   import { store } from './state/store.svelte'
@@ -18,6 +19,7 @@
   import Library from './ui/Library.svelte'
   import NoteSheet from './ui/NoteSheet.svelte'
   import NudgeSheet from './ui/NudgeSheet.svelte'
+  import Ringing from './ui/Ringing.svelte'
   import Sheet from './ui/Sheet.svelte'
   import SpanSheet from './ui/SpanSheet.svelte'
   import Toast from './ui/Toast.svelte'
@@ -70,6 +72,24 @@
       if (last && clock.now() - last.at > 60_000) say(`${store.tracker(last.span.tag).label} was over at ${clockText(minuteOf(last.at), store.settings.hour12)}`)
     })
   })
+  $effect(() => alerts.watch())
+  $effect(() => {
+    void clock.second
+    void alerts.list
+    untrack(() => alerts.post())
+  })
+  $effect(() => {
+    void store.version
+    untrack(followHeld)
+  })
+  document.addEventListener('visibilitychange', () => {
+    alerts.post(document.visibilityState === 'hidden')
+    followHeld()
+  })
+  // A button on a notification, while the app was open somewhere.
+  navigator.serviceWorker?.addEventListener('message', (e: MessageEvent<{ go?: string }>) => {
+    if (typeof e.data?.go === 'string') location.hash = e.data.go
+  })
   peers.start()
   $effect(() => {
     void store.version
@@ -109,6 +129,12 @@
   {/key}
 {/if}
 <Toast />
+{#if alerts.open}
+  {#key alerts.open}
+    {const a = alerts.open}
+    <Ringing alert={a} />
+  {/key}
+{/if}
 <Wants />
 {#if offline.fresh && route.screen !== 'night'}<button type="button" class="fresh" onclick={() => offline.update()}>A new version is ready. Load it</button>{/if}
 {#if store.failed}<div class="failed" role="alert">{store.failed}</div>{/if}

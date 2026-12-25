@@ -1,10 +1,14 @@
 import type { Life } from '../core/span'
+import { bells, wav, type Sound } from './ring.svelte'
 
 /**
  * Two ways to keep a stopwatch in reach while the app is not in front. Both borrow something made for music and film.
  *
  * Lock screen: a silent recording plays, so the phone shows its media controls. Position and length are those of the
  * stopwatch, and the phone counts on by itself. Pause pauses, next track laps. It interrupts music and costs battery.
+ *
+ * A countdown gets a recording that is silent for exactly as long as it still takes, with a bell at the end. It is the
+ * phone that plays it, so it rings on time even when nothing of the app runs any more.
  */
 interface Controls {
   title: string
@@ -14,27 +18,16 @@ interface Controls {
   lap?: () => void
   pause: () => void
   stop: () => void
+  /** Milliseconds to go, if it is a countdown. */
+  left?: () => number | undefined
+  sound?: Sound
 }
 
+/** The longest silence made in one piece. One second is eight kilobytes. */
+const LONGEST = 60 * 60
+
 function silence(): Blob {
-  // Ten seconds of 8-bit silence at 8 kHz, as a WAV file.
-  const n = 80_000
-  const b = new Uint8Array(44 + n).fill(128, 44)
-  const v = new DataView(b.buffer)
-  const s = (at: number, t: string) => [...t].forEach((c, i) => (b[at + i] = c.charCodeAt(0)))
-  s(0, 'RIFF')
-  v.setUint32(4, 36 + n, true)
-  s(8, 'WAVEfmt ')
-  v.setUint32(16, 16, true)
-  v.setUint16(20, 1, true)
-  v.setUint16(22, 1, true)
-  v.setUint32(24, 8000, true)
-  v.setUint32(28, 8000, true)
-  v.setUint16(32, 1, true)
-  v.setUint16(34, 8, true)
-  s(36, 'data')
-  v.setUint32(40, n, true)
-  return new Blob([b], { type: 'audio/wav' })
+  return wav(10)
 }
 
 class Pocket {
@@ -42,12 +35,75 @@ class Pocket {
   readonly can = typeof navigator !== 'undefined' && 'mediaSession' in navigator
   #audio: HTMLAudioElement | null = null
   #c: Controls | null = null
+  /** Where in the recording the bell is, in seconds. */
+  #bell: number | undefined
+  /** What it is for. */
+  span = $state('')
+  /** The bell will be heard without anyone else ringing it. */
+  get rings() {
+    return this.on && this.#bell !== undefined
+  }
 
-  /** Must be called from a tap. */
-  async start(c: Controls) {
+  #load() {
+    const a = this.#audio!
+    const left = this.#c?.left?.()
+    const seconds = left === undefined || left <= 0 ? undefined : left / 1000
+    // Longer ones are silent for an hour first, and then look again.
+    this.#bell = seconds !== undefined && seconds <= LONGEST && this.#c?.sound !== 'none' ? seconds : undefined
+    URL.revokeObjectURL(a.src)
+    a.loop = seconds === undefined
+    a.src = URL.createObjectURL(seconds === undefined ? silence() : this.#bell === undefined ? wav(Math.min(seconds, LONGEST)) : wav(seconds, bells(this.#c?.sound === 'ring' ? 230 : 1), 2))
+    return a.play()
+  }
+  /** After more time was added, a pause, or a call that stopped the sound: moves the bell to where it belongs. */
+  adjust() {
+    if (!this.on || !this.#audio) return
+    const seconds = (this.#c?.left?.() ?? 0) / 1000
+    // Too far away for a bell in this piece, or none is wanted.
+    const expected = seconds <= 0 || seconds > LONGEST || this.#c?.sound === 'none' ? undefined : seconds
+    const actual = this.#bell === undefined || this.#audio.currentTime > this.#bell ? undefined : this.#bell - this.#audio.currentTime
+    if (this.#leaving || (this.#ringing && expected === undefined)) return
+    if (expected === undefined ? actual !== undefined : actual === undefined || Math.abs(expected - actual) > 1.5) void this.#load().catch(() => {})
+  }
+
+  #then: (() => void) | undefined
+  #leaving = false
+  get #ringing() {
+    return this.#bell !== undefined && !!this.#audio && this.#audio.currentTime >= this.#bell - 1.5 && !this.#audio.ended
+  }
+  /** Ends, but lets the bell finish first. */
+  release(then?: () => void) {
+    this.#then = then
+    if (this.#ringing) this.#leaving = true
+    else this.#leave()
+  }
+  #leave() {
+    const then = this.#then
+    this.#then = undefined
+    this.#leaving = false
+    if (then) then()
+    else this.end()
+  }
+  quiet() {
+    if (!this.on || !this.#ringing) return
+    if (this.#leaving) this.#leave()
+    else void this.#load().catch(() => {})
+  }
+
+  /** Must be called from a tap the first time. */
+  async start(c: Controls, span = '') {
     this.#c = c
-    this.#audio ??= Object.assign(new Audio(URL.createObjectURL(silence())), { loop: true })
-    await this.#audio.play()
+    this.#leaving = false
+    this.span = span
+    if (!this.#audio) {
+      this.#audio = new Audio()
+      // After the bell, or after an hour: silent on, for as long as the timer runs.
+      this.#audio.addEventListener('ended', () => (this.#leaving ? this.#leave() : this.on && void this.#load().catch(() => {})))
+    }
+    // Says to iPhones that this is meant to go on when the screen is off.
+    const session = (navigator as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
+    await this.#load()
     this.on = true
     const ms = navigator.mediaSession
     ms.metadata = new MediaMetadata({ title: c.title, artist: c.about, artwork: [{ src: new URL('icon-512.png', document.baseURI).href, sizes: '512x512', type: 'image/png' }] })
@@ -75,9 +131,11 @@ class Pocket {
     const position = l.active / 1000
     navigator.mediaSession.playbackState = l.isPaused ? 'paused' : 'playing'
     if (l.isPaused) this.#audio?.pause()
-    else void this.#audio?.play().catch(() => {})
+    else if (this.#audio?.paused) void this.#audio.play().catch(() => {})
+    const left = this.#c.left?.()
     try {
-      navigator.mediaSession.setPositionState({ duration: Math.max((this.#c.usual ?? 0) / 1000, position * 1.5, 60), position, playbackRate: 1 })
+      // The end of the bar is the end of the countdown.
+      navigator.mediaSession.setPositionState({ duration: left && left > 0 ? position + left / 1000 : Math.max((this.#c.usual ?? 0) / 1000, position * 1.5, 60), position, playbackRate: 1 })
     } catch {
       // Older versions are strict about the numbers.
     }
@@ -85,7 +143,11 @@ class Pocket {
   end() {
     this.#audio?.pause()
     this.on = false
+    this.span = ''
     this.#c = null
+    this.#bell = undefined
+    const session = (navigator as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'transient'
     if (!this.can) return
     navigator.mediaSession.metadata = null
     navigator.mediaSession.playbackState = 'none'

@@ -227,6 +227,12 @@
   .own input::-webkit-inner-spin-button {
     display: none;
   }
+  .own:focus-within {
+    outline: 3px solid var(--accent);
+  }
+  .own input:focus {
+    outline: none;
+  }
   .own.set input {
     text-align: right;
   }

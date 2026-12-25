@@ -51,6 +51,11 @@ export function stop(id: string, options: { at?: number; quiet?: boolean } = {})
   if (!options.quiet) say(`${store.tracker(s.tag).label} stopped`, undo)
 }
 
+/** Works for one that was deleted a moment ago, too. */
+export const lifeOf = (id: string) => {
+  const s = store.get('span', id)
+  return s ? lifeNow(s) : life({ id, tag: '', start: 0, off: 0, end: 0 }, [], 0)
+}
 const lifeNow = (s: Span) => life(s, store.ix.bySpan.get(s.id) ?? [], clock.now())
 export const zeroOf = (s: Span) => reaches(s, lifeNow(s))
 /** Says when in this many minutes from now. Counted without pauses, like everything else about it. */
