@@ -260,9 +260,4 @@
     align-content: center;
     cursor: pointer;
   }
-  input[switch],
-  input[type='checkbox'] {
-    width: 26px;
-    height: 26px;
-  }
 </style>

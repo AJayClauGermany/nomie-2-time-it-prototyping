@@ -83,3 +83,54 @@ test('a voice note is recorded, kept and can be played', async ({ page }) => {
   await expect(audio).toBeVisible()
   expect(await audio.evaluate(async (a: HTMLAudioElement) => (await a.play(), await new Promise((r) => setTimeout(r, 300)), a.currentTime))).toBeGreaterThan(0)
 })
+
+test('what was being written and said survives a closed app', async ({ page }) => {
+  await open(page)
+  await page.getByRole('textbox', { name: 'Note' }).fill('Half a thought')
+  await button(page, 'Record').click()
+  await expect(page.getByText('0:04')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('Half a thought')
+  await expect(page.getByText('This much is left')).toBeVisible()
+  // Going to another screen puts it aside too.
+  await button(page, 'Record').click()
+  await expect(page.getByText('0:01')).toBeVisible()
+  await page.getByRole('link', { name: 'Days' }).click()
+  await page.getByRole('link', { name: 'Now', exact: true }).click()
+  await expect(button(page, 'Remove attachment')).toHaveCount(2)
+  await button(page, 'Save').click()
+  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('')
+  await page.reload()
+  await expect(page.locator('audio')).toHaveCount(2)
+  await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('')
+})
+
+test('deleting leaves nothing behind, and can be undone until then', async ({ page }) => {
+  const left = () =>
+    page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((ok) => (indexedDB.open('time-it').onsuccess = (e) => ok((e.target as IDBOpenDBRequest).result)))
+      const all = (s: string) => new Promise<unknown[]>((ok) => (db.transaction(s).objectStore(s).getAll().onsuccess = (e) => ok((e.target as IDBRequest).result)))
+      const [rows, blobs] = [await all('rows'), await all('blobs')]
+      db.close()
+      return { text: JSON.stringify(rows) + JSON.stringify(localStorage), blobs: blobs.length }
+    })
+  await open(page)
+  await button(page, 'Record').click()
+  await expect(page.getByText('0:01')).toBeVisible()
+  await button(page, 'Stop recording').click()
+  await page.getByRole('textbox', { name: 'Note' }).fill('Nobody should read this')
+  await button(page, 'Save').click()
+  const remove = async () => {
+    await page.getByText('Nobody should read this').click()
+    await button(page, 'Delete').click()
+    await expect(page.getByText('Nobody should read this')).toHaveCount(0)
+  }
+  await remove()
+  await button(page, 'Undo').click()
+  await expect(page.locator('audio')).toBeVisible()
+  expect(await left()).toMatchObject({ text: expect.stringContaining('Nobody should'), blobs: 1 })
+  await remove()
+  await expect.poll(async () => (await left()).text).not.toContain('Nobody should')
+  await page.reload()
+  await expect.poll(async () => (await left()).blobs).toBe(0)
+})

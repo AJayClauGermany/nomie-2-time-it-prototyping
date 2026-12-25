@@ -6,6 +6,10 @@ import type { Kind } from './types'
  * Every field carries the time it was last set, from a hybrid logical clock. Merging keeps the newest value of
  * each field, so it does not matter in which order, or how often, devices exchange rows. Laps and answers are rows
  * of their own, so two devices can add them to the same stopwatch at once.
+ *
+ * Deleting wins over anything done elsewhere at the same time, and empties the row. What remains is the fact that it
+ * is gone, so nothing deleted lingers in storage, in a file, or on its way to another device. Taking a deletion back
+ * starts the row again with `life`, and a newer life replaces an older one whole.
  */
 export interface Row {
   id: string
@@ -14,8 +18,10 @@ export interface Row {
   f: Record<string, unknown>
   /** When each was set. */
   t: Record<string, string>
-  /** When it was deleted. A later edit brings it back. */
+  /** When it was deleted. */
   del?: string
+  /** When it was last brought back. */
+  life?: string
 }
 
 /** Wall-clock time that never runs backwards and never repeats. Stamps sort as text. */
@@ -51,20 +57,22 @@ export const stampMs = (stamp: string) => parseInt(stamp.split('.')[0], 36)
 
 /** The latest stamp anywhere in a row. */
 export function latest(row: Row): string {
-  let max = row.del ?? ''
+  let max = row.del ?? row.life ?? ''
   for (const k in row.t) if (row.t[k] > max) max = row.t[k]
   return max
 }
 
-export function alive(row: Row): boolean {
-  if (!row.del) return true
-  for (const k in row.t) if (row.t[k] > row.del) return true
-  return false
-}
+export const alive = (row: Row): boolean => !row.del
+
+export const gone = (row: Row, stamp: string): Row => ({ id: row.id, kind: row.kind, f: {}, t: {}, del: stamp, ...(row.life ? { life: row.life } : {}) })
 
 /** The newest of each field. Returns `a` itself when `b` adds nothing, so callers can tell. */
 export function merge(a: Row | undefined, b: Row): Row {
+  // Written by a version, or a person, that left something in a deleted row.
+  if (b.del && Object.keys(b.t).length) b = gone(b, b.del)
   if (!a) return b
+  if ((a.life ?? '') !== (b.life ?? '')) return (a.life ?? '') > (b.life ?? '') ? a : b
+  if (a.del || b.del) return (a.del ?? '') >= (b.del ?? '') ? a : b
   let out = a
   const own = () => (out === a ? (out = { ...a, f: { ...a.f }, t: { ...a.t } }) : out)
   for (const k in b.t) {
@@ -75,13 +83,12 @@ export function merge(a: Row | undefined, b: Row): Row {
       else o.f[k] = b.f[k]
     }
   }
-  if (b.del && (!a.del || b.del > a.del)) own().del = b.del
   return out
 }
 
-/** Set fields. `undefined` clears one. */
+/** Set fields. `undefined` clears one. Writing to a deleted row starts a new life, with only what is given here. */
 export function write(row: Row | undefined, kind: Kind, id: string, fields: Record<string, unknown>, stamp: string): Row {
-  const next: Row = row ? { ...row, f: { ...row.f }, t: { ...row.t } } : { id, kind, f: {}, t: {} }
+  const next: Row = !row ? { id, kind, f: {}, t: {} } : row.del ? { id, kind, f: {}, t: {}, life: stamp } : { ...row, f: { ...row.f }, t: { ...row.t } }
   for (const [k, v] of Object.entries(fields)) {
     if (k === 'id') continue
     if (v === undefined) delete next.f[k]
@@ -99,7 +106,7 @@ export function isRow(x: unknown): x is Row {
     typeof r.id === 'string' && r.id.length > 0 && r.id.length < 200 && KINDS.has(r.kind) &&
     typeof r.f === 'object' && r.f !== null && typeof r.t === 'object' && r.t !== null &&
     Object.values(r.t).every((s) => typeof s === 'string' && STAMP.test(s)) &&
-    Object.keys(r.f).every((k) => k in r.t) && (r.del === undefined || (typeof r.del === 'string' && STAMP.test(r.del)))
+    Object.keys(r.f).every((k) => k in r.t) && [r.del, r.life].every((s) => s === undefined || (typeof s === 'string' && STAMP.test(s)))
   )
 }
 const STAMP = /^[0-9a-z]{9}\.[0-9a-z]{4,}\.[\w-]{1,40}$/

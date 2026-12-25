@@ -24,6 +24,9 @@
     position: fixed;
     inset: auto 12px calc(var(--bar) + var(--safe-b) + 72px);
     width: auto;
+    /* Browsers give popovers `fit-content`, which WebKit takes to mean all the height there is. */
+    height: auto;
+    align-items: start;
     margin: 0;
     padding: 0;
     border: 0;

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { alive, Hlc, isRow, latest, merge, write, type Row } from '../../src/core/rows'
+import { alive, gone, Hlc, isRow, latest, merge, write, type Row } from '../../src/core/rows'
 
 /** Random histories on three devices with clocks that disagree, then every way of exchanging them. */
 const change = fc.record({
@@ -27,12 +27,12 @@ function play(changes: (typeof change extends fc.Arbitrary<infer T> ? T : never)
     t += 10
     const row = stores[c.device].get(c.id)
     const stamp = clocks[c.device].stamp()
-    stores[c.device].set(c.id, c.del && row ? { ...row, del: stamp } : write(row, 'note', c.id, { [c.field]: c.value }, stamp))
+    stores[c.device].set(c.id, c.del && row ? gone(row, stamp) : write(row, 'note', c.id, { [c.field]: c.value }, stamp))
     if (c.meet && c.meet !== c.device) give(c.device, c.meet)
   }
   return { stores, give }
 }
-const view = (m: Map<string, Row>) => JSON.stringify([...m].sort().map(([id, r]) => [id, Object.entries(r.f).sort(), Object.entries(r.t).sort(), r.del, alive(r)]))
+const view = (m: Map<string, Row>) => JSON.stringify([...m].sort().map(([id, r]) => [id, Object.entries(r.f).sort(), Object.entries(r.t).sort(), r.del, r.life]))
 
 describe('merging', () => {
   it('ends the same on every device, whatever the order', () => {
@@ -56,14 +56,26 @@ describe('merging', () => {
     const both = merge(write(base, 'note', 'n', { text: 'new' }, a.stamp()), write(base, 'note', 'n', { at: 2 }, b.stamp()))
     expect(both.f).toEqual({ text: 'new', at: 2 })
   })
-  it('lets a later edit bring back what was deleted, but not an earlier one', () => {
+  it('lets a deletion win, and keeps nothing of what was deleted', () => {
     let t = 1
     const clock = new Hlc('a', () => t++)
-    const row = write(undefined, 'note', 'n', { text: 'x' }, clock.stamp())
-    const early = write(row, 'note', 'n', { text: 'y' }, clock.stamp())
-    const gone = { ...row, del: clock.stamp() }
-    expect(alive(merge(gone, early))).toBe(false)
-    expect(alive(merge(gone, write(gone, 'note', 'n', { text: 'z' }, clock.stamp())))).toBe(true)
+    const row = write(undefined, 'note', 'n', { text: 'secret', at: 1 }, clock.stamp())
+    const del = gone(row, clock.stamp())
+    // Changed on another device that had not heard of it, even later.
+    const late = write(row, 'note', 'n', { text: 'secret 2' }, clock.stamp())
+    for (const r of [merge(del, late), merge(late, del), merge(undefined, { ...late, del: clock.stamp() })]) {
+      expect(alive(r)).toBe(false)
+      expect(JSON.stringify(r)).not.toContain('secret')
+    }
+  })
+  it('brings a row back whole, also on devices that saw something else', () => {
+    let t = 1
+    const clock = new Hlc('a', () => t++)
+    const row = write(undefined, 'note', 'n', { text: 'x', at: 1 }, clock.stamp())
+    const del = gone(row, clock.stamp())
+    const late = write(row, 'note', 'n', { text: 'y' }, clock.stamp())
+    const back = write(del, 'note', 'n', row.f, clock.stamp())
+    for (const r of [merge(del, back), merge(back, del), merge(late, back), merge(back, late)]) expect(r).toBe(back)
   })
 })
 

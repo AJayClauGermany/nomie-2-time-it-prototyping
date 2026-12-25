@@ -123,6 +123,7 @@ class Peers {
 
   /** Only what was made here, and only if a device that keeps everything has said that it has it, checked by hash. */
   async letGo() {
+    store.sweepSoon()
     if (!this.light) return
     const here = new Set(await blobIds())
     for (const m of store.all('media')) {

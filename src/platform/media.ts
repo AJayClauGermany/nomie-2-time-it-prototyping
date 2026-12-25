@@ -56,10 +56,13 @@ export interface Recording {
   level: () => number
   started: number
   stop: () => Promise<Kept | null>
-  cancel: () => void
+  /** Puts what was said so far aside, for `rescue`. */
+  leave: () => void
 }
 
 const RESCUE = 'unfinished-recording'
+/** Held while recording, so that another tab does not take a recording that is still going on for a lost one. */
+const LOCK = 'time-it:recording'
 
 /** Records voice. What was said so far is written down every few seconds, so a closed tab loses little. */
 export async function record(): Promise<Recording> {
@@ -69,9 +72,13 @@ export async function record(): Promise<Recording> {
   const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32_000 })
   const chunks: Blob[] = []
   let sinceSaved = 0
+  let free = () => {}
+  void navigator.locks?.request(LOCK, () => new Promise<void>((ok) => (free = ok)))
+  const secondsNow = () => Math.round((performance.now() - started) / 1000)
+  const aside = async () => putLocal(RESCUE, { data: await new Blob(chunks).arrayBuffer(), type: rec.mimeType, seconds: secondsNow() })
   rec.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data)
-    if (++sinceSaved % 4 === 0) void new Blob(chunks).arrayBuffer().then((data) => putLocal(RESCUE, { data, type: rec.mimeType }))
+    if (++sinceSaved % 3 === 0 && rec.state === 'recording') void aside()
   }
   const audio = new AudioContext()
   const meter = audio.createAnalyser()
@@ -83,7 +90,7 @@ export async function record(): Promise<Recording> {
   const close = () => {
     for (const t of stream.getTracks()) t.stop()
     void audio.close()
-    void putLocal(RESCUE, undefined)
+    free()
   }
   return {
     started,
@@ -96,26 +103,29 @@ export async function record(): Promise<Recording> {
     stop: () =>
       new Promise((ok) => {
         rec.onstop = async () => {
-          const seconds = Math.round((performance.now() - started) / 1000)
+          const seconds = secondsNow()
           const blob = new Blob(chunks, { type: rec.mimeType })
           const kept = blob.size ? await keep(blob, { seconds }) : null
+          await putLocal(RESCUE, undefined)
           close()
           ok(kept)
         }
         rec.stop()
       }),
-    cancel: () => {
-      rec.onstop = null
-      if (rec.state !== 'inactive') rec.stop()
-      close()
+    leave: () => {
+      rec.onstop = () => void aside().then(close)
+      rec.stop()
     },
   }
 }
 
-/** A recording that was cut off by closing the app. */
+/** A recording that was cut off, by closing the app or going to another screen. */
 export async function rescue(): Promise<Kept | null> {
-  const r = (await getLocal(RESCUE)) as { data: ArrayBuffer; type: string } | undefined
-  if (!r) return null
-  await putLocal(RESCUE, undefined)
-  return keep(new Blob([r.data], { type: r.type }))
+  const take = async () => {
+    const r = await getLocal<{ data: ArrayBuffer; type: string; seconds: number }>(RESCUE)
+    if (!r) return null
+    await putLocal(RESCUE, undefined)
+    return keep(new Blob([r.data], { type: r.type }), { seconds: r.seconds })
+  }
+  return navigator.locks ? navigator.locks.request(LOCK, { ifAvailable: true }, (free) => (free ? take() : null)) : take()
 }

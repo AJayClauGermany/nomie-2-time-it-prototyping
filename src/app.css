@@ -96,6 +96,14 @@
     opacity: 0.45;
     cursor: default;
   }
+  /* At least, not exactly: Safari draws `switch` as a real switch, which is wider. */
+  input[type='checkbox'] {
+    min-width: 24px;
+    min-height: 24px;
+    flex: none;
+    margin: 0 4px 0 0;
+    accent-color: var(--accent);
+  }
   /* Below 16 px, iPhones zoom in on every field. */
   input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),
   select,

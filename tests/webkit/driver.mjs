@@ -50,7 +50,7 @@ export async function launch({ port = 4460, width = 420, height = 860 } = {}) {
       run: async (fn, ...args) => {
         const out = await call('POST', at('/execute/async'), {
           script: `const done = arguments[arguments.length - 1]; const args = [...arguments].slice(0, -1);
-            Promise.resolve().then(() => (${fn})(...args)).then((ok) => done({ ok }), (e) => done({ error: String(e && e.stack || e) }))`,
+            Promise.resolve().then(() => (${fn})(...args)).then((ok) => done({ ok }), (e) => done({ error: String(e?.message ?? e) + ' ' + (e?.stack ?? '') }))`,
           args,
         })
         if (out?.error) throw new Error(out.error)

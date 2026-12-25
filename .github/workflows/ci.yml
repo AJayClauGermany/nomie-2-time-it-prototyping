@@ -43,9 +43,22 @@ jobs:
       - run: npm run build
       - run: npx playwright test --shard ${{ matrix.shard }}/2
 
+  # The engine behind Tauri on Linux, and the closest to Safari that runs here.
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -q && sudo apt-get install -yq webkit2gtk-driver xvfb fonts-noto-color-emoji
+      - run: npm ci
+      - run: npm run build
+      - run: npm run e2e:webkit
+
   # Settings → Pages → Source has to be "GitHub Actions" once, by hand.
   publish:
-    needs: [check, browser]
+    needs: [check, browser, webkit]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10

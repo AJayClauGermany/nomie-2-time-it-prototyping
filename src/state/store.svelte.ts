@@ -1,7 +1,7 @@
 import { Index } from '../core/index'
 import { newId } from '../core/id'
 import { RESTED, SLEEP } from '../core/library'
-import { alive, Hlc, latest, merge, write, type Row } from '../core/rows'
+import { alive, gone, Hlc, latest, merge, write, type Row } from '../core/rows'
 import type { Board, Kind, Rows, Setting, Tracker } from '../core/types'
 import * as db from '../platform/db'
 import { load, save } from '../platform/local'
@@ -63,6 +63,7 @@ class Store {
       if (this.#channel) this.#channel.onmessage = (e: MessageEvent<db.Stored[]>) => this.#hear(e.data)
       this.#version++
       this.ready = true
+      void this.sweep()
     } catch (e) {
       this.failed = e instanceof Error ? e.message : String(e)
     }
@@ -110,8 +111,13 @@ class Store {
     const key = `${kind}:${id}`
     const old = this.#rows.get(key)?.row
     if (!old) return
+    if (!alive(old)) return
     if (this.#before && !this.#before.has(key)) this.#before.set(key, old)
-    this.#keep([{ ...old, del: this.#hlc.stamp() }])
+    this.#keep([gone(old, this.#hlc.stamp())])
+    // Its pictures and recordings go with it. The files follow a little later, when it can no longer be undone.
+    const media = kind === 'note' ? ((old.f.media as string[] | undefined) ?? []) : []
+    if (media.length) this.sweepSoon()
+    for (const m of media) if (!this.all('note').some((n) => n.media?.includes(m))) this.remove('media', m)
   }
 
   /** Runs changes as one step. Returns how to take them back, which also works after syncing. */
@@ -129,7 +135,7 @@ class Store {
       for (const [key, old] of before) {
         const now = this.#rows.get(key)?.row
         if (!now) continue
-        if (!old || !alive(old)) rows.push({ ...now, del: this.#hlc.stamp() })
+        if (!old || !alive(old)) rows.push(gone(now, this.#hlc.stamp()))
         else {
           const fields = Object.fromEntries([...new Set([...Object.keys(now.f), ...Object.keys(old.f)])].map((k) => [k, old.f[k]]))
           rows.push(write(now, now.kind, key, fields, this.#hlc.stamp()))
@@ -194,6 +200,20 @@ class Store {
     return { rows: rows.map((s) => s.row).filter((r) => latest(r) !== SEED), rev: this.#rev }
   }
   raw = (id: string) => this.#rows.get(id)
+  /** Removes files whose entry was deleted, and leftovers that never became part of one. */
+  async sweep() {
+    for (const id of await db.blobIds()) {
+      const s = this.#rows.get(`media:${id}`)
+      // A file can arrive from another device before the entry it belongs to, so it is given time.
+      if (s ? !alive(s.row) : ((await db.getBlob(id))?.at ?? 0) < Date.now() - 14 * 86_400_000) await db.dropBlob(id)
+    }
+  }
+  #sweeping: ReturnType<typeof setTimeout> | undefined
+  sweepSoon() {
+    clearTimeout(this.#sweeping)
+    this.#sweeping = setTimeout(() => void this.sweep(), 15_000)
+  }
+
   get size() {
     void this.#version
     return this.#rows.size

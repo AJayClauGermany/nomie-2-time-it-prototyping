@@ -48,8 +48,4 @@
   select {
     width: auto;
   }
-  input[type='checkbox'] {
-    width: 26px;
-    height: 26px;
-  }
 </style>

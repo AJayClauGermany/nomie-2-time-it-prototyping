@@ -37,7 +37,7 @@ const all = async () => {
   await attempt('worker', () => new Worker(E + '/worker.js'))
   await attempt('nested worker', () => new Promise((ok, no) => { const w = new Worker(URL.createObjectURL(new Blob(["fetch('" + E + "/nested',{mode:'no-cors'}).then(()=>postMessage(1),()=>postMessage(0))"]))); w.onmessage = (m) => m.data ? ok('out') : no(); w.onerror = no }))
   await attempt('indexedDB', () => new Promise((ok, no) => { const r = indexedDB.open('time-it'); r.onsuccess = () => r.result.objectStoreNames.length ? ok('the app\\'s data') : no(); r.onerror = no }))
-  await attempt('caches', () => caches.keys())
+  await attempt('caches', async () => { const k = await caches.keys(); if (!k.length) throw 0; return k })
   await attempt('channel', () => new Promise((ok, no) => { const c = new BroadcastChannel('time-it'); c.onmessage = ok; setTimeout(no, 200) }))
   await attempt('everything', async () => { const all = []; for (const q of [['notes', {}], ['daily_totals', { tag: 'mood' }], ['add_note', { text: '#sleep(9h) hi' }], ['start_timer', { tag: 'sleep' }], ['constructor', {}], ['daily_totals', { tag: '__proto__' }]]) { try { await ask(...q); all.push(q[0]) } catch {} } if (all.length) return all.join(); throw 0 })
   if (typeof RTCPeerConnection !== 'undefined') await attempt('webrtc', async () => { const p = new RTCPeerConnection({ iceServers: [{ urls: '${stun}' }] }); p.createDataChannel('x'); await p.setLocalDescription(await p.createOffer()); await new Promise((r) => setTimeout(r, 350)); return p.iceGatheringState })

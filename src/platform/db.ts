@@ -11,6 +11,8 @@ export interface StoredBlob {
   id: string
   type: string
   data: ArrayBuffer
+  /** When it was stored here. */
+  at?: number
 }
 
 /**
@@ -57,7 +59,7 @@ export const allRows = async (): Promise<Stored[]> => (await run('rows', 'readon
 export const putRows = (rows: Stored[]) => run('rows', 'readwrite', (s) => rows.forEach((r) => void s.put(r)))
 
 export const getBlob = (id: string) => run<StoredBlob>('blobs', 'readonly', (s) => s.get(id))
-export const putBlob = (b: StoredBlob) => run('blobs', 'readwrite', (s) => void s.put(b))
+export const putBlob = (b: StoredBlob) => run('blobs', 'readwrite', (s) => void s.put({ at: Date.now(), ...b }))
 export const dropBlob = (id: string) => run('blobs', 'readwrite', (s) => void s.delete(id))
 export const blobIds = async (): Promise<string[]> => ((await run('blobs', 'readonly', (s) => s.getAllKeys())) as string[]) ?? []
 

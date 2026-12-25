@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { onDestroy, untrack } from 'svelte'
   import { suggest, type Suggestion } from '../core/suggest'
   import { token, tokens, toTag } from '../core/text'
   import { clock as clockText, human, minuteOf, offsetAt } from '../core/time'
   import { controlFor } from '../inputs/registry'
   import { lab } from '../lab/experiments.svelte'
-  import { canRecord, keepPicture, record, type Kept, type Recording } from '../platform/media'
+  import { dropBlob } from '../platform/db'
+  import { load, save } from '../platform/local'
+  import { canRecord, keepPicture, record, rescue, type Kept, type Recording } from '../platform/media'
   import { here } from '../platform/place'
   import { canListen, listen } from '../platform/speech'
   import { write } from '../state/actions'
@@ -37,6 +40,25 @@
     text = ui.draft
     ui.draft = ''
     el?.focus()
+  })
+
+  // Phones close apps in the background without asking. What was being written is still there afterwards.
+  if (!untrack(() => span)) {
+    const old = load<{ text: string; media: Kept[] } | null>('draft', null)
+    if (old) {
+      text = old.text
+      media = old.media
+    }
+    $effect(() => save('draft', text || media.length ? { text, media } : undefined))
+    void rescue().then((k) => {
+      if (!k) return
+      media.push(k)
+      say('Your recording was cut off. This much is left')
+    })
+  }
+  onDestroy(() => {
+    unlisten?.()
+    rec?.leave()
   })
 
   const attach = $derived(lab.pick('attach') === 'ask' && !span && store.running.length > 0)
@@ -120,6 +142,11 @@
     onsaved?.()
   }
 
+  function remove(m: Kept) {
+    media = media.filter((x) => x !== m)
+    // The same picture may already be part of another note.
+    if (!store.get('media', m.id)) void dropBlob(m.id)
+  }
   async function voice() {
     if (rec) {
       const r = rec
@@ -197,7 +224,7 @@
   {#if media.length}
     <div class="scroll opts">
       {#each media as m (m.id)}
-        <button type="button" class="att" onclick={() => (media = media.filter((x) => x !== m))} aria-label="Remove attachment">{#if m.thumb}<img src={m.thumb} alt="" />{:else}🎙️ {m.seconds} s{/if}<Icon name="x" size={14} /></button>
+        <button type="button" class="att" onclick={() => remove(m)} aria-label="Remove attachment">{#if m.thumb}<img src={m.thumb} alt="" />{:else}🎙️ {m.seconds} s{/if}<Icon name="x" size={14} /></button>
       {/each}
     </div>
   {/if}
