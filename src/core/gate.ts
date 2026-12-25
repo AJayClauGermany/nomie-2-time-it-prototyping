@@ -1,7 +1,7 @@
 import type { Index } from './index'
 import { tokensOf } from './index'
 import { tokens } from './text'
-import { addDays, clock, dayOf, HOUR, minuteOf } from './time'
+import { addDays, clock, HOUR, minuteOf } from './time'
 
 /**
  * The one door for everything that is not the person: plugins, agents and exports for a chat. It hands out only
@@ -85,7 +85,7 @@ export class Gate {
   #run(name: string, args: Record<string, unknown>): unknown {
     const ix = this.ix()
     const days = Math.max(1, Math.min(name === 'daily_totals' ? 366 : 90, Number(args.days) || 30))
-    const from = addDays(dayOf(ix.now, undefined, ix.dayStart), 1 - days)
+    const from = addDays(ix.today, 1 - days)
     const tag = () => {
       const t = String(args.tag ?? '').replace(/^#/, '').toLowerCase()
       if (!this.#mayRead(t)) throw new Denied(`Not allowed to read #${t}.`)
@@ -101,14 +101,14 @@ export class Gate {
       }
       case 'time_spans': {
         const t = tag()
-        return ix.finished(t).filter((s) => dayOf(s.end!, s.endOff ?? s.off, ix.dayStart) >= from).map((s) => ({
-          day: dayOf(s.end!, s.endOff ?? s.off, ix.dayStart), start: clock(minuteOf(s.start, s.off)), end: clock(minuteOf(s.end!, s.endOff ?? s.off)), hours: Math.round(((s.end! - s.start) / HOUR) * 100) / 100,
+        return ix.finished(t).filter((s) => ix.dayOf(s.end!, s.endOff ?? s.off) >= from).map((s) => ({
+          day: ix.dayOf(s.end!, s.endOff ?? s.off), start: clock(minuteOf(s.start, s.off)), end: clock(minuteOf(s.end!, s.endOff ?? s.off)), hours: Math.round(((s.end! - s.start) / HOUR) * 100) / 100,
         }))
       }
       case 'notes': {
         if (!this.grant.words) throw new Denied('Not allowed to read notes.')
-        return ix.notes.filter((n) => dayOf(n.at, n.off, ix.dayStart) >= from)
-          .map((n) => ({ day: dayOf(n.at, n.off, ix.dayStart), time: clock(minuteOf(n.at, n.off)), text: this.#cut(n.text) }))
+        return ix.notes.filter((n) => ix.dayOf(n.at, n.off) >= from)
+          .map((n) => ({ day: ix.dayOf(n.at, n.off), time: clock(minuteOf(n.at, n.off)), text: this.#cut(n.text) }))
           .filter((n) => n.text)
       }
       case 'add_note': {

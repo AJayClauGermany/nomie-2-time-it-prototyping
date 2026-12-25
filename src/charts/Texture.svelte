@@ -7,7 +7,6 @@
   import { store } from '../state/store.svelte'
   import { ui } from '../ui/ui.svelte'
   import { dayName } from './charts'
-  import { dayOf } from '../core/time'
   /**
    * What happened before, during and after the last stretches of one timer, lined up by their start or their end.
    * Marks are the trackers' own emoji, so nothing has to be looked up in a legend.
@@ -45,7 +44,7 @@
 </div>
 <div class="tex" style:--c="var(--{t.colour})">
   {#each lines as { s, l, zero, notes } (s.id)}
-    <button type="button" class="small dim" onclick={() => ui.show({ kind: 'span', id: s.id })}>{dayName(dayOf(s.end!, s.endOff ?? s.off, store.settings.dayStart)).replace(/,.*/, '')} {dayOf(s.end!, s.endOff ?? s.off, store.settings.dayStart).slice(8)}</button>
+    <button type="button" class="small dim" onclick={() => ui.show({ kind: 'span', id: s.id })}>{dayName(store.ix.dayOf(s.end!, s.endOff ?? s.off)).replace(/,.*/, '')} {store.ix.dayOf(s.end!, s.endOff ?? s.off).slice(8)}</button>
     <div class="track">
       {#each l.parts as [a, b] (a)}<i style:left="{x(a - zero)}%" style:width="{x(b - zero) - x(a - zero)}%"></i>{/each}
       {#each notes as n (n.id)}<button type="button" class={{ dot: face(n) === '·' }} style:left="{x(n.at - zero)}%" aria-label={prose(n.text) || n.text} onpointerenter={() => (on = { note: n, span: s })} onclick={() => (on?.note === n ? ui.show({ kind: 'note', id: n.id }) : (on = { note: n, span: s }))}>{face(n)}</button>{/each}

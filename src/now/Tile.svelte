@@ -2,21 +2,19 @@
   import { untrack } from 'svelte'
   import { show } from '../core/insights'
   import { token } from '../core/text'
-  import { dayOf } from '../core/time'
   import type { Tracker } from '../core/types'
   import { cue } from '../inputs/feedback.svelte'
   import { controlFor } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answer } from '../state/asks.svelte'
-  import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
   import { ui } from '../ui/ui.svelte'
 
   /** Everything that is not a stopwatch. Double width puts the control itself on the board. */
   let { tracker, size = 1, row = false }: { tracker: Tracker; size?: 1 | 2; row?: boolean } = $props()
 
-  const today = $derived(dayOf(clock.minute, undefined, store.settings.dayStart))
+  const today = $derived(store.today)
   const samples = $derived(store.ix.of(tracker.tag).filter((s) => s.day === today))
   const now = $derived.by(() => {
     if (tracker.type === 'form') return tracker.items?.length ? `${tracker.items.length} questions` : 'No questions yet'

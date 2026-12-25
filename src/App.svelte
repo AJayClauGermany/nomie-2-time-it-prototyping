@@ -7,8 +7,12 @@
   import { peers } from './state/peers.svelte'
   import { agents } from './state/agents.svelte'
   import Wants from './more/Wants.svelte'
+  import { clock as clockText, minuteOf } from './core/time'
+  import { settle } from './state/actions'
+  import { clock } from './state/clock.svelte'
   import { route } from './state/route.svelte'
   import { store } from './state/store.svelte'
+  import { say } from './state/toast.svelte'
   import Icon, { type IconName } from './ui/Icon.svelte'
   import AskSheet from './ui/AskSheet.svelte'
   import Library from './ui/Library.svelte'
@@ -43,8 +47,8 @@
       const t = span && store.tracker(span.tag)
       return t ? `${t.emoji} ${t.label}` : 'Stopwatch'
     }
-    if (s.kind === 'tracker') return s.tag ? store.tracker(s.tag).label : 'New'
-    return { note: 'Note', library: 'Add to Now', nudge: 'Something to try' }[s.kind]
+    if (s.kind === 'tracker') return s.tag ? store.tracker(s.tag).label : s.down ? 'New countdown' : 'New'
+    return { note: 'Note', library: 'Add', nudge: 'Something to try' }[s.kind]
   })
   shared()
   $effect(() => {
@@ -56,6 +60,16 @@
     untrack(() => follow(parts, query))
   })
   $effect(() => badge(store.running.length))
+  // Once a second, but only what runs and has a length is looked at.
+  $effect(() => {
+    void clock.second
+    untrack(() => {
+      const done = settle()
+      // While someone watches, the alert says it. This is for coming back later.
+      const last = done.at(-1)
+      if (last && clock.now() - last.at > 60_000) say(`${store.tracker(last.span.tag).label} was over at ${clockText(minuteOf(last.at), store.settings.hour12)}`)
+    })
+  })
   peers.start()
   $effect(() => {
     void store.version
@@ -81,15 +95,16 @@
 {/if}
 
 {#if ui.sheet}
-  {const s = ui.sheet}
-  {#key s}
+  {#key ui.sheet}
+    <!-- Taken inside the key block. Outside, it would stay the first one, and a sheet could not open another. -->
+    {const s = ui.sheet}
     <Sheet {title} onclose={() => ui.sheet === s && ui.close()}>
       {#if s.kind === 'ask'}<AskSheet ask={s} />
       {:else if s.kind === 'span'}<SpanSheet id={s.id} />
       {:else if s.kind === 'note'}<NoteSheet id={s.id} />
       {:else if s.kind === 'library'}<Library />
       {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
-      {:else}<TrackerSheet tag={s.tag} type={s.type} />{/if}
+      {:else}<TrackerSheet tag={s.tag} type={s.type} down={s.down} />{/if}
     </Sheet>
   {/key}
 {/if}

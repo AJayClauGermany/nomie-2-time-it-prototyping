@@ -3,7 +3,7 @@
   import { toCalendar } from '../core/ics'
   import { newId } from '../core/id'
   import { effect } from '../core/nudges'
-  import { addDays, clock as clockText, dayOf, daysBetween, human, MIN } from '../core/time'
+  import { addDays, clock as clockText, daysBetween, human, MIN } from '../core/time'
   import { cue } from '../inputs/feedback.svelte'
   import { shareFile } from '../platform/device.svelte'
   import type { Nudge, Theme } from '../core/types'
@@ -18,7 +18,7 @@
    * After the Theme System of the Cortex podcast: a direction for a season instead of a goal. A day is marked by how
    * much each ideal showed up. Nothing is counted in a row, and nothing turns red.
    */
-  const today = $derived(dayOf(clock.minute, undefined, store.settings.dayStart))
+  const today = $derived(store.today)
   const themes = $derived(store.all('theme').sort((a, b) => (a.from < b.from ? 1 : -1)))
   const theme = $derived(themes.find((t) => t.from <= today && today <= t.until))
   const nudges = $derived(store.all('nudge').sort((a, b) => b.since - a.since))

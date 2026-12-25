@@ -33,6 +33,13 @@ export const experiments: Experiment[] = [
     ],
   },
   {
+    id: 'left', question: 'How should a countdown show what is left?', at: '#/now', options: [
+      { id: 'disc', name: 'A disc that empties', idea: 'Seen from across the room, without reading' },
+      { id: 'bar', name: 'A bar that shrinks', idea: 'Quiet, takes little room' },
+      { id: 'digits', name: 'Digits', idea: 'Exact, and nothing that moves in the corner of your eye' },
+    ],
+  },
+  {
     id: 'lap', question: 'How do you lap without looking?', at: '#/now', options: [
       { id: 'button', name: 'A lap button', idea: 'Clear, and nothing happens by accident' },
       { id: 'tile', name: 'Tap anywhere on the timer', idea: 'Can be hit mid-set, from the corner of your eye' },

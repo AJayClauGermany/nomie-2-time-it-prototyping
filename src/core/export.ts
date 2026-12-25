@@ -1,9 +1,12 @@
 import type { Note, Span } from './types'
 import type { Index } from './index'
 import { life } from './span'
-import { clock, dayOf, DAY, hms, HOUR, MIN, minuteOf } from './time'
+import { addDays, clock, DAY, dayOf, hms, HOUR, MIN, minuteOf } from './time'
 
 const when = (ms: number, off: number) => clock(minuteOf(ms, off))
+const dateOf = (ms: number, off: number) => dayOf(ms, off, 0)
+/** What a time without a date means on a day's page: before four, it is the night after. Anything else says its date. */
+const usually = (day: string, hm: string) => (hm < '04:00' ? addDays(day, 1) : day)
 const zone = (off: number) => (off < 0 ? '-' : '+') + clock(Math.abs(off))
 
 /**
@@ -24,33 +27,46 @@ export function toMarkdown(ix: Index): Map<string, string> {
   for (const s of ix.spans) {
     const notes = (ix.bySpan.get(s.id) ?? []).toSorted((a, b) => a.at - b.at)
     const l = life(s, notes, ix.now)
-    const day = dayOf(s.end ?? s.start, s.endOff ?? s.off, ix.dayStart)
+    const day = ix.dayOf(s.end ?? s.start, s.endOff ?? s.off)
     const until = s.end === undefined ? '…' : when(s.end, s.endOff ?? s.off)
-    const lines = [`- ${when(s.start, s.off)}–${until} #${s.tag}${s.end === undefined ? '' : `(${hms(l.active, true)})`}`]
+    // Only where a reader would guess wrong, as when someone went to bed at five in the morning.
+    const guess = (() => {
+      if (s.end === undefined) return usually(day, when(s.start, s.off))
+      const last = dateOf(s.end, s.endOff ?? s.off)
+      return when(s.start, s.off) > until ? addDays(last, -1) : last
+    })()
+    const from = dateOf(s.start, s.off)
+    const to = s.end !== undefined && dateOf(s.end, s.endOff ?? s.off)
+    const lines = [`- ${from === guess ? '' : `${from} `}${when(s.start, s.off)}–${to && to !== usually(day, until) ? `${to} ` : ''}${until} #${s.tag}${s.end === undefined ? '' : `(${hms(l.active, true)})`}`]
     for (const n of notes) {
       inside.add(n.id)
-      lines.push(`  - ${when(n.at, n.off)}${n.mark ? ` *${n.mark}*` : ''}${n.text || n.media ? ` ${body(n, '  ')}` : ''}`)
+      const next = when(n.at, n.off) < when(s.start, s.off) ? addDays(from, 1) : from
+      const on = dateOf(n.at, n.off)
+      lines.push(`  - ${on === next ? '' : `${on} `}${when(n.at, n.off)}${n.mark ? ` *${n.mark}*` : ''}${n.text || n.media ? ` ${body(n, '  ')}` : ''}`)
     }
     line(day, s.start, lines.join('\n'))
   }
-  for (const n of ix.notes) if (!inside.has(n.id)) line(dayOf(n.at, n.off, ix.dayStart), n.at, `- ${when(n.at, n.off)} ${body(n, '')}`)
+  for (const n of ix.notes) {
+    if (inside.has(n.id)) continue
+    const day = ix.dayOf(n.at, n.off)
+    const on = dateOf(n.at, n.off)
+    const hm = when(n.at, n.off)
+    line(day, n.at, `- ${on === usually(day, hm) ? '' : `${on} `}${hm} ${body(n, '')}`)
+  }
   const offs = new Map<string, number>()
-  for (const s of ix.spans) offs.set(dayOf(s.end ?? s.start, s.endOff ?? s.off, ix.dayStart), s.endOff ?? s.off)
-  for (const n of ix.notes) offs.set(dayOf(n.at, n.off, ix.dayStart), n.off)
+  for (const s of ix.spans) offs.set(ix.dayOf(s.end ?? s.start, s.endOff ?? s.off), s.endOff ?? s.off)
+  for (const n of ix.notes) offs.set(ix.dayOf(n.at, n.off), n.off)
   return new Map([...files].sort().map(([day, lines]) => [
     day, `---\ndate: ${day}\nzone: "${zone(offs.get(day) ?? 0)}"\n---\n\n${lines.sort().map((l) => l.slice(16)).join('\n')}\n`,
   ]))
 }
 
-export function readMarkdown(day: string, md: string, dayStart = 4): { notes: Omit<Note, 'id'>[]; spans: (Omit<Span, 'id'> & { notes: Omit<Note, 'id' | 'span'>[] })[] } {
+export function readMarkdown(day: string, md: string): { notes: Omit<Note, 'id'>[]; spans: (Omit<Span, 'id'> & { notes: Omit<Note, 'id' | 'span'>[] })[] } {
   const z = /^zone: "?([+-])(\d\d):(\d\d)"?$/m.exec(md)
   const off = z ? (z[1] === '-' ? -1 : 1) * (Number(z[2]) * 60 + Number(z[3])) : 0
-  const midnight = Date.parse(`${day}T00:00:00Z`) - off * MIN
-  // 02:00 on this page is the small hours after it, because days start at `dayStart`.
-  const moment = (hm: string, after?: number) => {
-    const [h, m] = hm.split(':').map(Number)
-    let ms = midnight + h * HOUR + m * MIN
-    if (after === undefined) return h < dayStart ? ms + DAY : ms
+  const moment = (hm: string, date = usually(day, hm)) => Date.parse(`${date}T${hm}:00Z`) - off * MIN
+  const first = (hm: string, after: number) => {
+    let ms = moment(hm, day) - DAY
     while (ms < after) ms += DAY
     return ms
   }
@@ -64,27 +80,26 @@ export function readMarkdown(day: string, md: string, dayStart = 4): { notes: Om
     return n
   }
   for (const raw of md.replace(/^---\n[\s\S]*?\n---\n/, '').split('\n')) {
-    const span = /^- (\d\d:\d\d)–(\d\d:\d\d|…) #([^\s(]+)/.exec(raw)
-    const child = /^ {2}- (\d\d:\d\d)(?: \*(start|lap|pause|resume|end)\*)?(?: (.*))?$/.exec(raw)
-    const note = /^- (\d\d:\d\d) (.*)$/.exec(raw)
+    const span = /^- (?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d)–(?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d|…) #([^\s(]+)/.exec(raw)
+    const child = /^ {2}- (?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d)(?: \*(start|lap|pause|resume|end)\*)?(?: (.*))?$/.exec(raw)
+    const note = /^- (?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d) (.*)$/.exec(raw)
     if (span) {
-      if (span[2] === '…') {
-        open = { tag: span[3], start: moment(span[1]), off, notes: [] }
-      } else {
-        const end = moment(span[2])
-        let start = moment(span[1])
-        while (start > end) start -= DAY
-        open = { tag: span[3], start, off, end, endOff: off, notes: [] }
+      const [, from, hm, until, stop, tag] = span
+      if (stop === '…') open = { tag, start: moment(hm, from), off, notes: [] }
+      else {
+        const end = moment(stop, until)
+        const start = from ? moment(hm, from) : first(hm, end - DAY + MIN)
+        open = { tag, start, off, end, endOff: off, notes: [] }
       }
       spans.push(open)
       last = undefined
     } else if (child && open) {
-      const n: Omit<Note, 'id'> = { at: moment(child[1], open.start), off, text: child[3] ?? '', ...(child[2] ? { mark: child[2] as Note['mark'] } : {}) }
+      const n: Omit<Note, 'id'> = { at: child[1] ? moment(child[2], child[1]) : first(child[2], open.start), off, text: child[4] ?? '', ...(child[3] ? { mark: child[3] as Note['mark'] } : {}) }
       open.notes.push(n)
       last = n
     } else if (note) {
       open = undefined
-      const n = { at: moment(note[1]), off, text: note[2] }
+      const n = { at: moment(note[2], note[1]), off, text: note[3] }
       notes.push(n)
       last = n
     } else if (last && raw.startsWith('  ') && raw.trim()) last.text += '\n' + raw.replace(/^ {2,4}/, '')

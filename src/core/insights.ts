@@ -1,6 +1,6 @@
 import type { Index } from './index'
 import type { Nudge } from './types'
-import { addDays, clock, dayOf, human, MIN, HOUR, medianMinute, minuteOf, mod, turnMinutes, weekday } from './time'
+import { addDays, clock, human, MIN, HOUR, medianMinute, minuteOf, mod, turnMinutes, weekday } from './time'
 import { life } from './span'
 import { adjust, mean, median, quantile, relation, shift } from './stats'
 
@@ -74,7 +74,7 @@ function rhythm(ix: Index, tag: string, hour12: boolean): Insight[] {
   if (spread > 150) return []
   const lengths = spans.map((s) => life(s, ix.bySpan.get(s.id) ?? [], s.end!).active)
   const sure = starts.length >= 14 ? 'clear' : starts.length >= 7 ? 'likely' : 'early'
-  const often = spans.length / new Set(spans.map((s) => dayOf(s.end!, s.endOff ?? s.off, ix.dayStart))).size > 1.4
+  const often = spans.length / new Set(spans.map((s) => ix.dayOf(s.end!, s.endOff ?? s.off))).size > 1.4
   const time = clock(Math.round(mid / 5) * 5, hour12)
   const long = human(Math.max(1, Math.round(median(lengths) / (5 * MIN)) * 5) * MIN)
   const give = spread >= 20 ? ` (give or take ${human(Math.round(spread / 5) * 5 * MIN)})` : ''
@@ -98,7 +98,7 @@ function rhythm(ix: Index, tag: string, hour12: boolean): Insight[] {
 
 function recently(ix: Index, tag: string): Insight[] {
   const daily = ix.daily(tag)
-  const today = dayOf(ix.now, undefined, ix.dayStart)
+  const today = ix.today
   const from = addDays(today, -7)
   const recent = [...daily].filter(([d]) => d > from && d < today).map(([, v]) => v)
   const before = [...daily].filter(([d]) => d <= from && d > addDays(from, -35)).map(([, v]) => v)

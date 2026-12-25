@@ -148,6 +148,18 @@ const parts = {
       await w.close()
     }
   },
+  async 'something of your own'(s) {
+    await s.run(async () => {
+      await T.press(/^Add$/)
+      await T.press(/Stopwatch/)
+      await T.wait(600)
+      await T.type('dialog[open] input', 'Reading')
+      await T.press('Add Reading')
+      await T.until(() => document.querySelector('dialog[open] input[aria-label=Name]')?.value === 'Reading', 'its settings')
+      document.querySelector('dialog[open] [aria-label=Close]').click()
+      await T.press('Start', await T.tile('Reading'))
+    })
+  },
   async 'offline'(s) {
     await s.run(() => navigator.serviceWorker.ready.then(() => T.wait(500)))
     const files = await s.run(async () => (await (await caches.open((await caches.keys())[0])).keys()).length)

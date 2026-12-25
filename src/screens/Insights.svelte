@@ -7,10 +7,8 @@
   import Pair from '../charts/Pair.svelte'
   import Texture from '../charts/Texture.svelte'
   import { ahead, findPairs } from '../core/insights'
-  import { dayOf } from '../core/time'
   import View from '../insights/View.svelte'
   import { lab } from '../lab/experiments.svelte'
-  import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
 
   // The heading is on screen before the work starts, so that a tap is answered at once, also on slow phones.
@@ -19,7 +17,7 @@
   const how = $derived(lab.pick('insight'))
   const all = $derived(store.insights.filter((i) => store.get('setting', `judged-${i.id}`)?.value !== 'no'))
   const next = $derived(ahead(store.past))
-  const today = $derived(dayOf(clock.minute, undefined, store.settings.dayStart))
+  const today = $derived(store.today)
   /** The same one all day, another one tomorrow. */
   const daily = $derived(all.length ? all[(Date.parse(today) / 86_400_000) % all.length] : undefined)
   let more = $state(false)

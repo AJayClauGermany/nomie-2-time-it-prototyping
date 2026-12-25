@@ -97,8 +97,8 @@ export function answer(w: { span?: string; mark?: Mark; note?: string }, answers
 }
 
 /** Start and stop as a person does it, followed by whatever that timer asks. */
-export function begin(tag: string, at?: number) {
-  const id = start(tag, { at })
+export function begin(tag: string, at?: number, aim?: number) {
+  const id = start(tag, { at, aim })
   const tags = known(store.byTag.get(tag)?.ask?.start)
   if (tags.length && lab.pick('stop') === 'sheet' && !has(id, 'start')) ui.show({ kind: 'ask', tags, title: `Before ${store.tracker(tag).label.toLowerCase()}`, span: id, mark: 'start' })
   return id

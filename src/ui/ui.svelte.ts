@@ -5,7 +5,7 @@ export type SheetState =
   | { kind: 'ask'; tags: string[]; title: string; span?: string; mark?: Mark; note?: string }
   | { kind: 'span'; id: string }
   | { kind: 'note'; id: string }
-  | { kind: 'tracker'; tag?: string; type?: TrackerType }
+  | { kind: 'tracker'; tag?: string; type?: TrackerType; down?: boolean }
   | { kind: 'library' }
   | { kind: 'nudge'; id?: string; from?: Record<string, unknown> }
 

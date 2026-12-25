@@ -44,7 +44,23 @@ export interface Span {
   off: number
   end?: number
   endOff?: number
+  /** How long it is meant to take, in milliseconds without pauses. It says so when it gets there. */
+  aim?: number
   by?: string
+}
+
+/** Makes a timer count down. */
+export interface Aim {
+  /** Lengths to choose from, in milliseconds. The first is what Start uses. */
+  ms: number[]
+  /** At zero it goes on counting, stops by itself, or hands over to `next`. */
+  then: 'on' | 'stop' | 'next'
+  /** Offered at zero, or started then. */
+  next?: string
+  /** Shows the time that has passed instead of what is left. */
+  up?: boolean
+  /** Every so many times a day it is longer, like the long break of a Pomodoro. */
+  long?: { every: number; ms: number }
 }
 
 export type TrackerType = 'timer' | 'tick' | 'value' | 'range' | 'choice' | 'yesno' | 'text' | 'form'
@@ -72,6 +88,7 @@ export interface Tracker {
   items?: string[]
   /** For a timer: the tags it asks for at each point. */
   ask?: { start?: string[]; lap?: string[]; end?: string[] }
+  aim?: Aim
   /** Timers in the same lane replace each other. Timers without one run side by side. */
   lane?: string
   /** Computed instead of asked for, for example `8h - sleep`. */

@@ -18,7 +18,7 @@
   import Stream from '../ui/Stream.svelte'
   import { ui } from '../ui/ui.svelte'
 
-  const today = $derived(dayOf(clock.minute, undefined, store.settings.dayStart))
+  const today = $derived(store.today)
   const board = $derived(store.boards.find((b) => b.id === route.query.get('board')) ?? boardOf())
   const layout = $derived(lab.pick('board'))
   const tiles = $derived.by(() => {
@@ -48,15 +48,19 @@
   const later = $derived(asks.waiting.filter((w) => w.mark === 'end' && !(lab.pick('stop') === 'inline' && tiles.some((t) => t.tag === w.tracker.tag))))
   const theme = $derived(store.all('theme').find((t) => t.from <= today && today <= t.until))
   const fresh = $derived(store.ix.spans.length === 0 && store.ix.notes.length === 0)
-  const date = $derived(new Date(clock.minute).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))
+  const long = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  /** At one in the morning, the calendar and the person disagree about what day it is. */
+  const late = $derived(dayOf(clock.minute, undefined, 0) !== today)
   const usualEnd = (tag: string, from: number) => from + (store.ix.usual(tag) ?? 8 * HOUR)
 </script>
 
 <header class="row spread top">
   <div class="grow">
-    <h1>{date}</h1>
+    <h1>{long(today)}</h1>
+    {#if late}<p class="small dim">Past midnight. A new day begins {store.settings.bySleep ? 'after you sleep' : `at ${store.settings.dayStart}:00`}</p>{/if}
     {#if theme}<a class="small" href="#/theme">{theme.name}</a>{/if}
   </div>
+  <button type="button" class="button small new" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" size={18} /> Add</button>
 </header>
 
 {#if store.boards.length > 1}
@@ -68,7 +72,7 @@
     <h2>Start with tonight</h2>
     <p>Everybody sleeps, so that is all there is for now. Press <b>Start</b> when you go to bed and put the phone away. Press <b>Stop</b> when you get up. It keeps counting while the app is closed.</p>
     <p class="dim small">Everything stays on this device. After three nights there is something to see.</p>
-    <div class="row wrap"><button type="button" class="button small" onclick={() => ui.show({ kind: 'library' })}>Add something else</button><a class="button small quiet" href="#/lab">Fill with made-up data</a></div>
+    <div class="row wrap"><a class="button small" href="#/lab">Fill with made-up data</a></div>
   </section>
 {/if}
 
@@ -117,14 +121,14 @@
     {#each tiles.filter((t) => t.tag !== focus) as t (t.tag)}
       <div class={{ timer: isTimer(t.tag) }}>{#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} />{:else}<Tile tracker={store.tracker(t.tag)} />{/if}</div>
     {/each}
-    <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /> Add</button>
+    <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /><span><b>Add something to track</b><br /><span class="small dim">A stopwatch, a countdown, mood, coffee, …</span></span></button>
   </div>
 {:else}
   <div class={['board', layout]}>
     {#each tiles as t (t.tag)}
       {#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} />{/if}
     {/each}
-    <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /> Add</button>
+    <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /><span><b>Add something to track</b><br /><span class="small dim">A stopwatch, a countdown, mood, coffee, …</span></span></button>
   </div>
 {/if}
 
@@ -151,19 +155,21 @@
     grid-template-columns: 1fr 1fr;
     gap: 6px;
   }
+  .new {
+    background: var(--accent);
+    color: var(--on-accent);
+    /* Room for the button of the Lab, which is not part of the app. */
+    margin-right: 52px;
+  }
   .add {
-    min-height: 96px;
+    grid-column: 1 / -1;
+    min-height: 72px;
+    padding: 12px 16px;
     border-radius: var(--r);
     border: 2px dashed var(--line);
     display: flex;
-    gap: 6px;
+    gap: 12px;
     align-items: center;
-    justify-content: center;
-    color: var(--dim);
-  }
-  .list .add {
-    min-height: 48px;
-    grid-column: 1 / -1;
   }
   .strip {
     display: flex;
@@ -180,7 +186,8 @@
     scroll-snap-align: start;
     scroll-margin: 14px;
   }
-  .strip > .timer {
+  .strip > .timer,
+  .strip > .add {
     flex-basis: 300px;
   }
   .nudge {

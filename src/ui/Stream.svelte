@@ -11,20 +11,22 @@
 
   /** One day as it reads: stretches of time with what happened in them, and everything else in between. */
   let { day }: { day: string } = $props()
-  const start = $derived(store.settings.dayStart)
   type Item = { at: number; id: string; span?: Span; note?: Note }
   const items = $derived.by(() => {
-    const spans = store.ix.spans.filter((s) => dayOf(s.end ?? clock.minute, s.endOff ?? s.off, start) === day)
+    const spans = store.ix.spans.filter((s) => store.ix.dayOf(s.end ?? clock.minute, s.endOff ?? s.off) === day)
     const inside = new Set(spans.map((s) => s.id))
-    const notes = store.ix.notes.filter((n) => dayOf(n.at, n.off, start) === day && !(n.span && inside.has(n.span)))
+    const notes = store.ix.notes.filter((n) => store.ix.dayOf(n.at, n.off) === day && !(n.span && inside.has(n.span)))
     return ([...spans.map((span) => ({ at: span.start, id: span.id, span })), ...notes.map((note) => ({ at: note.at, id: note.id, note }))] as Item[]).sort((a, b) => a.at - b.at)
   })
+  /** The first thing after midnight, if the day went on for that long. */
+  const past = $derived(items.find((x) => dayOf(x.at, (x.span ?? x.note)!.off, 0) > day)?.id)
   const h12 = $derived(store.settings.hour12)
 </script>
 
 <ol>
   {#each items as x (x.id)}
     <li>
+      {#if x.id === past}<p class="past small dim">After midnight</p>{/if}
       {#if x.note}
         <NoteLine note={x.note} />
       {:else if x.span}
@@ -52,6 +54,17 @@
   ol {
     display: grid;
     gap: 6px;
+  }
+  .past {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0 6px;
+  }
+  .past::after {
+    content: '';
+    flex: 1;
+    border-top: 1px dashed var(--line);
   }
   .span {
     border-left: 4px solid var(--c);

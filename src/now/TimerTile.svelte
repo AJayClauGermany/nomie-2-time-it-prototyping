@@ -1,12 +1,12 @@
 <script lang="ts">
   import { show } from '../core/insights'
-  import { life as lifeOf } from '../core/span'
+  import { life as lifeOf, reaches } from '../core/span'
   import { clock as clockText, human, MIN, minuteOf } from '../core/time'
   import type { Tracker } from '../core/types'
   import { cue } from '../inputs/feedback.svelte'
   import Questions from '../inputs/Questions.svelte'
   import { lab } from '../lab/experiments.svelte'
-  import { mark, togglePause } from '../state/actions'
+  import { aimIn, mark, stop, togglePause, usualAim } from '../state/actions'
   import { answer, asks, begin, finish, skipLap, type Answers } from '../state/asks.svelte'
   import { clock } from '../state/clock.svelte'
   import { go } from '../state/route.svelte'
@@ -28,6 +28,17 @@
   const tapLaps = $derived(canLap && lab.pick('lap') === 'tile')
   const waits = $derived(asks.waiting.find((w) => w.tracker.tag === tracker.tag && (span ? w.span.id === span.id : true)))
   const inline = $derived(waits && lab.pick('stop') === 'inline' ? waits : undefined)
+
+  const aim = $derived(span ? span.aim : usualAim(tracker.tag))
+  const others = $derived((tracker.aim?.ms ?? []).filter((ms) => ms !== aim))
+  const next = $derived(tracker.aim?.next ? store.byTag.get(tracker.aim.next) : undefined)
+  /** When it got to zero, if it did and goes on. */
+  const zero = $derived.by(() => {
+    if (!span || !life) return
+    const at = reaches(span, life)
+    return at !== undefined && at <= clock.second ? at : undefined
+  })
+  let own = $state<number | null>(null)
 
   let earlier = $state(false)
   let answers = $state<Answers>({})
@@ -59,6 +70,7 @@
       <span class="grow">
         <b class="cut">{tracker.label}</b>
         {#if span}<small class="dim num">since {clockText(minuteOf(span.start, span.off), store.settings.hour12)}</small>
+        {:else if tracker.aim && aim}<small class="dim num cut">{human(aim)}{tracker.aim.then === 'next' && next ? `, then ${next.label.toLowerCase()}` : ''}</small>
         {:else if last}<small class="dim num cut">{human(last.end! - last.start)}, until {clockText(minuteOf(last.end!, last.endOff ?? last.off), store.settings.hour12)}</small>
         {:else}<small class="dim">Not timed yet</small>{/if}
       </span>
@@ -75,10 +87,17 @@
     </div>
   {/if}
 
+  {#if !span && tracker.aim}
+    <form class="scroll" aria-label="Other lengths" onsubmit={(e) => (e.preventDefault(), own && (begin(tracker.tag, undefined, own * MIN), (own = null), cue('done')))}>
+      {#each others as ms (ms)}<button type="button" class="chip num" onclick={() => (begin(tracker.tag, undefined, ms), cue('done'))}><Icon name="play" size={13} /> {human(ms)}</button>{/each}
+      <span class={['own chip', { set: own }]}><input type="number" inputmode="decimal" min="0.1" max="1440" step="any" aria-label="Other length, in minutes" placeholder="Other" bind:value={own} />{#if own}min<button class="chip on" aria-label="Start {own} minutes"><Icon name="play" size={13} /></button>{/if}</span>
+    </form>
+  {/if}
+
   {#if span && life}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_no_static_element_interactions, a11y_click_events_have_key_events (the same lap has a button) -->
     <div class={['dial', { tap: tapLaps }]} onclick={() => tapLaps && lap()}>
-      <Face face={lab.pick('face')} {life} {usual} {big} />
+      <Face face={lab.pick(aim && tracker.aim ? 'left' : 'face')} {life} {usual} {big} {aim} up={!tracker.aim || tracker.aim.up} />
       {#if tapLaps}<span class="small dim">Tap anywhere here to lap</span>{/if}
     </div>
     <div class="acts">
@@ -87,6 +106,14 @@
       <button type="button" class="button icon" onclick={() => togglePause(span.id)} aria-label={life.isPaused ? 'Resume' : 'Pause'}><Icon name={life.isPaused ? 'play' : 'pause'} size={18} /></button>
       {#if tracker.tag === 'sleep' && !row}<button type="button" class="button icon" onclick={() => go(`night/${span.id}`)} aria-label="Nightstand"><Icon name="moon" size={18} /></button>{/if}
     </div>
+
+    {#if zero}
+      <div class="row wrap" role="group" aria-label="Time is up">
+        {#if next}<button type="button" class="chip" onclick={() => (finish(span), begin(next.tag), cue('done'))}><Icon name="play" size={13} /> {next.label}</button>{/if}
+        <button type="button" class="chip" onclick={() => aimIn(span, 5 * MIN)}>5 more minutes</button>
+        <button type="button" class="chip num" onclick={() => (stop(span.id, { at: zero }), cue('done'))}>Stopped at {clockText(minuteOf(zero), store.settings.hour12)}</button>
+      </div>
+    {/if}
 
     {#if lapAsk}
       <div class="ask">
@@ -183,6 +210,30 @@
   .acts .icon {
     flex: 0 0 54px;
     padding: 0;
+  }
+  .own {
+    gap: 4px;
+  }
+  .own input {
+    width: 44px;
+    min-height: 0;
+    padding: 2px 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .own input::-webkit-inner-spin-button {
+    display: none;
+  }
+  .own.set input {
+    text-align: right;
+  }
+  .own button {
+    min-height: 30px;
+    padding: 0 8px;
+    margin-right: -8px;
   }
   .ask {
     display: grid;

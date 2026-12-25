@@ -1,6 +1,6 @@
 <script lang="ts">
   import { gaps } from '../core/span'
-  import { addDays, clock as clockText, dayOf, human, minuteOf, MIN, offsetAt } from '../core/time'
+  import { addDays, clock as clockText, human, minuteOf, offsetAt } from '../core/time'
   import { newId } from '../core/id'
   import DayColumn from '../days/DayColumn.svelte'
   import Ribbon from '../days/Ribbon.svelte'
@@ -13,10 +13,13 @@
   import Icon from '../ui/Icon.svelte'
   import Stream from '../ui/Stream.svelte'
 
-  const today = $derived(dayOf(clock.minute, undefined, store.settings.dayStart))
+  const today = $derived(store.today)
   const day = $derived(/^\d{4}-\d\d-\d\d$/.test(route.parts[1] ?? '') ? route.parts[1] : today)
   const how = $derived(lab.pick('day'))
-  const empty = $derived(day <= today && store.ix.spans.length ? gaps(day, store.ix.spans, clock.minute, 45 * MIN, store.settings.dayStart) : [])
+  const empty = $derived(day <= today && store.ix.spans.length ? gaps(store.ix.calendar.begins(day), store.ix.calendar.ends(day), store.ix.spans, clock.minute) : [])
+  /** The nights around it, where days go by them. */
+  const slept = $derived(store.ix.calendar.night(day))
+  const sleeps = $derived(store.ix.calendar.night(addDays(day, 1)))
   let filling = $state(-1)
   const timers = $derived(store.trackers.filter((t) => t.type === 'timer').sort((a, b) => store.ix.finished(b.tag).length - store.ix.finished(a.tag).length))
   function fill(tag: string, from: number, to: number) {
@@ -32,8 +35,11 @@
   let query = $state('')
 </script>
 
-<header class="row spread">
+<header>
   <h1>{day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : dayName(day)}</h1>
+  {#if slept || sleeps}
+    <p class="small dim num">{#if slept}Up from {time(slept.to)}{/if}{#if slept && sleeps}{' '}to {time(sleeps.from)}, {human(sleeps.from - slept.to)}{:else if sleeps}Until {time(sleeps.from)}{/if}</p>
+  {/if}
   <div class="row">
     <button type="button" class="chip" aria-label="Day before" onclick={() => go(`days/${addDays(day, -1)}`)}><Icon name="left" size={18} /></button>
     <input type="date" aria-label="Day" value={day} max={today} onchange={(e) => e.currentTarget.value && go(`days/${e.currentTarget.value}`)} />
@@ -64,7 +70,7 @@
 <section class="stack">
   <label class="small dim">Search everything<input type="search" bind:value={query} placeholder="A word, @someone or #something" /></label>
   {#each found as n (n.id)}
-    <a class="hit" href="#/days/{dayOf(n.at, n.off, store.settings.dayStart)}"><span class="dim small">{dayName(dayOf(n.at, n.off, store.settings.dayStart))}</span> <span class="cut">{n.text}</span></a>
+    <a class="hit" href="#/days/{store.ix.dayOf(n.at, n.off)}"><span class="dim small">{dayName(store.ix.dayOf(n.at, n.off))}</span> <span class="cut">{n.text}</span></a>
   {/each}
   {#if query.trim().length > 1 && !found.length}<p class="dim">Nothing with “{query}”.</p>{/if}
 </section>
@@ -78,7 +84,14 @@
     white-space: nowrap;
   }
   header .chip {
-    padding: 0 9px;
+    padding: 0 13px;
+  }
+  header {
+    display: grid;
+    gap: 2px;
+  }
+  header .row {
+    margin-top: 8px;
   }
   .gaps {
     gap: 6px;

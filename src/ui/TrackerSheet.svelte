@@ -3,7 +3,8 @@
   import { show } from '../core/insights'
   import { toTag } from '../core/text'
   import { arithmetic } from '../core/text'
-  import type { Colour, Tracker, TrackerType } from '../core/types'
+  import { MIN, parseLength } from '../core/time'
+  import type { Aim, Colour, Tracker, TrackerType } from '../core/types'
   import { controlFor, fitting } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
   import { store } from '../state/store.svelte'
@@ -13,7 +14,7 @@
   import { ui } from './ui.svelte'
 
   /** Everything about one thing that is tracked. Changes apply at once and can be tried right here. */
-  let { tag, type }: { tag?: string; type?: TrackerType } = $props()
+  let { tag, type, down = false }: { tag?: string; type?: TrackerType; down?: boolean } = $props()
 
   const COLOURS: Colour[] = ['blue', 'orange', 'aqua', 'yellow', 'magenta', 'green', 'violet', 'red']
   const EMOJI: Record<TrackerType, string> = { timer: '⏱️', tick: '👆', range: '🎚️', value: '🔢', choice: '🔘', yesno: '✅', text: '✍️', form: '📝' }
@@ -34,10 +35,21 @@
     while (store.byTag.has(base)) base += '_2'
     const used = new Map(COLOURS.map((c) => [c, store.trackers.filter((x) => x.colour === c).length]))
     const colour = COLOURS.toSorted((a, b) => used.get(a)! - used.get(b)!)[0]
-    store.put('tracker', base, { tag: base, label: name.trim(), emoji: EMOJI[type], colour, type, ...START[type] })
+    const count = down ? { emoji: '⏳', aim: { ms: lengths(first) ?? [5 * MIN], then: 'on' as const } } : {}
+    store.put('tracker', base, { tag: base, label: name.trim(), emoji: EMOJI[type], colour, type, ...START[type], ...count })
     place(base, type === 'timer' ? 2 : 1)
     made = base
   }
+  let first = $state('5')
+  const aim = $derived(t?.aim)
+  const setAim = (f: Partial<Aim>) => aim && edit({ aim: { ...aim, ...f } })
+  /** "25, 45, 1h 30m". Undefined if a part of it is no length. */
+  function lengths(text: string): number[] | undefined {
+    const list = text.split(',').filter((x) => x.trim()).map((x) => (/^\s*[\d.]+\s*$/.test(x) ? Number(x) * MIN : parseLength(x)))
+    return list.length && list.every((x): x is number => !!x && x > 0) ? [...new Set(list)] : undefined
+  }
+  const written = (ms: number) => (ms % MIN ? `${ms >= MIN ? `${Math.floor(ms / MIN)}m ` : ''}${Math.round((ms % MIN) / 1000)}s` : String(ms / MIN))
+  const timers = $derived(store.trackers.filter((x) => x.type === 'timer' && x.tag !== made))
   const others = $derived(store.trackers.filter((x) => x.tag !== made && x.type !== 'timer' && x.type !== 'form' && !x.formula))
   const toggle = (list: string[] | undefined, x: string) => (list?.includes(x) ? list.filter((y) => y !== x) : [...(list ?? []), x])
   const number = (e: Event) => {
@@ -50,8 +62,9 @@
 {#if !made}
   <form class="stack" onsubmit={create}>
     <!-- svelte-ignore a11y_autofocus (the sheet was opened to type this) -->
-    <label>What is it called?<input bind:value={name} autofocus required maxlength="40" placeholder={type === 'timer' ? 'Reading' : type === 'tick' ? 'Coffee' : type === 'range' ? 'Pain' : 'Name'} /></label>
-    <button class="button main" disabled={!toTag(name)}>Add {name.trim()}</button>
+    <label>What is it called?<input bind:value={name} autofocus required maxlength="40" placeholder={down ? 'Tea' : type === 'timer' ? 'Reading' : type === 'tick' ? 'Coffee' : type === 'range' ? 'Pain' : 'Name'} /></label>
+    {#if down}<label>How many minutes?<input bind:value={first} inputmode="text" aria-invalid={!lengths(first)} placeholder="25" /><span class="small dim">Several are fine: 5, 10, 45s</span></label>{/if}
+    <button class="button main" disabled={!toTag(name) || (down && !lengths(first))}>Add {name.trim()}</button>
   </form>
 {:else if t}
   <div class="stack" style:--c="var(--{t.colour})">
@@ -113,6 +126,26 @@
       </section>
     {/if}
     {#if t.type === 'timer'}
+      <section>
+        <div class="row spread"><h3>Counts</h3>
+          <span class="row" role="radiogroup" aria-label="Counts">
+            <button type="button" class="chip" role="radio" aria-checked={!aim} onclick={() => edit({ aim: undefined })}>up</button>
+            <button type="button" class="chip" role="radio" aria-checked={!!aim} onclick={() => !aim && edit({ aim: { ms: [25 * MIN], then: 'on' } })}>down</button>
+          </span>
+        </div>
+        {#if aim}
+          <label class="small dim">From, in minutes. The first is what Start uses<input value={aim.ms.map(written).join(', ')} onchange={(e) => { const ms = lengths(e.currentTarget.value); if (ms) setAim({ ms }); else e.currentTarget.value = aim.ms.map(written).join(', ') }} /></label>
+          <div class="two">
+            <label class="small dim">At zero<select value={aim.then} onchange={(e) => setAim({ then: e.currentTarget.value as Aim['then'], ...(e.currentTarget.value === 'next' && !aim.next ? { next: timers[0]?.tag } : {}) })}><option value="on">goes on counting</option><option value="stop">stops by itself</option>{#if timers.length}<option value="next">starts another</option>{/if}</select></label>
+            <label class="small dim">{aim.then === 'next' ? 'Starts' : 'Offers'}<select value={aim.next ?? ''} disabled={aim.then === 'stop'} onchange={(e) => setAim({ next: e.currentTarget.value || undefined })}>{#if aim.then !== 'next'}<option value="">nothing</option>{/if}{#each timers as x (x.tag)}<option value={x.tag}>{x.label}</option>{/each}</select></label>
+          </div>
+          <div class="two">
+            <label class="small dim">Every … time a day is longer<input type="number" min="0" max="20" value={aim.long?.every ?? ''} placeholder="never" onchange={(e) => { const every = number(e); setAim({ long: every && every > 1 ? { every, ms: aim.long?.ms ?? 3 * aim.ms[0] } : undefined }) }} /></label>
+            {#if aim.long}<label class="small dim">Then, in minutes<input value={written(aim.long.ms)} onchange={(e) => { const ms = lengths(e.currentTarget.value)?.[0]; if (ms) setAim({ long: { ...aim.long!, ms } }) }} /></label>{/if}
+          </div>
+          <label class="row small"><input type="checkbox" checked={aim.up ?? false} onchange={(e) => setAim({ up: e.currentTarget.checked || undefined })} /> Show the time that has passed instead</label>
+        {/if}
+      </section>
       {#each [['start', 'Ask when it starts', 'A plan, a warm-up, how you feel'], ['lap', 'Laps', 'Sets, chapters, rounds'], ['end', 'Ask when it ends', 'How it went, to compare with before']] as const as [m, title, about] (m)}
         <section>
           <div class="row spread">

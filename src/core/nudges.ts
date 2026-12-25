@@ -1,6 +1,6 @@
 import type { Index } from './index'
 import type { Nudge } from './types'
-import { addDays, dayOf, minuteOf, MIN, mod, medianMinute, turnMinutes } from './time'
+import { addDays, minuteOf, MIN, mod, medianMinute, turnMinutes } from './time'
 import { median, shift } from './stats'
 
 /**
@@ -10,7 +10,7 @@ import { median, shift } from './stats'
 export function isDue(nudge: Nudge, ix: Index): boolean {
   if (nudge.off) return false
   const now = ix.now
-  const today = dayOf(now, undefined, ix.dayStart)
+  const today = ix.today
   if (nudge.log[today]) return false
   const w = nudge.when
   if (w.kind === 'clock') {
@@ -40,7 +40,7 @@ export interface Effect {
 }
 
 export function effect(nudge: Nudge, ix: Index): Effect {
-  const start = dayOf(nudge.since, undefined, ix.dayStart)
+  const start = ix.dayOf(nudge.since)
   const log = Object.values(nudge.log)
   const base = { taken: log.filter((l) => l === 'did').length, offered: log.length }
   const none = { by: 0, low: 0, high: 0, before: 0, after: 0, says: 'too soon' as const, ...base }
@@ -53,7 +53,7 @@ export function effect(nudge: Nudge, ix: Index): Effect {
     const mid = medianMinute([...all.values()])
     days = [...all].map(([d, m]) => [d, turnMinutes(mid, m)])
   }
-  const today = dayOf(ix.now, undefined, ix.dayStart)
+  const today = ix.today
   const before = days.filter(([d]) => d <= start && d > addDays(start, -28)).map(([, v]) => v)
   const after = days.filter(([d]) => d > start && d <= today).map(([, v]) => v)
   const counts = { ...base, before: before.length, after: after.length }
