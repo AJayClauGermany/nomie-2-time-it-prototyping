@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack, type Component } from 'svelte'
   import LabPanel from './lab/LabPanel.svelte'
+  import { trying } from './platform/space'
   import { badge } from './platform/device.svelte'
   import { offline } from './platform/offline.svelte'
   import { follow, shared } from './state/links'
@@ -109,7 +110,10 @@
     <nav aria-label="Main">
       {#each tabs as [id, name, icon] (id)}<a href="#/{id}" aria-current={route.screen === id ? 'page' : undefined}><Icon name={icon} size={22} /><span>{name}</span></a>{/each}
     </nav>
-    <main><Screen /></main>
+    <main>
+      {#if trying}<p class="trying small"><span>A trial with your data from Nomie</span>{#if route.parts[1] !== 'nomie'}<a href="#/more/nomie">Keep it?</a>{/if}</p>{/if}
+      <Screen />
+    </main>
   </div>
   <LabPanel />
 {/if}
@@ -157,6 +161,20 @@
   main > :global(:first-child) {
     padding-right: 48px;
     min-height: 40px;
+  }
+  .trying {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin: -4px 0 0;
+    padding-left: 12px;
+    border-radius: 10px;
+    background: color-mix(in oklab, var(--yellow) 24%, var(--page));
+  }
+  .trying a {
+    padding: 8px 0;
+    font-weight: 600;
   }
   nav {
     position: fixed;

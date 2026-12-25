@@ -44,6 +44,37 @@ Some offer one small thing to try, which becomes a nudge and is judged later by 
 | The browser's private file system (OPFS)       | Missing in WebKitGTK. IndexedDB with plain bytes works everywhere                                                 |
 | The browser's speech recognition               | May send the voice to its maker. It is off by default. The microphone on the phone's keyboard does the same       |
 
+## Coming from Nomie
+
+Nomie has no stretches of time and hardly any forms, so people made their own. This is what the import looks for, and what it becomes. Each of these is a proposal that can be changed before anything happens.
+
+| In Nomie                                             | Here                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| A timer, or a number in seconds, minutes or hours    | A stretch that ends when it was logged                                      |
+| The same, but logged some time later or in a survey  | A length in the note. It counts, but has no place in the day                |
+| `#work_start` and `#work_end`, `#bedtime` and `#wake_up`, `#work +stop` | One stretch from the first to the second                 |
+| `#sleep(23:10-7:05)`                                 | A stretch between these times                                               |
+| Things tapped one after the other, each lasting until the next | A chain of stretches, if chosen by hand                           |
+| A combination tracker                                | A card with the same questions                                              |
+| Three or more things nearly always logged together   | A card for them                                                             |
+
+**Nomie saves answers nobody gave.** In a survey, every slider, timer and list that was not touched is written as 1. So each survey adds one second of sleep and one “1” for the mood. The import leaves out the timers and lists, where a 1 cannot be meant. For scales nobody can know, so it shows how many there are and asks.
+
+**Every value is counted twice**, as Nomie counts it and as Time It does, and each difference has to have a reason. The first half is Nomie's own reading of a note, compared with the original on 601 notes. Random notes with random choices are tested the same way. That found several mistakes which no example had shown.
+
+**Years of logs are few patterns.** Nobody can check 50,000 logs, but anybody can check one example of each way to write one. My made-up eight years have 14. Yours will have more, sorted by how often they occur. The report about them can stay free of anything personal.
+
+**A trial is worth its effort.** It is a second database, chosen at the start, so the rest of the app knows nothing about it. It would also be a good way to try out a plugin, or an assistant that may change things.
+
+What the import changed in the app:
+
+- A card can ask how long something took, for when it was not measured
+- A list can allow several choices at once
+- A filled-in card writes its own name into the note, as Nomie does, so it is known when it was filled in
+- Insights look at the last months before the latest entry, not before today
+
+Nothing here takes over goals, dashboards, saved searches, prompts and plugins of Nomie, or trackers that add text of their own to each log. The import says so. A timer that still runs in Nomie has to be stopped there first.
+
 ## Alerts
 
 No browser lets a web app set an alarm. This is how far it gets without one:
@@ -97,14 +128,22 @@ Assistants use the same gate, plus names replaced with “person 1”, a yes for
 
 On a processor slowed down four times, about a cheap phone:
 
-|          | 4 months | 3 years |
-| -------- | -------- | ------- |
-| Open     | 0.4 s    | 1.6 s   |
-| Start a timer | 0.15 s | 0.4 s |
-| Type     | 0.06 s   | 0.06 s  |
-| Insights | 0.8 s    | 0.9 s   |
+|                  | 8 years, 50,000 logs |
+| ---------------- | -------------------- |
+| Read the backup  | 2.7 s                |
+| Copy it for a trial | 6 s               |
+| Open the app     | 2.6 s                |
+| Start a timer    | 0.1 s                |
+| A day            | 0.1 s                |
+| Insights         | 0.6 s                |
 
-Insights took 5.3 s after three years until they looked at the last 170 days only. Opening still grows with the data. If that matters, load the last year first.
+Without slowing down, opening takes 0.5 s. What made the difference:
+
+- **Rows are stored in 128 packs.** IndexedDB needs 1.8 s to read 50,000 small records on a fast computer, and 0.1 s for the same in packs. A change is still written on its own at once, and joins its pack later
+- **What is older than 40 days is worked out once.** Before, every tap went through all the years
+- Insights look at 170 days only
+
+A second device gets all of it in 1.3 s over a relay and in 5 s directly. Opening still grows with the data. If that matters, show the last weeks first and add the rest a moment later.
 
 ## For the real app
 
@@ -131,6 +170,7 @@ Insights took 5.3 s after three years until they looked at the last 170 days onl
 **Decisions**
 
 - Does a day that ends with sleep feel right after a late night, and after one without sleep?
+- With your own Nomie backup: which patterns are not right, and is something you did for time or surveys not recognised at all?
 - Is it fine that insights only look at the last 170 days?
 - Should deleting win even if the same note was edited later on another device? It does now.
 - Are plugins that draw themselves worth the risk? I would leave them out.

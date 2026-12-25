@@ -4,6 +4,7 @@
   import { token, tokens, toTag } from '../core/text'
   import { clock as clockText, human, minuteOf, offsetAt } from '../core/time'
   import { controlFor } from '../inputs/registry'
+  import type { Answer } from '../inputs/shared'
   import { lab } from '../lab/experiments.svelte'
   import { dropBlob } from '../platform/db'
   import { load, save } from '../platform/local'
@@ -70,7 +71,8 @@
   const under = $derived.by(() => {
     const t = tokens(text).find((t) => t.type === 'tracker' && caret > t.from && caret <= t.to)
     const tr = t && store.byTag.get(t.name)
-    return t && tr && !['timer', 'tick', 'text', 'form'].includes(tr.type) ? { token: t, tracker: tr } : undefined
+    // Under one tag there is one answer. For another, the tag can be written again.
+    return t && tr && !['timer', 'tick', 'text', 'form'].includes(tr.type) ? { token: t, tracker: tr.many ? { ...tr, many: false } : tr } : undefined
   })
   const options = $derived.by(() => {
     if (!typing) return []
@@ -109,8 +111,8 @@
   const moved = (e: { currentTarget: HTMLTextAreaElement }) => {
     if (!ours) caret = e.currentTarget.selectionStart
   }
-  function setValue(v: number | string | null) {
-    if (!under) return
+  function setValue(v: Answer) {
+    if (!under || Array.isArray(v)) return
     ours = true
     const { token: t } = under
     const next = token(t.name, v)

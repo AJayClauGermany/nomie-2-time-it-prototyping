@@ -18,13 +18,23 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures. Type “two coffees”  |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
+| **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |
 | **More → Alerts**     | What this device may tell you, how, and what works while it is locked              |
 | **More → Settings**   | Whether a new day begins after you sleep, at midnight or at another hour           |
 | **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay             |
 | **More → Plugins**    | Code from others that cannot reach the internet or your notes                      |
 | **More → Assistants** | Off. AI that sees only what you allow                                              |
-| **Lab → Controls**    | 16 ways to enter a value                                                           |
+| **Lab → Controls**    | 17 ways to enter a value                                                           |
 | **Lab → This browser** | What this device can do. Worth copying from an iPhone                             |
+
+## Bring your Nomie data
+
+1. In Nomie, **More → My Data → Backup Now**. Any size will do.
+2. Here, **More → From Nomie → Choose the file**. It is read on the device and sent nowhere.
+3. Look at what it found, change what is wrong, then **Try it with a copy**. Your own data stays as it is.
+4. Under **Your ways of writing**, every pattern you ever used is shown once, before and after. Tap **Not right** where it is not.
+5. **Keep it**, or **Throw it away**. A newer backup later adds only what is new.
+6. If something is off, **Copy the report** has counts and shapes, but no notes, values, people or dates.
 
 ## Publish
 

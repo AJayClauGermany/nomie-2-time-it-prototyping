@@ -4,6 +4,7 @@
   import Alerts from '../more/Alerts.svelte'
   import Assistants from '../more/Assistants.svelte'
   import Data from '../more/Data.svelte'
+  import Nomie from '../more/Nomie.svelte'
   import Plugins from '../more/Plugins.svelte'
   import Settings from '../more/Settings.svelte'
   import { route } from '../state/route.svelte'
@@ -12,6 +13,7 @@
     { id: 'devices', name: 'Devices', about: 'Phone and laptop, in step and in private', icon: 'share', view: Devices },
     { id: 'alerts', name: 'Alerts', about: 'When a countdown is up or something runs too long', icon: 'bell', view: Alerts },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
+    { id: 'nomie', name: 'From Nomie', about: 'Bring your years with you, and try it first', icon: 'clock', view: Nomie },
     { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },
     { id: 'assistants', name: 'Assistants', about: 'Off. AI that sees only what you allow', icon: 'pen', view: Assistants },
     { id: 'settings', name: 'Settings', about: 'Clock, start of the day, places', icon: 'gear', view: Settings },

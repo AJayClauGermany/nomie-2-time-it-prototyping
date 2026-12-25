@@ -13,9 +13,9 @@
   let { day }: { day: string } = $props()
   type Item = { at: number; id: string; span?: Span; note?: Note }
   const items = $derived.by(() => {
-    const spans = store.ix.spans.filter((s) => store.ix.dayOf(s.end ?? clock.minute, s.endOff ?? s.off) === day)
+    const { spans, notes: all } = store.ix.on(day)
     const inside = new Set(spans.map((s) => s.id))
-    const notes = store.ix.notes.filter((n) => store.ix.dayOf(n.at, n.off) === day && !(n.span && inside.has(n.span)))
+    const notes = all.filter((n) => !(n.span && inside.has(n.span)))
     return ([...spans.map((span) => ({ at: span.start, id: span.id, span })), ...notes.map((note) => ({ at: note.at, id: note.id, note }))] as Item[]).sort((a, b) => a.at - b.at)
   })
   /** The first thing after midnight, if the day went on for that long. */

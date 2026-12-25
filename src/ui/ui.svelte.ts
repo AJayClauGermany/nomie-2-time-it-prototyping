@@ -2,7 +2,7 @@ import type { Mark, TrackerType } from '../core/types'
 
 /** The one sheet that can be open. */
 export type SheetState =
-  | { kind: 'ask'; tags: string[]; title: string; span?: string; mark?: Mark; note?: string }
+  | { kind: 'ask'; tags: string[]; title: string; span?: string; mark?: Mark; note?: string; /** The card that asks. */ card?: string }
   | { kind: 'span'; id: string }
   | { kind: 'note'; id: string }
   | { kind: 'tracker'; tag?: string; type?: TrackerType; down?: boolean }

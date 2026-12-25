@@ -29,7 +29,7 @@ export function follow(parts: string[], query: URLSearchParams) {
   else if (!t) say(tag ? `There is no #${tag} here` : 'This link does nothing')
   else if (verb === 'log') {
     if (t.type === 'tick') write(token(tag))
-    else ui.show({ kind: 'ask', tags: t.type === 'form' ? (t.items ?? []) : [tag], title: t.label })
+    else ui.show({ kind: 'ask', tags: t.type === 'form' ? (t.items ?? []) : [tag], title: t.label, ...(t.type === 'form' ? { card: tag } : {}) })
   } else if (t.type !== 'timer') say(`${t.label} is not a stopwatch`)
   else if (verb === 'stop' || (verb === 'toggle' && running)) {
     if (running) finish(running)

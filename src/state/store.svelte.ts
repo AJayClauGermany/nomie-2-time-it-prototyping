@@ -1,4 +1,5 @@
 import { untrack } from 'svelte'
+import { Days } from '../core/days'
 import { Index } from '../core/index'
 import { insights, series } from '../core/insights'
 import { DAY } from '../core/time'
@@ -8,6 +9,7 @@ import { alive, gone, Hlc, latest, merge, write, type Row } from '../core/rows'
 import type { Board, Kind, Rows, Setting, Tracker } from '../core/types'
 import * as db from '../platform/db'
 import { load, save } from '../platform/local'
+import { trying } from '../platform/space'
 import { clock } from './clock.svelte'
 
 /** What this device calls itself. */
@@ -44,8 +46,11 @@ class Store {
   #rev = 0
   #hlc = new Hlc('new')
   #version = $state(0)
+  /** One counter for each kind, so that moving a tile does not work out the past again. */
+  #changed = $state<Partial<Record<Kind, number>>>({})
+  #byKind = new Map<Kind, Map<string, Row>>()
   #seen = new WeakMap<Row, unknown>()
-  #channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('time-it')
+  #channel = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel(trying ? db.TRIAL : db.REAL)
   /** Collects what a group of changes replaced, to undo them together. */
   #before: Map<string, Row | undefined> | undefined
   #saving: Promise<void> = Promise.resolve()
@@ -61,15 +66,24 @@ class Store {
       this.me = me
       this.#hlc = new Hlc(me.id)
       for (const r of await db.allRows()) {
-        this.#rows.set(r.id, r)
+        this.#set(r)
         this.#rev = Math.max(this.#rev, r.rev)
         this.#hlc.see(latest(r.row))
       }
       if (!this.#rows.has('tracker:sleep')) this.#seed()
       if (this.#channel) this.#channel.onmessage = (e: MessageEvent<db.Stored[]>) => this.#hear(e.data)
-      this.#version++
+      if (!trying) {
+        const rows = await db.getLocal<Row[]>('arriving')
+        if (rows) {
+          await this.take(rows, 'trial')
+          await db.putLocal('arriving', undefined)
+          void db.erase(db.TRIAL).catch(() => {})
+        }
+      }
+      this.#tell()
       this.ready = true
       void this.sweep()
+      this.#tidySoon()
     } catch (e) {
       this.failed = e instanceof Error ? e.message : String(e)
     }
@@ -80,6 +94,37 @@ class Store {
     const board: Omit<Board, 'id'> = { name: 'Now', order: 0, tiles: [{ tag: 'sleep', size: 2 }] }
     rows.push(write(undefined, 'board', 'board:main', { ...board }, SEED))
     this.#keep(rows)
+  }
+
+  #touched = new Set<Kind>()
+  #set(s: db.Stored) {
+    const { row } = s
+    this.#rows.set(s.id, s)
+    let rows = this.#byKind.get(row.kind)
+    if (!rows) this.#byKind.set(row.kind, (rows = new Map()))
+    const old = rows.get(s.id)
+    if (alive(row)) rows.set(s.id, row)
+    else rows.delete(s.id)
+    this.#touched.add(row.kind)
+    if (this.ready && (row.kind === 'note' || row.kind === 'span') && [old, row].some((r) => r && alive(r) && this.#isOld(r))) this.#oldChanged = true
+  }
+  #told = 0
+  #telling: ReturnType<typeof setTimeout> | undefined
+  /** Years of notes arrive in many parts. Working everything out again after each would take longer than sending them. */
+  #tellSoon() {
+    if (Date.now() - this.#told > 500) return this.#tell()
+    this.#telling ??= setTimeout(() => this.#tell(), 500)
+  }
+  /** After any number of changes. */
+  #tell() {
+    clearTimeout(this.#telling)
+    this.#telling = undefined
+    this.#told = Date.now()
+    for (const k of this.#touched) this.#changed[k] = (this.#changed[k] ?? 0) + 1
+    this.#touched.clear()
+    if (this.#oldChanged) this.#oldVersion++
+    this.#oldChanged = false
+    this.#version++
   }
 
   /** Reading this makes a component follow every change. */
@@ -94,13 +139,11 @@ class Store {
     return v as Rows[K]
   }
   all<K extends Kind>(kind: K): Rows[K][] {
-    void this.#version
-    const out: Rows[K][] = []
-    for (const { row } of this.#rows.values()) if (row.kind === kind && alive(row)) out.push(this.#value<K>(row))
-    return out
+    void this.#changed[kind]
+    return Array.from(this.#byKind.get(kind)?.values() ?? [], (row) => this.#value<K>(row))
   }
   get<K extends Kind>(kind: K, id: string): Rows[K] | undefined {
-    void this.#version
+    void this.#changed[kind]
     const s = this.#rows.get(`${kind}:${id}`)
     return s && alive(s.row) ? this.#value<K>(s.row) : undefined
   }
@@ -112,6 +155,16 @@ class Store {
     this.#keep([// Components hand in reactive objects, which can be neither stored nor sent.
       write(old, kind, key, $state.snapshot(fields) as Record<string, unknown>, this.#hlc.stamp())])
     return id
+  }
+  /** Many at once, as one change and one transaction. Returns how to take it back. */
+  drop(list: { kind: Kind; id: string }[]): () => void {
+    const before = new Map<string, Row | undefined>()
+    for (const { kind, id } of list) {
+      const old = this.#rows.get(`${kind}:${id}`)?.row
+      if (old && alive(old)) before.set(old.id, old)
+    }
+    this.#keep([...before.values()].map((row) => gone(row!, this.#hlc.stamp())))
+    return this.#undo(before)
   }
   remove(kind: Kind, id: string) {
     const key = `${kind}:${id}`
@@ -136,6 +189,9 @@ class Store {
       this.#before = outer
       if (outer) for (const [k, v] of before) if (!outer.has(k)) outer.set(k, v)
     }
+    return this.#undo(before)
+  }
+  #undo(before: Map<string, Row | undefined>) {
     return () => {
       const rows: Row[] = []
       for (const [key, old] of before) {
@@ -156,11 +212,12 @@ class Store {
       // What came from a device in exactly this form need not go back to it.
       const same = from !== undefined && incoming && JSON.stringify(row) === JSON.stringify(incoming[i])
       const s: db.Stored = { id: row.id, row, rev: ++this.#rev, ...(same ? { from } : {}) }
-      this.#rows.set(row.id, s)
+      this.#set(s)
       return s
     })
     if (!stored.length) return Promise.resolve()
-    this.#version++
+    if (from) this.#tellSoon()
+    else this.#tell()
     this.#channel?.postMessage(stored)
     return this.#save(stored)
   }
@@ -178,10 +235,17 @@ class Store {
       this.#unsaved.clear()
       try {
         await Promise.all([db.putRows(rows), earlier])
+        this.#tidySoon()
       } catch (e) {
         this.failed = `Could not save: ${e instanceof Error ? e.message : e}`
       }
     }))
+  }
+  #tidying: ReturnType<typeof setTimeout> | undefined
+  #tidySoon() {
+    clearTimeout(this.#tidying)
+    // If it fails, or the app is closed before, everything is still there and the next start does it.
+    this.#tidying = setTimeout(() => void db.tidy().catch(() => {}), 2000)
   }
   /** Resolves when everything so far is written down. */
   saved = () => this.#saving
@@ -193,9 +257,9 @@ class Store {
       const row = merge(old?.row, s.row)
       this.#hlc.see(latest(s.row))
       this.#rev = Math.max(this.#rev, s.rev)
-      if (row !== old?.row) this.#rows.set(s.id, { ...s, row })
+      if (row !== old?.row) this.#set({ ...s, row })
     }
-    this.#version++
+    this.#tellSoon()
   }
 
   /** Rows from another device or a file. */
@@ -245,18 +309,63 @@ class Store {
   }
 
   // Worked out from the rows. Each is only computed when something shows it.
-  trackers = $derived(this.all('tracker').sort((a, b) => a.label.localeCompare(b.label)))
+  #trackers: Tracker[] = []
+  trackers = $derived.by(() => {
+    const list = this.all('tracker').sort((a, b) => a.label.localeCompare(b.label))
+    // The same list if nothing changed, so that nothing is worked out again because of it.
+    if (list.length !== this.#trackers.length || list.some((t, i) => t !== this.#trackers[i])) this.#trackers = list
+    return this.#trackers
+  })
   byTag = $derived(new Map(this.trackers.map((t) => [t.tag, t])))
   boards = $derived(this.all('board').sort((a, b) => a.order - b.order))
   settings: Settings = $derived({ ...settingDefaults, ...Object.fromEntries(this.all('setting').map((s: Setting) => [s.id, s.value])) })
-  ix = $derived(new Index(this.all('note'), this.all('span'), this.trackers, Math.max(clock.minute, clock.now()), this.settings.dayStart, this.settings.bySleep))
+
+  /**
+   * What is older than this hardly ever changes, so it is worked out once. With years of notes, that is the
+   * difference between a tap that feels immediate and one that takes a second on a phone.
+   */
+  readonly #edge = clock.now() - 40 * DAY
+  #oldVersion = $state(0)
+  #oldChanged = false
+  #isOld = (r: Row) => (r.kind === 'note' ? (r.f.at as number) : ((r.f.end as number | undefined) ?? Infinity)) < this.#edge
+  #part(old: boolean) {
+    const pick = <K extends 'note' | 'span'>(kind: K) => {
+      const out: Rows[K][] = []
+      for (const row of this.#byKind.get(kind)?.values() ?? []) if (this.#isOld(row) === old) out.push(this.#value<K>(row))
+      return out
+    }
+    return [pick('note'), pick('span')] as const
+  }
+  #calendar(now: number) {
+    const { dayStart, bySleep } = this.settings
+    return new Days(dayStart, bySleep ? this.all('span').filter((s) => s.tag === 'sleep') : undefined, now)
+  }
+  #old = $derived.by(() => {
+    void this.#oldVersion
+    const { trackers, settings } = this
+    return untrack(() => {
+      const now = clock.now()
+      return new Index(...this.#part(true), trackers, now, settings.dayStart, settings.bySleep, { calendar: this.#calendar(now) })
+    })
+  })
+  ix = $derived.by(() => {
+    void [this.#changed.note, this.#changed.span]
+    const now = Math.max(clock.minute, clock.now())
+    return new Index(...this.#part(false), this.trackers, now, this.settings.dayStart, this.settings.bySleep, { calendar: this.#calendar(now), before: this.#old })
+  })
+  /** The end of what there is, if nothing was added for a month. After an import, that can be years ago. */
+  until = $derived.by(() => {
+    const { notes, spans } = this.ix
+    const last = Math.max(notes.at(-1)?.at ?? 0, ...spans.slice(-50).map((s) => s.end ?? Infinity))
+    return last && last < untrack(() => clock.now()) - 30 * DAY ? last : undefined
+  })
   /**
    * The last months only. People change, and so should what is said about them. It also keeps the work the same
    * after ten years, and it is not repeated every minute like the index above.
    */
   past = $derived.by(() => {
     void this.today
-    const now = untrack(() => clock.now())
+    const now = Math.min(untrack(() => clock.now()), this.until ?? Infinity)
     const from = now - 170 * DAY
     return new Index(this.all('note').filter((n) => n.at >= from), this.all('span').filter((s) => (s.end ?? now) >= from), this.trackers, now, this.settings.dayStart, this.settings.bySleep)
   })

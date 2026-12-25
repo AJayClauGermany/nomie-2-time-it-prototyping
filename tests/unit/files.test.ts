@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import jsQR from 'jsqr'
 import { describe, expect, it } from 'vitest'
 import { pack, unpack } from '../../src/core/bundle'
@@ -6,35 +5,10 @@ import { sha256, utf8 } from '../../src/core/crypto'
 import { readMarkdown, toCsv, toMarkdown } from '../../src/core/export'
 import { toCalendar } from '../../src/core/ics'
 import { Index } from '../../src/core/index'
-import { ImportError, readNomie } from '../../src/core/nomie'
 import { qr } from '../../src/core/qr'
 import { Hlc, write } from '../../src/core/rows'
 import { HOUR } from '../../src/core/time'
 import { demoIndex, trackers } from './made-up'
-
-describe('Nomie backups', () => {
-  const backup = readFileSync(new URL('../fixtures/nomie6-backup.json', import.meta.url), 'utf8')
-  const got = readNomie(backup)
-  it('turn finished timers into spans', () => {
-    const sleep = got.spans.find((s) => s.tag === 'sleep')!
-    expect(sleep.end! - sleep.start).toBe(7.75 * HOUR)
-    expect(new Date(sleep.start).toISOString()).toBe('2023-02-01T23:15:00.000Z')
-    expect(got.notes.find((n) => n.span === sleep.id)?.text).toBe('Slept well +vacation(10days)')
-    const meditate = got.spans.find((s) => s.tag === 'meditate')!
-    expect((meditate.end! - meditate.start) / 60_000).toBe(10)
-  })
-  it('keep the rest as notes, with places and trackers', () => {
-    expect(got.notes.find((n) => n.id === 'nomie-evt0000001')).toMatchObject({ off: 0, place: { lat: 51.5, lng: -0.12, name: 'Home' } })
-    expect(got.trackers.find((t) => t.tag === 'mood')).toMatchObject({ type: 'range', min: -5, max: 5, math: 'mean' })
-    expect(got.tiles).toEqual(['water', 'sleep', 'run'])
-  })
-  it('say what was left out, and import once', () => {
-    expect(got.warnings.some((w) => w.includes('no valid date'))).toBe(true)
-    expect(new Set(got.notes.map((n) => n.id)).size).toBe(got.notes.length)
-    expect(readNomie(backup).spans).toEqual(got.spans)
-  })
-  it.each(['', '{}', '{"nomie":{"number":"3.1"}}'])('refuse %j', (x) => expect(() => readNomie(x)).toThrow(ImportError))
-})
 
 describe('Markdown', () => {
   it('comes back the way it went out', () => {

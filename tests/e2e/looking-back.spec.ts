@@ -78,14 +78,8 @@ test('Markdown out, everything deleted, Markdown back in', async ({ page }) => {
   await expect(page.getByText('Start with tonight')).toBeVisible()
   await open(page, 'more/data')
   await expect(page.getByText('0 notes, 0 timers')).toBeVisible()
-  await page.getByLabel('Nomie backup or Markdown').setInputFiles({ name: 'time-it.md', mimeType: 'text/markdown', buffer: Buffer.from(text) })
+  await page.getByLabel('Markdown', { exact: true }).setInputFiles({ name: 'time-it.md', mimeType: 'text/markdown', buffer: Buffer.from(text) })
   await expect(count).toContainText(before)
-})
-
-test('a backup from Nomie comes in with its trackers', async ({ page }) => {
-  await open(page, 'more/data')
-  await page.getByLabel('Nomie backup or Markdown').setInputFiles('tests/fixtures/nomie6-backup.json')
-  await expect(page.getByText(/trackers from Nomie/)).toBeVisible()
 })
 
 test('works without a connection after the first visit', async ({ page, context }) => {

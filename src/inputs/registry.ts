@@ -3,6 +3,7 @@ import type { Tracker, TrackerType } from '../core/types'
 import Battery from './Battery.svelte'
 import Beat from './Beat.svelte'
 import Chips from './Chips.svelte'
+import Duration from './Duration.svelte'
 import Faces from './Faces.svelte'
 import Glass from './Glass.svelte'
 import Keypad from './Keypad.svelte'
@@ -42,6 +43,7 @@ export const controls: Control[] = [
   { id: 'glass', name: 'Glasses', view: Glass, for: ['value', 'tick'], idea: 'Small counts you can see. Up to twelve' },
   { id: 'tally', name: 'Tally marks', view: Tally, for: ['tick', 'value'], idea: 'Counting while it happens' },
   { id: 'beat', name: 'Tap the beat', view: Beat, for: ['value'], idea: 'Pulse and cadence, with no sensor' },
+  { id: 'duration', name: 'Hours and minutes', view: Duration, for: ['timer'], idea: 'For what was not measured. Five minutes at a time, or typed' },
   { id: 'yesno', name: 'Yes or no', view: YesNo, for: ['yesno'], idea: 'A “no” is an answer too, and differs from silence' },
   { id: 'chips', name: 'Chips', view: Chips, for: ['choice'], idea: 'All choices visible. Up to about eight' },
   { id: 'select', name: 'Menu', view: Select, for: ['choice'], idea: 'For long lists. Uses the phone’s own picker' },
@@ -53,8 +55,9 @@ export const fitting = (t: Tracker) => controls.filter((c) => c.for.includes(t.t
 
 export function controlFor(t: Tracker): Control {
   const chosen = t.input ? byId.get(t.input) : undefined
-  if (chosen?.for.includes(t.type)) return chosen
+  // A menu can only take one.
+  if (chosen?.for.includes(t.type) && !(t.many && chosen.id === 'select')) return chosen
   const b = bounds(t)
-  const id = { yesno: 'yesno', choice: (t.picks?.length ?? 0) > 8 ? 'select' : 'chips', text: 'words', tick: 'stepper', value: 'stepper', range: (b.max - b.min) / b.step <= 10 ? 'scale' : 'slider', timer: 'stepper', form: 'words' }[t.type]
+  const id = { yesno: 'yesno', choice: (t.picks?.length ?? 0) > 8 && !t.many ? 'select' : 'chips', text: 'words', tick: 'stepper', value: 'stepper', range: (b.max - b.min) / b.step <= 10 ? 'scale' : 'slider', timer: 'duration', form: 'words' }[t.type]
   return byId.get(id)!
 }

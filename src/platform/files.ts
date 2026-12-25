@@ -1,10 +1,8 @@
-import { readNomie } from '../core/nomie'
 import { readMarkdown, toCsv, toMarkdown } from '../core/export'
 import type { demo } from '../core/demo'
 import { newId } from '../core/id'
 import type { Note, Span } from '../core/types'
 import { store } from '../state/store.svelte'
-import { board } from '../state/trackers'
 import { shareFile } from './device.svelte'
 
 type Loose = ReturnType<typeof demo>
@@ -19,18 +17,6 @@ export function bring(data: Loose, by: string): () => void {
     }
     for (const n of data.notes) store.put('note', newId(n.at), { ...n, by } as Partial<Omit<Note, 'id'>>)
   })
-}
-
-export function importNomie(json: string): { undo: () => void; text: string; warnings: string[] } {
-  const n = readNomie(json)
-  const undo = store.step(() => {
-    for (const { id, ...t } of n.trackers) if (!store.byTag.has(id)) store.put('tracker', id, t)
-    for (const { id, ...x } of n.notes) store.put('note', id, x)
-    for (const { id, ...x } of n.spans) store.put('span', id, x)
-    const have = new Set(board().tiles.map((t) => t.tag))
-    store.put('board', 'main', { tiles: [...board().tiles, ...n.tiles.filter((t) => !have.has(t)).map((tag) => ({ tag, size: store.byTag.get(tag)?.type === 'timer' ? (2 as const) : (1 as const) }))] })
-  })
-  return { undo, text: `${n.notes.length} notes, ${n.spans.length} timers and ${n.trackers.length} trackers from Nomie ${n.version}`, warnings: n.warnings }
 }
 
 export function importMarkdown(files: { name: string; text: string }[]): { undo: () => void; text: string } {

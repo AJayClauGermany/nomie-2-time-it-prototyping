@@ -20,6 +20,8 @@ export type Token = {
   from: number
   to: number
   value: Value
+  /** What stands in the brackets. */
+  raw?: string
 }
 export type Value =
   | { kind: 'none' }
@@ -66,7 +68,7 @@ export function tokens(text: string): Token[] {
     const cut = bare ? m[2].length - m[2].replace(/-+$/, '').length : 0
     out.push({
       type: m[1] === '#' ? 'tracker' : m[1] === '@' ? 'person' : 'context',
-      name, from: m.index, to: m.index + m[0].length - cut, value: readValue(m[3]),
+      name, from: m.index, to: m.index + m[0].length - cut, value: readValue(m[3]), ...(m[3]?.trim() ? { raw: m[3].trim() } : {}),
     })
   }
   return out

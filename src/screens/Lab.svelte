@@ -4,7 +4,7 @@
   import { insights } from '../core/insights'
   import { Index } from '../core/index'
   import { packs } from '../core/library'
-  import { DAY, HOUR, MIN, offsetAt } from '../core/time'
+  import { DAY, HOUR, human, MIN, offsetAt } from '../core/time'
   import type { Kind, Note, Span, Tracker } from '../core/types'
   import { controls } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
@@ -102,10 +102,11 @@
     tick: { id: 'x', tag: 'x', label: 'Glasses', emoji: '💧', colour: 'blue', type: 'tick', min: 0, max: 12, step: 1 },
     yesno: { id: 'x', tag: 'x', label: 'Walked', emoji: '🚶', colour: 'green', type: 'yesno' },
     choice: { id: 'x', tag: 'x', label: 'Ate', emoji: '🍽️', colour: 'orange', type: 'choice', picks: ['breakfast', 'lunch', 'dinner', 'snack'] },
+    timer: { id: 'x', tag: 'x', label: 'Sleep', emoji: '😴', colour: 'blue', type: 'timer' },
     text: { id: 'x', tag: 'x', label: 'Dream', emoji: '💭', colour: 'blue', type: 'text' },
   }
   const sampleFor = (id: string, types: string[]) => (id === 'glass' || id === 'tally' ? sample.tick : sample[types[0]])
-  const usualFor = (t: Tracker) => ({ range: 3, value: 60, tick: 6 })[t.type as 'range']
+  const usualFor = (t: Tracker) => ({ range: 3, value: 60, tick: 6, timer: 7.5 * HOUR })[t.type as 'range']
 
   // Inside
   let kind = $state<Kind>('note')
@@ -165,7 +166,7 @@
       {const t = $derived(sampleFor(c.id, c.for))}
       {const View = $derived(c.view)}
       <section class="card stack">
-        <div class="row spread"><h2>{c.name}</h2><span class="num dim">{values[c.id] ?? '–'}</span></div>
+        <div class="row spread"><h2>{c.name}</h2><span class="num dim">{typeof values[c.id] === 'number' && t.type === 'timer' ? human(values[c.id] as number) : (values[c.id] ?? '–')}</span></div>
         <View tracker={t} value={values[c.id] ?? null} usual={usualFor(t)} set={(v) => (values[c.id] = v)} />
         <p class="small dim">{c.idea}</p>
         <Judge key="control: {c.name}" />

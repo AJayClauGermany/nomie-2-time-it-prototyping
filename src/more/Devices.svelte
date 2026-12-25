@@ -4,6 +4,7 @@
   import { shareFile } from '../platform/device.svelte'
   import { allow, isAllowed } from '../platform/hosts'
   import { load, save } from '../platform/local'
+  import { trying } from '../platform/space'
   import { isRelay, ownRelay } from '../platform/relay'
   import { canConnect } from '../platform/rtc'
   import { clock } from '../state/clock.svelte'
@@ -95,7 +96,9 @@
   let name = $state(store.me.name)
 </script>
 
-{#if way}
+{#if trying}
+  <section class="card stack"><h2>Not during a trial</h2><p>What you are trying out stays on this device until you <a href="#/more/nomie">keep it</a>.</p></section>
+{:else if way}
   <section class="card stack">
     <div class="row spread"><h2>{{ scan: 'Scan a code', direct: 'Next to each other', relay: 'Over your own relay', file: 'As a file', open: 'Open a file' }[way]}</h2><button type="button" class="chip" aria-label="Close" onclick={() => choose('')}><Icon name="x" size={16} /></button></div>
     {#if way === 'scan'}

@@ -50,7 +50,8 @@
   }
   const written = (ms: number) => (ms % MIN ? `${ms >= MIN ? `${Math.floor(ms / MIN)}m ` : ''}${Math.round((ms % MIN) / 1000)}s` : String(ms / MIN))
   const timers = $derived(store.trackers.filter((x) => x.type === 'timer' && x.tag !== made))
-  const others = $derived(store.trackers.filter((x) => x.tag !== made && x.type !== 'timer' && x.type !== 'form' && !x.formula))
+  // A card can also ask how long something took. A timer that ends knows that already.
+  const others = $derived(store.trackers.filter((x) => x.tag !== made && (x.type !== 'timer' || t?.type === 'form') && x.type !== 'form' && !x.formula))
   const toggle = (list: string[] | undefined, x: string) => (list?.includes(x) ? list.filter((y) => y !== x) : [...(list ?? []), x])
   const number = (e: Event) => {
     const n = Number((e.currentTarget as HTMLInputElement).value)
@@ -116,6 +117,7 @@
     {/if}
     {#if t.type === 'choice'}
       <label class="small dim">Choices, one a line<textarea rows="3" value={(t.picks ?? []).join('\n')} onchange={(e) => edit({ picks: [...new Set(e.currentTarget.value.split('\n').map((x) => x.replace(/[()]/g, '').trim()).filter(Boolean))] })}></textarea></label>
+      <label class="row"><input type="checkbox" checked={t.many ?? false} onchange={(e) => edit({ many: e.currentTarget.checked || undefined })} /> Several can be chosen at once</label>
     {/if}
 
     {#if t.type === 'form'}

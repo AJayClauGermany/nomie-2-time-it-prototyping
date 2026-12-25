@@ -26,11 +26,12 @@
   let gap = $state<string | null>(null)
   const OneTap = ['chips', 'faces', 'scale', 'yesno', 'select']
 
-  const words = (t: Tracker, v: Answer) => (v === null || v === undefined ? '…' : t.type === 'yesno' ? (v ? 'yes' : 'no') : typeof v === 'number' ? show(store.ix, t.tag, v) : v)
+  const words = (t: Tracker, v: Answer) => (v === null || v === undefined ? '…' : t.type === 'yesno' ? (v ? 'yes' : 'no') : typeof v === 'number' ? show(store.ix, t.tag, v) : Array.isArray(v) ? v.join(', ') : v)
+  const quick = (t: Tracker) => OneTap.includes(controlFor(t).id) && !t.many
   const set = (t: Tracker, v: Answer) => {
     answers[t.tag] = v
-    if (v !== null && form === 'steps' && OneTap.includes(controlFor(t).id)) setTimeout(() => next(), 260)
-    if (v !== null && form === 'sentence' && OneTap.includes(controlFor(t).id)) {
+    if (v !== null && form === 'steps' && quick(t)) setTimeout(() => next(), 260)
+    if (v !== null && form === 'sentence' && quick(t)) {
       const at = tags.indexOf(t.tag)
       setTimeout(() => (gap = tags.slice(at + 1).find((x) => answers[x] == null) ?? null), 260)
     }

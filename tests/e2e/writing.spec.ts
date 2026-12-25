@@ -110,7 +110,7 @@ test('deleting leaves nothing behind, and can be undone until then', async ({ pa
     page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((ok) => (indexedDB.open('time-it').onsuccess = (e) => ok((e.target as IDBOpenDBRequest).result)))
       const all = (s: string) => new Promise<unknown[]>((ok) => (db.transaction(s).objectStore(s).getAll().onsuccess = (e) => ok((e.target as IDBRequest).result)))
-      const [rows, blobs] = [await all('rows'), await all('blobs')]
+      const [rows, blobs] = [[...(await all('rows')), ...(await all('packs'))], await all('blobs')]
       db.close()
       return { text: JSON.stringify(rows) + JSON.stringify(localStorage), blobs: blobs.length }
     })
