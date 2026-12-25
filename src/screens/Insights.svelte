@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PluginCard from '../more/PluginCard.svelte'
   import Hours from '../charts/Hours.svelte'
   import Length from '../charts/Length.svelte'
   import Nights from '../charts/Nights.svelte'
@@ -62,6 +63,7 @@
   </section>
 {/if}
 
+{#each store.all('plugin').filter((p) => p.on) as p (p.id)}<PluginCard plugin={p} />{/each}
 {#if shown}
   <section class="card stack">
     <h2>Look for yourself</h2>

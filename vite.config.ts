@@ -10,6 +10,8 @@ function offline(): Plugin {
     name: 'offline',
     apply: 'build',
     enforce: 'post',
+    // The first script of the plugin sandbox is the only one in the app that is not a file. The policy names it by hash.
+    transformIndexHtml: (html) => html.replace('__BOOT__', createHash('sha256').update(readFileSync('src/platform/boot.js')).digest('base64')),
     generateBundle(_, bundle) {
       const hash = createHash('sha256')
       const files = ['./']

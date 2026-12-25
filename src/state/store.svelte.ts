@@ -102,7 +102,8 @@ class Store {
     const key = `${kind}:${id}`
     const old = this.#rows.get(key)?.row
     if (this.#before && !this.#before.has(key)) this.#before.set(key, old)
-    this.#keep([write(old, kind, key, fields as Record<string, unknown>, this.#hlc.stamp())])
+    this.#keep([// Components hand in reactive objects, which can be neither stored nor sent.
+      write(old, kind, key, $state.snapshot(fields) as Record<string, unknown>, this.#hlc.stamp())])
     return id
   }
   remove(kind: Kind, id: string) {

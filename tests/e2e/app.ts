@@ -9,7 +9,8 @@ export const test = base.extend<{ watch: { errors: string[]; outside: string[] }
       const watch = { errors: [] as string[], outside: [] as string[] }
       context.on('console', (m) => {
         // The Lab tries to reach an address that cannot exist, to show that it is refused.
-        if (m.text().includes('nobody.invalid')) return
+        // `webrtc 'block'` is in the standard, but Chromium does not know it yet.
+        if (m.text().includes('nobody.invalid') || m.text().includes("directive 'webrtc'")) return
         if (m.type() === 'error' || m.type() === 'warning') watch.errors.push(m.text())
       })
       context.on('weberror', (e) => watch.errors.push(String(e.error().stack)))
@@ -37,7 +38,8 @@ export async function open(page: Page, path = 'now', x = '') {
 }
 export async function atTime(page: Page, ms = NOW) {
   await page.addInitScript(
-    (app) => localStorage.getItem('time-it:clock') ?? localStorage.setItem('time-it:clock', JSON.stringify({ real: Date.now(), app, rate: 1 })),
+    // Also runs in the frames of plugins, which have no storage.
+    (app) => origin === 'null' || localStorage.getItem('time-it:clock') || localStorage.setItem('time-it:clock', JSON.stringify({ real: Date.now(), app, rate: 1 })),
     ms,
   )
 }

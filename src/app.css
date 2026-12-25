@@ -207,6 +207,8 @@
   }
   .stack {
     display: grid;
+    /* Long words and pasted code may not make a column wider than the screen. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
   .card {

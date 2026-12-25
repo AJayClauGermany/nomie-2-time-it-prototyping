@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8" />
+<!-- For plugins that draw themselves, the way Nomie did it. Kept to compare: see docs/FINDINGS.md for what it cannot hold back. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; webrtc 'block'" />
+<meta name="color-scheme" content="light dark" />
+<style>
+  body { margin: 0; font: 16px/1.4 system-ui, sans-serif; }
+</style>
+<div id="root"></div>
+<script>
+  addEventListener('message', (e) => {
+    if (e.source !== parent) return
+    const port = e.ports[0]
+    const open = new Map()
+    let n = 0
+    window.ask = (name, args = {}) => new Promise((ok, no) => {
+      open.set(++n, [ok, no])
+      port.postMessage({ id: n, ask: name, args })
+    })
+    port.onmessage = (m) => {
+      const [ok, no] = open.get(m.data.answer) || []
+      open.delete(m.data.answer)
+      if (ok) m.data.error ? no(new Error(m.data.error)) : ok(m.data.value)
+    }
+    new ResizeObserver(() => port.postMessage({ height: document.documentElement.scrollHeight })).observe(document.body)
+    const s = document.createElement('script')
+    s.textContent = e.data
+    document.body.append(s)
+  }, { once: true })
+</script>

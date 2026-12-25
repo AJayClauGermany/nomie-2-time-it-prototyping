@@ -2,12 +2,14 @@
   import type { Component } from 'svelte'
   import Devices from '../more/Devices.svelte'
   import Data from '../more/Data.svelte'
+  import Plugins from '../more/Plugins.svelte'
   import Settings from '../more/Settings.svelte'
   import { route } from '../state/route.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   const parts: { id: string; name: string; about: string; icon: IconName; view: Component }[] = [
     { id: 'devices', name: 'Devices', about: 'Phone and laptop, in step and in private', icon: 'share', view: Devices },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
+    { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },
     { id: 'settings', name: 'Settings', about: 'Clock, start of the day, places', icon: 'gear', view: Settings },
   ]
   const part = $derived(parts.find((p) => p.id === route.parts[1]))
