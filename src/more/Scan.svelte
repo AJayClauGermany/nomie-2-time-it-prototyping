@@ -3,12 +3,15 @@
   import { scan } from '../platform/camera'
   import { readCode, type Code } from '../state/peers.svelte'
   /** Camera and a field to paste into. The field is always there: not every device has a camera, or wants to use it. */
-  let { kinds, found }: { kinds: Code['kind'][]; found: (c: Code) => void } = $props()
+  let { kinds, found, open = false }: { kinds: Code['kind'][]; found: (c: Code) => void; open?: boolean } = $props()
   let video = $state<HTMLVideoElement>()
   let on = $state(false)
   let error = $state('')
   let stop: (() => void) | undefined
-  onMount(() => () => stop?.())
+  onMount(() => {
+    if (open) void start()
+    return () => stop?.()
+  })
   function use(text: string) {
     const c = readCode(text)
     if (!c || !kinds.includes(c.kind)) return false

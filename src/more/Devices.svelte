@@ -100,7 +100,7 @@
     <div class="row spread"><h2>{{ scan: 'Scan a code', direct: 'Next to each other', relay: 'Over your own relay', file: 'As a file', open: 'Open a file' }[way]}</h2><button type="button" class="chip" aria-label="Close" onclick={() => choose('')}><Icon name="x" size={16} /></button></div>
     {#if way === 'scan'}
       <p class="dim">Of the device you want to connect with.</p>
-      <Scan kinds={['relay', 'offer']} found={(c) => c.kind !== 'answer' && go(`pair/${writeCode(c)}`)} />
+      <Scan open kinds={['relay', 'offer']} found={(c) => c.kind !== 'answer' && go(`pair/${writeCode(c)}`)} />
     {:else if way === 'direct'}<Direct />
     {:else if way === 'relay'}
       {#if joined}

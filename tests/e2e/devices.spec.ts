@@ -1,7 +1,7 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Browser, Page } from '@playwright/test'
+import { chromium, type Browser, type Page } from '@playwright/test'
 import { start } from '../../relay/server.mjs'
 import { button, expect, open, test, timer } from './app'
 
@@ -175,4 +175,56 @@ test('a link cannot connect anyone by itself', async ({ page }) => {
   await button(page, 'No').click()
   await open(page, 'more/devices')
   await expect(page.getByText('Connected')).toHaveCount(0)
+})
+
+/** Films the screen of another device: held at an angle, not quite sharp, in poor light. */
+async function film(browser: Browser, png: Buffer, file: string) {
+  const page = await browser.newPage()
+  const [w, h] = [1280, 720]
+  const y = await page.evaluate(async ([src, w, h]) => {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d')!
+    g.fillStyle = '#6b6b6b'
+    g.fillRect(0, 0, w, h)
+    g.translate(w / 2, h / 2)
+    g.rotate(0.14)
+    g.filter = 'blur(0.8px) contrast(0.6)'
+    const k = 430 / Math.max(img.width, img.height)
+    g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k)
+    const { data } = g.getImageData(0, 0, w, h)
+    let out = ''
+    for (let i = 0; i < data.length; i += 4) out += String.fromCharCode(Math.max(16, Math.min(235, data[i] * 0.86 + 16 + Math.random() * 12)))
+    return btoa(out)
+  }, [`data:image/png;base64,${png.toString('base64')}`, w, h] as const)
+  await page.close()
+  const frame = Buffer.concat([Buffer.from('FRAME\n'), Buffer.from(y, 'base64'), Buffer.alloc((w * h) / 2, 128)])
+  await writeFile(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F10:1 Ip A1:1 C420jpeg\n`), frame, frame]))
+}
+
+test('with the camera: one device films the code on the other', async ({ browser }) => {
+  const data = await mkdtemp(join(tmpdir(), 'time-it-'))
+  const relay = await start({ port: 0, data })
+  const url = `http://localhost:${relay.port}`
+  const a = await device(browser, 'Laptop', url)
+  await button(a.page, /^Over your own relay/).click()
+  await button(a.page, 'Use this relay').click()
+  const code = a.page.getByRole('img', { name: /code/i })
+  await expect(code).toBeVisible()
+  await film(browser, await code.screenshot(), join(data, 'camera.y4m'))
+  const phone = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${join(data, 'camera.y4m')}`] })
+  try {
+    const b = await device(phone, 'Phone', url)
+    await b.page.getByRole('button', { name: 'Scan a code', exact: true }).click()
+    await expect(b.page.getByText('Is the device that shows this code yours?')).toBeVisible()
+    await button(b.page, 'Yes, connect').click()
+    await expect(a.page.getByText('Connected with Phone.')).toBeVisible()
+    expect(b.errors).toEqual([])
+  } finally {
+    await phone.close()
+    await a.context.close()
+    relay.stop()
+    await rm(data, { recursive: true, force: true })
+  }
 })
