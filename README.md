@@ -12,7 +12,8 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 
 | Where                 | What to look at                                                                   |
 | --------------------- | --------------------------------------------------------------------------------- |
-| **Now**               | Timers with start, lap, pause and stop. Questions before, at each lap and after    |
+| **Now**               | Tap a tile to log it, hold it for the details. Hold a timer to start or stop it     |
+| A timer               | Start, lap, pause and stop. Questions before, at each lap and after                |
 | **Add**, on Now       | Ready-made sets, or your own: a stopwatch, a countdown, a scale, a choice …        |
 | Add → **Focus and breaks** | Countdowns that go on past zero, stop, or start the next one                  |
 | The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures. Type “two coffees”  |

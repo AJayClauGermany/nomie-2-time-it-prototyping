@@ -103,8 +103,8 @@ export function togglePause(id: string) {
  * Saves what someone wrote. A length for a stopwatch, `#run(35m)` or `#run(7:10-7:45)`, becomes a real stretch of
  * time; the rest of the text stays with it.
  */
-export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | 'media' | 'place' | 'by' | 'more'>> & { at?: number; quiet?: boolean } = {}): string {
-  const { at = clock.now(), quiet, ...fields } = more
+export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | 'media' | 'place' | 'by' | 'more'>> & { at?: number; quiet?: boolean; /** Offers to say more about it afterwards. */ details?: (note: string) => void } = {}): string {
+  const { at = clock.now(), quiet, details, ...fields } = more
   let rest = text.trim()
   let first = ''
   const undo = store.step(() => {
@@ -135,7 +135,7 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
       store.put('note', first, { ...here(at), text: rest, ...fields, ...(made.length === 1 ? { span: made[0] } : {}) })
     } else first = made[0]
   })
-  if (!quiet) say('Saved', undo)
+  if (!quiet) say('Saved', undo, details && { name: 'Add details', run: () => details(first) })
   return first
 }
 

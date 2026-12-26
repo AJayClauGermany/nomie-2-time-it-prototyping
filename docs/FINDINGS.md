@@ -56,7 +56,7 @@ Everything still lives in the text of the note, so none of this needed a new kin
 
 - **Weight becomes volume only if the density is known.** It is, for about twenty things found by name. An ounce of something poured is a fluid ounce. What cannot be converted is marked in the note and left out of sums, never guessed
 - **Changing the unit of a tracker** keeps the meaning of older numbers without one
-- **Detail is optional.** Kinds open one row at a time, and stopping early is fine. Parts are asked for only by trackers that have some. Such a tracker takes two taps instead of one, which is the price
+- **Detail is optional.** Kinds open one row at a time, and stopping early is fine. A quick tap logs at once, as before. Holding the tile opens the details, and so does “Add details” in the message after a tap, or the note itself at any time
 - **“The same as at 9:10”** is set for each tracker, with a time limit. It adds the parts without counting another coffee
 - Estimates such as caffeine (10 mg for each gram of grounds) are rough, and the formula can be changed
 
@@ -197,7 +197,7 @@ A second device gets all of it in 1.3 s over a relay and in 5 s directly. Openin
 **Decisions**
 
 - “Zen” is a working title. Others: Bare, Just the time, Big clock.
-- Should a tracker with parts log at once, and ask for the parts afterwards?
+- Tap logs, hold asks for more, and a timer starts and stops when held. Does it ever stop by accident?
 - Does a day that ends with sleep feel right after a late night, and after one without sleep?
 - With your own Nomie backup: which patterns are not right, and is something you did for time or surveys not recognised at all?
 - Is it fine that insights only look at the last 170 days?

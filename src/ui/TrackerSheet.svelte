@@ -28,7 +28,7 @@
   let trial = $state<Answer>(null)
   const edit = (f: Partial<Tracker>) => made && store.put('tracker', made, f)
 
-  const SIZES: [0 | 1 | 2, string, string][] = [[0, 'Not shown', 'Still there in notes and under Add'], [1, 'Small', 'One column. A tap logs it or asks'], [2, 'Wide', 'Two columns, set it without opening anything']]
+  const SIZES: [0 | 1 | 2, string, string][] = [[0, 'Not shown', 'Still there in notes and under Add'], [1, 'Small', 'One column. Tap to log, hold for details'], [2, 'Wide', 'Two columns, set it without opening anything']]
   const START: Record<TrackerType, Partial<Tracker>> = {
     timer: { ask: {} }, tick: {}, range: { min: 1, max: 5, step: 1 }, value: { min: 0, max: 100, step: 1 }, choice: { picks: ['one', 'two'] }, yesno: {}, text: {}, form: { items: [] },
   }
@@ -188,7 +188,7 @@
             {#if !(n === 1 && t.type === 'timer')}
               <button type="button" role="radio" aria-checked={size === n} onclick={() => place(t.tag, n, b.id)}>
                 <span class="look" aria-hidden="true">{#each [0, 1] as c (c)}<i class={{ on: n === 2 || (n === 1 && c === 0), wide: n === 2 && c === 0, gone: n === 2 && c === 1 }}></i>{/each}</span>
-                <b>{t.type === 'timer' && n === 2 ? 'Shown' : title}</b><small class="dim">{t.type === 'timer' && n === 2 ? 'The timer, with its buttons' : n === 2 && (['tick', 'text', 'form'].includes(t.type) || asksMore(t) || t.formula) ? 'Two columns, easier to hit' : about}</small>
+                <b>{t.type === 'timer' && n === 2 ? 'Shown' : title}</b><small class="dim">{t.type === 'timer' && n === 2 ? 'With its buttons. Holding it starts and stops it' : n === 2 && (['tick', 'text', 'form'].includes(t.type) || asksMore(t) || t.formula) ? 'Two columns, easier to hit' : about}</small>
               </button>
             {/if}
           {/each}

@@ -24,14 +24,15 @@ export const partsOf = (tag: string): string[] => {
 
 const tokenIn = (n: Note, tag: string): Token | undefined => tokens(n.text).find((t) => t.type === 'tracker' && (t.name === tag || isUnder(t.name, tag)))
 /** The last one that can still be gone on with, if this kind of thing lasts. */
-export function open(tag: string): Note | undefined {
+export function open(tag: string, before?: Note): Note | undefined {
   const lasts = store.ix.def(tag)?.lasts
   if (!lasts) return
-  const first = store.ix.of(tag).findLast((s) => s.note && !s.note.more && s.at <= clock.now())?.note
+  const now = before?.at ?? clock.now()
+  const first = store.ix.of(tag).findLast((s) => s.note && !s.note.more && s.note.id !== before?.id && s.at <= now)?.note
   if (!first) return
   // It lasts from the last time someone went on with it.
-  const last = Math.max(first.at, ...follow(first.id).map((n) => n.at))
-  return clock.now() - last <= lasts ? first : undefined
+  const last = Math.max(first.at, ...follow(first.id).filter((n) => n.at <= now).map((n) => n.at))
+  return now - last <= lasts ? first : undefined
 }
 /** When someone went on with it. */
 export const follow = (id: string): Note[] => store.ix.notes.filter((n) => n.more === id)

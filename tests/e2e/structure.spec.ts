@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { atTime, button, expect, later, madeUp, open, test, timer } from './app'
+import { atTime, button, expect, hold, later, madeUp, open, test, timer } from './app'
 
 const MIN = 60_000
 const list = (page: Page) => page.getByRole('list').first()
@@ -43,7 +43,10 @@ test('an amount in another unit is kept as written and counted in the unit of th
 test('a coffee knows what is in it, how much caffeine that is, and can be gone on with later', async ({ page }) => {
   await atTime(page)
   await add(page, /Coffee, by the gram/)
-  await page.locator('.tile', { hasText: 'Coffee' }).getByRole('button', { name: /Coffee/ }).first().click()
+  // One tap logs it. What was in it can wait.
+  await page.locator('.tile', { hasText: 'Coffee' }).getByRole('button').first().click()
+  await expect(page.locator('.tile', { hasText: 'Coffee' })).toContainText('1 today')
+  await button(page, 'Add details').click()
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('button', { name: /Grounds/ }).click()
   await sheet.getByRole('button', { name: /Water/ }).click()
@@ -51,14 +54,15 @@ test('a coffee knows what is in it, how much caffeine that is, and can be gone o
   await sheet.getByLabel('How much water').fill('10oz')
   await expect(sheet.getByText('= 296 ml')).toBeVisible()
   await expect(sheet.getByText('about 180 mg caffeine')).toBeVisible()
-  await button(page, 'Log it').click()
+  await sheet.getByRole('button', { name: 'Save' }).click()
   await expect(list(page)).toContainText('Grounds 18 g')
+  await expect(page.locator('.tile', { hasText: 'Coffee' })).toContainText('1 today')
   await expect(page.locator('.tile', { hasText: 'Water' })).toContainText('296 ml')
 
   await later(page, 40 * MIN)
   const tile = page.locator('.tile', { hasText: 'Coffee' })
   await expect(tile).toContainText('1 today · still going')
-  await tile.getByRole('button', { name: /Coffee/ }).first().click()
+  await hold(page, tile.getByRole('button').first())
   await sheet.getByRole('radio', { name: /The same as at 18:00/ }).click()
   await sheet.getByRole('button', { name: /Water/ }).click()
   await sheet.getByLabel('How much water').fill('100')
@@ -73,7 +77,7 @@ test('kinds go from general to particular, and each counts for the ones above', 
   await atTime(page)
   await add(page, /What is on the plate/)
   const group = page.getByRole('region', { name: 'Food' })
-  await group.getByRole('button', { name: /Chips/ }).first().click()
+  await hold(page, group.locator('.tile', { hasText: 'Chips' }).getByRole('button').first())
   const sheet = page.getByRole('dialog')
   await expect(sheet.getByRole('button', { name: 'Cool Ranch' })).toBeHidden()
   await sheet.getByRole('button', { name: 'Doritos', exact: true }).click()
@@ -217,4 +221,45 @@ test('permissions are listed, can be asked for, and switched off in the app', as
   await open(page, 'more/devices')
   await button(page, 'Scan a code').click()
   await expect(page.getByRole('alert')).toContainText('switched off under More → Permissions')
+})
+
+test('a quick tap that turns out to be the same coffee', async ({ page }) => {
+  await atTime(page)
+  await add(page, /Coffee, by the gram/)
+  const tile = page.locator('.tile', { hasText: 'Coffee' })
+  await tile.getByRole('button').first().click()
+  await later(page, 30 * MIN)
+  await tile.getByRole('button').first().click()
+  await expect(tile).toContainText('2 today')
+  await button(page, 'Add details').click()
+  await page.getByRole('radio', { name: /The same as at 18:00/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  await expect(tile).toContainText('1 today')
+})
+
+test('holding a timer starts it, and stops it again', async ({ page }) => {
+  await atTime(page)
+  await open(page)
+  const sleep = timer(page, 'Sleep')
+  await hold(page, sleep.getByRole('button', { name: 'Sleep, details' }))
+  // Letting go does not also open the details.
+  await expect(sleep.getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await hold(page, sleep.getByRole('button', { name: 'Pause' }))
+  await expect(sleep.getByRole('button', { name: 'Resume' })).toBeVisible()
+  await hold(page, sleep.getByRole('timer'))
+  // What it asks at the end stays open when the finger leaves.
+  await expect(page.getByRole('dialog')).toContainText('How was sleep?')
+  await page.waitForTimeout(200)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await hold(page, sleep.getByRole('button', { name: 'Start', exact: true }))
+  await expect(sleep.getByRole('button', { name: 'Stop' })).toBeVisible()
+  // A swipe is not a press.
+  await sleep.getByRole('timer').hover()
+  await page.mouse.down()
+  await page.mouse.move(200, 600, { steps: 4 })
+  await page.waitForTimeout(600)
+  await page.mouse.up()
+  await expect(sleep.getByRole('button', { name: 'Stop' })).toBeVisible()
 })

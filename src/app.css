@@ -178,6 +178,11 @@
   .button.danger {
     color: var(--warn);
   }
+  /* Something that can be held gives way a little, so that holding does not feel like waiting. */
+  [data-press] {
+    scale: 0.97;
+    transition: scale 0.4s 0.1s;
+  }
   .button:active {
     filter: brightness(0.93);
   }

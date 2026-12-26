@@ -81,7 +81,7 @@
 <details>
   <summary><b>Kinds</b><span class="small dim">{up ? `A kind of ${store.tracker(up).label.toLowerCase()}. ` : ''}{kinds.length ? kinds.map((k) => store.tracker(k).label).slice(0, 5).join(', ') : up ? '' : 'Such as chips → Lay’s → Cool Ranch'}</span></summary>
   <div class="in">
-    <p class="small dim">Each counts for {t.label.toLowerCase()} too. You are offered them when you log, and can stop wherever you like. In a note: <code>#{t.tag}.{kinds[0]?.split('.').at(-1) ?? 'kind'}</code></p>
+    <p class="small dim">Each counts for {t.label.toLowerCase()} too. Hold the tile to choose one, as exactly as you like. In a note: <code>#{t.tag}.{kinds[0]?.split('.').at(-1) ?? 'kind'}</code></p>
     <div class="row wrap">
       {#if up}<button type="button" class="chip" onclick={() => ui.show({ kind: 'tracker', tag: up })}><Icon name="up" size={14} /> {store.tracker(up).label}</button>{/if}
       {#each kinds as k (k)}<button type="button" class="chip" onclick={() => ui.show({ kind: 'tracker', tag: k })}>{store.tracker(k).label}</button>{/each}
@@ -94,7 +94,7 @@
   <details>
     <summary><b>Made of</b><span class="small dim">{parts.length ? parts.map((p) => store.tracker(p).label).join(', ') : 'Such as a sandwich: bread, tomato'}</span></summary>
     <div class="in">
-      <p class="small dim">You are asked for these when you log {t.label.toLowerCase()}, each with its own amount. Leave out what you do not know.</p>
+      <p class="small dim">Hold the tile to fill these in, each with its own amount{t.type === 'tick' ? '. A quick tap logs it without, and “Add details” is offered afterwards' : ''}. Leave out what you do not know.</p>
       <div class="row wrap">{#each offered as o (o.tag)}<button type="button" class="chip" aria-pressed={parts.includes(o.tag)} onclick={() => toggle(o.tag)}>{o.emoji} {o.label}</button>{/each}{#if offered.length < others.length}<button type="button" class="chip" onclick={() => (all = true)}>{others.length - offered.length} more</button>{/if}</div>
       <form class="row" onsubmit={addPart}><input class="grow" bind:value={part} aria-label="New part" placeholder="Something new" maxlength="40" autocomplete="off" /><button class="button small" disabled={!toTag(part)}>Add</button></form>
       {#if parts.length}

@@ -10,7 +10,7 @@
   import type { Answer } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answerOf, withUnit } from '../state/asks.svelte'
-  import { kindsOf, meaning, open, partsOf, recipe, usedWith } from '../state/log'
+  import { follow, kindsOf, meaning, open, partsOf, recipe, usedWith } from '../state/log'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -34,7 +34,8 @@
   let other = $state('')
 
   const t = $derived(store.tracker(name))
-  const before = note ? undefined : open(top)
+  // One that was logged with a quick tap can still turn out to be the same as before. Not if others already go on with it.
+  const before = note?.more ? store.get('note', note.more) : note && follow(note.id).length ? undefined : open(top, note)
   const last = recipe(top)
   const usual = untrack(() => store.ix.usual(top))
   const has = (tag: string) => parts.some((p) => p.tag === tag)
@@ -88,7 +89,7 @@
 </script>
 
 <div class="stack">
-  {#if before && !note}
+  {#if before}
     <div class="stack tight" role="radiogroup" aria-label="A new one?">
       <button type="button" class="pick" role="radio" aria-checked={!more} onclick={() => (more = undefined)}><b>A new one</b></button>
       <button type="button" class="pick" role="radio" aria-checked={more === before.id} onclick={() => (more = before.id)}>
@@ -99,7 +100,7 @@
 
   {#if kindsOf(top).length || name !== top || !made}<Kinds {top} bind:name />{/if}
 
-  {#if t.type !== 'tick'}
+  {#if t.type !== 'tick' || (!made && !more)}
     {const View = $derived(controlFor(t).view)}
     <View tracker={t} {value} {usual} set={(v) => (value = v)} />
   {/if}
