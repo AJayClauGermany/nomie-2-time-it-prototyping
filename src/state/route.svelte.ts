@@ -19,6 +19,10 @@ function read() {
   return typeof location === 'undefined' ? [] : location.hash.replace(/^#\/?/, '').split('?')[0].split('/').map(decodeURIComponent)
 }
 export const route = new Route()
-export const go = (path: string) => {
-  location.hash = `#/${path}`
+/** `then` runs on the other screen. Before that, going there would close any sheet it opens. */
+export const go = (path: string, then?: () => void) => {
+  const to = `#/${path}`
+  if (location.hash === to) return then?.()
+  if (then) addEventListener('hashchange', then, { once: true })
+  location.hash = to
 }

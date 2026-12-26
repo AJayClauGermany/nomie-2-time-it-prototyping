@@ -3,6 +3,9 @@ import { arithmetic, tokens, type Token } from './text'
 import { Days } from './days'
 import { addDays, HOUR, minuteOf } from './time'
 import { life } from './span'
+import { lineOf, takesAfter } from './tree'
+import { isMeasure, unitOf } from './units'
+import { worth } from './worth'
 
 /** One value of a tracker, wherever it came from. */
 export interface Sample {
@@ -15,6 +18,8 @@ export interface Sample {
   word?: string
   note?: Note
   span?: Span
+  /** Worked out from what something was made of. */
+  estimate?: true
 }
 
 const cache = new WeakMap<Note, Token[]>()
@@ -40,6 +45,9 @@ export class Index {
   /** What counts as one day. */
   readonly calendar: Days
   #daily = new Map<string, Map<string, number>>()
+  /** The unit of what was never given one: the first that was written with it. */
+  readonly #units: Map<string, string>
+  readonly #asWritten: boolean
 
   constructor(
     notes: Note[],
@@ -50,10 +58,12 @@ export class Index {
     readonly dayStart = 4,
     readonly bySleep = false,
     /** `before` holds everything that ended before the first of these, already worked out. */
-    more: { calendar?: Days; before?: Index } = {},
+    more: { calendar?: Days; before?: Index; /** Takes numbers as they stand, whatever their unit, to compare them with another app. */ asWritten?: boolean } = {},
   ) {
+    this.#asWritten = !!more.asWritten
     this.calendar = more.calendar ?? new Days(dayStart, bySleep ? spans.filter((s) => s.tag === 'sleep') : undefined, now)
     const { before } = more
+    this.#units = new Map(before ? before.#units : [])
     if (before) this.bySpan = new Map(before.bySpan)
     this.notes = notes.toSorted((a, b) => a.at - b.at)
     this.spans = spans.toSorted((a, b) => a.start - b.start)
@@ -72,24 +82,15 @@ export class Index {
       }
       const day = this.dayOf(note.at, note.off)
       on(day).notes.push(note)
-      for (const t of tokensOf(note)) {
-        const v = t.value
-        const base = { tag: t.name, at: note.at, off: note.off, day, note }
-        const type = t.type === 'tracker' ? this.trackers.get(t.name)?.type : undefined
-        // `#sleep` in a sentence mentions it, but nothing was measured.
-        if (type === 'timer' && (v.kind === 'none' || v.kind === 'word')) continue
-        if (t.type === 'person') push(this.people, { ...base, value: 1 })
-        else if (t.type === 'context') push(this.contexts, { ...base, value: v.kind === 'number' ? v.n : 1 })
-        else if (v.kind === 'word' || (type === 'choice' && t.raw)) push(this.samples, { ...base, value: 1, word: t.raw })
-        else push(this.samples, { ...base, value: v.kind === 'number' ? v.n : v.kind === 'length' ? v.ms : 1 })
-      }
+      const goesOn = !!note.more && (this.notes.some((n) => n.id === note.more) || !!before?.notes.some((n) => n.id === note.more))
+      this.#read(tokensOf(note), { at: note.at, off: note.off, day, note }, push, goesOn)
     }
     for (const span of this.spans) {
       const end = span.end ?? now
       const day = this.dayOf(end, span.endOff ?? span.off)
       on(day).spans.push(span)
       const l = life(span, this.bySpan.get(span.id) ?? [], now)
-      push(this.samples, { tag: span.tag, at: end, off: span.endOff ?? span.off, day, value: l.active, span })
+      for (const tag of lineOf(span.tag)) push(this.samples, { tag, at: end, off: span.endOff ?? span.off, day, value: l.active, span })
     }
     for (const list of this.samples.values()) list.sort((a, b) => a.at - b.at)
     if (before) {
@@ -109,6 +110,63 @@ export class Index {
     this.days = [...this.#on.keys()].sort()
   }
 
+  /** Turns what is written into samples, for the name itself and for every shorter one. */
+  #read(list: Token[], base: Pick<Sample, 'at' | 'off' | 'day' | 'note'>, push: (map: Map<string, Sample[]>, s: Sample) => void, goesOn: boolean, hidden = false) {
+    for (const t of list) {
+      const v = t.value
+      const line = lineOf(t.name)
+      if (t.type !== 'tracker') {
+        const map = t.type === 'person' ? this.people : this.contexts
+        for (const tag of line) push(map, { ...base, tag, value: t.type === 'context' && v.kind === 'number' ? v.n : 1 })
+        if (t.parts) this.#read(t.parts, base, push, goesOn, hidden)
+        continue
+      }
+      for (const tag of hidden ? [] : line) {
+        const def = this.def(tag)
+        const type = def?.type
+        // `#sleep` in a sentence mentions it, but nothing was measured.
+        if (type === 'timer' && (v.kind === 'none' || v.kind === 'word')) continue
+        if (v.kind === 'word' || (type === 'choice' && t.raw)) push(this.samples, { ...base, tag, value: 1, word: t.raw })
+        else {
+          if (v.kind === 'number' && v.unit && isMeasure(v.unit) && !def?.unit && (!def || type === 'value') && !this.#units.has(tag)) this.#units.set(tag, unitOf(v.unit))
+          const unit = this.unit(tag)
+          const n = this.#asWritten ? worth(v, undefined, undefined) : worth(v, t.raw, unit && !def?.unit ? { ...(def ?? { id: tag, tag, label: tag, emoji: '', colour: 'blue', type: 'value' }), unit } : def, base.at)
+          // The rest of the same coffee is not another one.
+          if (n !== null) push(this.samples, { ...base, tag, value: goesOn && v.kind === 'none' ? 0 : n })
+        }
+      }
+      const whole = line.map((tag) => this.trackers.get(tag))
+      if (t.parts) this.#read(t.parts, base, push, false, hidden || whole.some((d) => d?.apart))
+      const gives = whole.find((d) => d?.gives)?.gives
+      if (!gives || goesOn || hidden) continue
+      const amounts = this.amounts(t, base.at)
+      for (const g of gives) {
+        const n = arithmetic(g.formula, (name) => amounts.get(name) ?? null)
+        if (n !== null) for (const tag of lineOf(g.tag)) push(this.samples, { ...base, tag, value: n, estimate: true })
+      }
+    }
+  }
+  /** What something is made of, each part in its own unit. `n` is how much of it there was. */
+  amounts(t: Token, at = this.now): Map<string, number> {
+    const out = new Map([['n', worth(t.value, t.raw, this.def(t.name), at) ?? 1]])
+    for (const p of t.parts ?? []) {
+      if (p.type !== 'tracker') continue
+      for (const tag of lineOf(p.name)) {
+        const def = this.def(tag)
+        const n = worth(p.value, p.raw, def?.unit ? def : ({ ...def, tag, unit: this.unit(tag) } as Tracker), at)
+        if (n !== null) out.set(tag, (out.get(tag) ?? 0) + n)
+      }
+    }
+    return out
+  }
+  /** A tracker, or for `chips.lays` what it takes from `chips`. */
+  def(tag: string): Tracker | undefined {
+    return takesAfter(this.trackers, tag)
+  }
+  unit(tag: string): string | undefined {
+    return this.def(tag)?.unit ?? this.#units.get(tag)
+  }
+
   dayOf(ms: number, off?: number): string {
     return this.calendar.of(ms, off)
   }
@@ -123,7 +181,7 @@ export class Index {
     return this.samples.get(tag) ?? []
   }
   finished(tag: string): Span[] {
-    return this.spans.filter((s) => s.tag === tag && s.end !== undefined)
+    return this.spans.filter((s) => (s.tag === tag || s.tag.startsWith(`${tag}.`)) && s.end !== undefined)
   }
   running(): Span[] {
     return this.spans.filter((s) => s.end === undefined)
@@ -168,11 +226,11 @@ export class Index {
   }
 
   isMean(tag: string): boolean {
-    const t = this.trackers.get(tag)
+    const t = this.def(tag)
     return t ? (t.math ?? (t.type === 'range' || t.type === 'yesno' ? 'mean' : 'sum')) === 'mean' : false
   }
   isTime(tag: string): boolean {
-    const t = this.trackers.get(tag)
+    const t = this.def(tag)
     return t ? t.type === 'timer' : this.of(tag).some((s) => s.span)
   }
 

@@ -1,6 +1,7 @@
 import type { Index } from './index'
 import { tokensOf } from './index'
-import { tokens } from './text'
+import { flat, tokens, type Token } from './text'
+import { lineOf } from './tree'
 import { addDays, clock, HOUR, minuteOf } from './time'
 
 /**
@@ -113,7 +114,7 @@ export class Gate {
       }
       case 'add_note': {
         const text = String(args.text ?? '').slice(0, 4000)
-        const used = tokens(text).filter((t) => t.type === 'tracker').map((t) => t.name)
+        const used = flat(tokens(text)).filter((t) => t.type === 'tracker').map((t) => t.name)
         const not = used.find((t) => !this.#mayWrite(t))
         if (not) throw new Denied(`Not allowed to write #${not}.`)
         if (!used.length && !this.grant.writes.length) throw new Denied('Not allowed to write.')
@@ -123,7 +124,7 @@ export class Gate {
       case 'stop_timer': {
         const t = String(args.tag ?? '').replace(/^#/, '').toLowerCase()
         if (!this.#mayWrite(t)) throw new Denied(`Not allowed to write #${t}.`)
-        if (ix.trackers.get(t)?.type !== 'timer') throw new Denied(`#${t} is not a stopwatch.`)
+        if (ix.def(t)?.type !== 'timer') throw new Denied(`#${t} is not a stopwatch.`)
         return name === 'start_timer' ? { id: this.acts.start(t, this.grant.who) } : { stopped: this.acts.stop(t, this.grant.who) }
       }
       default:
@@ -131,32 +132,39 @@ export class Gate {
     }
   }
 
-  #mayRead = (tag: string) => this.grant.reads.includes('*') || this.grant.reads.includes(tag)
-  #mayWrite = (tag: string) => this.grant.writes.includes('*') || this.grant.writes.includes(tag)
+  /** A permission for `chips` is one for every kind of chips. One for `chips.lays` says nothing about the others. */
+  #mayRead = (tag: string) => this.grant.reads.includes('*') || lineOf(tag).some((t) => this.grant.reads.includes(t))
+  #mayWrite = (tag: string) => this.grant.writes.includes('*') || lineOf(tag).some((t) => this.grant.writes.includes(t))
 
   /** Removes trackers that were not granted and, unless allowed, replaces names. A note that is left empty goes. */
   #cut(text: string): string {
-    let out = ''
-    let at = 0
-    for (const t of tokens(text)) {
-      out += text.slice(at, t.from)
-      at = t.to
-      if (t.type === 'tracker' && !this.#mayRead(t.name)) continue
-      if (t.type === 'person' && !this.grant.people) {
-        if (!this.#names.has(t.name)) this.#names.set(t.name, `person ${this.#names.size + 1}`)
-        out += this.#names.get(t.name)
-      } else out += text.slice(t.from, t.to)
-    }
-    out += text.slice(at)
+    let out = this.#allowed(text, tokens(text), 0, text.length)
     if (!this.grant.people) {
       // Names are also written without an @, once someone has been mentioned with one.
       for (const name of this.#known()) out = out.replace(new RegExp(String.raw`(?<![\p{L}\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\p{L}\p{N}])`, 'giu'), () => this.#names.get(name) ?? 'someone')
     }
     return out.replace(/[ \t]{2,}/g, ' ').trim()
   }
+  #allowed(text: string, list: Token[], from: number, until: number): string {
+    let out = ''
+    let at = from
+    for (const t of list) {
+      out += text.slice(at, t.from)
+      at = t.to
+      // Goes with everything in its brackets, even what may be read elsewhere.
+      if (t.type === 'tracker' && !this.#mayRead(t.name)) continue
+      const start = t.from + 1 + t.name.length
+      const rest = t.parts ? this.#allowed(text, t.parts, start, t.to) : text.slice(start, t.to)
+      if (t.type === 'person' && !this.grant.people) {
+        if (!this.#names.has(t.name)) this.#names.set(t.name, `person ${this.#names.size + 1}`)
+        out += this.#names.get(t.name) + (t.parts ? rest : '')
+      } else out += text.slice(t.from, start) + rest
+    }
+    return out + text.slice(at, until)
+  }
   #known(): string[] {
     const all = new Set<string>()
-    for (const n of this.ix().notes) for (const t of tokensOf(n)) if (t.type === 'person') all.add(t.name)
+    for (const n of this.ix().notes) for (const t of flat(tokensOf(n))) if (t.type === 'person') all.add(t.name)
     return [...all]
   }
 }

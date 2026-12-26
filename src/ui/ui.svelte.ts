@@ -6,6 +6,9 @@ export type SheetState =
   | { kind: 'span'; id: string }
   | { kind: 'note'; id: string }
   | { kind: 'tracker'; tag?: string; type?: TrackerType; down?: boolean }
+  | { kind: 'log'; tag: string; /** Changes an earlier one instead. */ note?: string; /** Goes on with an earlier one. */ more?: string }
+  | { kind: 'noun'; name: string }
+  | { kind: 'tabs' }
   | { kind: 'library' }
   | { kind: 'nudge'; id?: string; from?: Record<string, unknown> }
 

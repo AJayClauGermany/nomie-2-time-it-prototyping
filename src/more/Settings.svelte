@@ -1,6 +1,7 @@
 <script lang="ts">
   import { feedback } from '../inputs/feedback.svelte'
   import { disallow, hosts } from '../platform/hosts'
+  import { permissions } from '../platform/permissions.svelte'
   import { canListen, mayStay, where } from '../platform/speech'
   import { store, type Settings } from '../state/store.svelte'
   const s = $derived(store.settings)
@@ -16,7 +17,7 @@
 </script>
 
 {#snippet toggle(key: 'hour12' | 'places' | 'listen', name: string, about: string, off = false)}
-  <label class="row spread set"><span class="grow"><b>{name}</b><br /><span class="small dim">{about}</span></span><input type="checkbox" switch checked={s[key]} disabled={off} onchange={(e) => store.set(key, e.currentTarget.checked)} /></label>
+  <label class="row spread set"><span class="grow"><b>{name}</b><br /><span class="small dim">{about}</span></span><input type="checkbox" switch checked={s[key]} disabled={off} onchange={(e) => (store.set(key, e.currentTarget.checked), key === 'places' && e.currentTarget.checked && permissions.use('location', true))} /></label>
 {/snippet}
 
 <section class="card">
@@ -38,6 +39,7 @@
     {#each list as h (h)}<div class="row spread"><span>{h}</span><button type="button" class="button small" onclick={() => (disallow(h), location.reload())}>Remove</button></div>{/each}
   </section>
 {/if}
+<p class="small"><a href="#/more/permissions">What the browser allows: camera, microphone, location</a></p>
 <label class="card small dim">This device is called<input value={store.me.name} maxlength="30" onchange={(e) => e.currentTarget.value.trim() && store.rename(e.currentTarget.value.trim())} /></label>
 
 <style>

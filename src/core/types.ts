@@ -1,3 +1,5 @@
+import type { Size } from './units'
+
 /**
  * What Time It stores. Three ideas carry everything:
  *
@@ -8,7 +10,7 @@
  *
  * Values live in the text (`#mood(4)`), as they did in Nomie, so the data stays readable without the app.
  */
-export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting'
+export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun'
 
 /** What a note does to its span. Without a mark it is simply something that happened during it. */
 export type Mark = 'start' | 'lap' | 'pause' | 'resume' | 'end'
@@ -22,6 +24,8 @@ export interface Note {
   text: string
   span?: string
   mark?: Mark
+  /** The same one, some time later: the rest of a coffee that was poured in an earlier note. It is not counted again. */
+  more?: string
   /** Hashes of attached recordings and pictures. */
   media?: string[]
   place?: Place
@@ -63,6 +67,24 @@ export interface Aim {
   long?: { every: number; ms: number }
 }
 
+/** A word somewhere along a scale, at a value or at a share of it. */
+export interface Stop {
+  at: number
+  pct?: boolean
+  label: string
+}
+
+/** What a stopwatch shows when it has the screen to itself. */
+export interface Zen {
+  show: ZenPart[]
+  /** What a tap on the time does. */
+  tap?: 'lap' | 'pause'
+  look?: 'dark' | 'colour'
+  /** Opens by itself when the timer starts. */
+  open?: boolean
+}
+export type ZenPart = 'name' | 'laps' | 'length' | 'clock' | 'stop' | 'lap' | 'pause'
+
 export type TrackerType = 'timer' | 'tick' | 'value' | 'range' | 'choice' | 'yesno' | 'text' | 'form'
 export type Colour = 'blue' | 'orange' | 'aqua' | 'yellow' | 'magenta' | 'green' | 'violet' | 'red'
 
@@ -99,19 +121,62 @@ export interface Tracker {
   good?: 'up' | 'down'
   /** Words people say for it, to recognise it in speech. */
   words?: string[]
+  /** Words along the scale, between its two ends. */
+  stops?: Stop[]
+  /** What one of something is, such as a slice or a mug, to work with its unit. */
+  sizes?: Size[]
+  /** Grams in a millilitre, to pour what is weighed. Many are known by name. */
+  density?: number
+  /** The unit that numbers without one had, up to a moment. */
+  was?: { until: number; unit: string }[]
+  /** What it is made of: tags to put in its brackets, `#coffee(#grounds(18g) #water(300g))`. */
+  parts?: string[]
+  /** What is in its brackets counts only here, and not for the day's total of each part. */
+  apart?: boolean
+  /** Worked out from what is in it, each time: caffeine from the grounds. */
+  gives?: { tag: string; formula: string }[]
+  /** For how long after it was logged one can go on with the same one, in milliseconds. */
+  lasts?: number
+  zen?: Zen
 }
 
 export interface Tile {
   tag: string
   /** Timers take two columns, everything else one. */
   size: 1 | 2
+  /** The name of the group it stands in. */
+  group?: string
 }
 
+/** How a group of tiles looks. Which tiles are in it, the tiles say. */
+export interface Group {
+  /** Small tiles, four in a row. */
+  small?: boolean
+  closed?: boolean
+}
+
+/** A tab on Now. */
 export interface Board {
   id: string
   name: string
   order: number
   tiles: Tile[]
+  groups?: Record<string, Group>
+  /** When it is for, in minutes since midnight. `open`: it comes to the front by itself then. */
+  hours?: { from: number; until: number; days?: number[]; open?: boolean }
+}
+
+/** The card behind an @. The name may be as vague as `@mom`, so that nothing says who that is. */
+export interface Noun {
+  id: string
+  /** Without the @. */
+  name: string
+  label: string
+  what: 'person' | 'place' | 'thing'
+  emoji?: string
+  /** Whatever is worth knowing, in Markdown. */
+  about?: string
+  place?: Place
 }
 
 /** A direction for a season, after the Theme System: not a goal that can be failed. */
@@ -187,4 +252,5 @@ export interface Rows {
   plugin: PluginRow
   media: Media
   setting: Setting
+  noun: Noun
 }

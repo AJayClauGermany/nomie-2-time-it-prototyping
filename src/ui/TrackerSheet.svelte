@@ -8,8 +8,12 @@
   import { controlFor, fitting } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
   import { store } from '../state/store.svelte'
-  import { board, place, removeTracker, shiftTile } from '../state/trackers'
+  import { changeUnit, place, removeTracker } from '../state/trackers'
+  import { setUp } from '../state/trackers'
+  import { asksMore } from '../state/log'
   import Icon from './Icon.svelte'
+  import MadeOf from './MadeOf.svelte'
+  import ScaleWords from './ScaleWords.svelte'
   import Spark from './Spark.svelte'
   import { ui } from './ui.svelte'
 
@@ -22,9 +26,9 @@
   let made = $state(untrack(() => tag))
   const t = $derived(made ? store.byTag.get(made) : undefined)
   let trial = $state<Answer>(null)
-  const tile = $derived(made ? board().tiles.find((x) => x.tag === made) : undefined)
   const edit = (f: Partial<Tracker>) => made && store.put('tracker', made, f)
 
+  const SIZES: [0 | 1 | 2, string, string][] = [[0, 'Not shown', 'Still there in notes and under Add'], [1, 'Small', 'One column. A tap logs it or asks'], [2, 'Wide', 'Two columns, set it without opening anything']]
   const START: Record<TrackerType, Partial<Tracker>> = {
     timer: { ask: {} }, tick: {}, range: { min: 1, max: 5, step: 1 }, value: { min: 0, max: 100, step: 1 }, choice: { picks: ['one', 'two'] }, yesno: {}, text: {}, form: { items: [] },
   }
@@ -101,14 +105,10 @@
         <label class="small dim">From<input type="number" value={t.min ?? 0} step="any" onchange={(e) => edit({ min: number(e) })} /></label>
         <label class="small dim">To<input type="number" value={t.max ?? 100} step="any" onchange={(e) => edit({ max: number(e) })} /></label>
         <label class="small dim">Steps of<input type="number" value={t.step ?? 1} min="0" step="any" onchange={(e) => edit({ step: number(e) || 1 })} /></label>
-        <label class="small dim">Unit<input value={t.unit ?? ''} onchange={(e) => edit({ unit: e.currentTarget.value.trim() || undefined })} /></label>
+        <label class="small dim">Unit<input value={t.unit ?? ''} list="units" autocapitalize="off" onchange={(e) => changeUnit(t, e.currentTarget.value.trim() || undefined)} /></label>
       </div>
-      {#if t.type === 'range'}
-        <div class="two">
-          <label class="small dim">Low end<input value={t.minLabel ?? ''} placeholder="Calm" onchange={(e) => edit({ minLabel: e.currentTarget.value.trim() || undefined })} /></label>
-          <label class="small dim">High end<input value={t.maxLabel ?? ''} placeholder="Tense" onchange={(e) => edit({ maxLabel: e.currentTarget.value.trim() || undefined })} /></label>
-        </div>
-      {/if}
+      <datalist id="units">{#each ['g', 'oz', 'ml', 'fl oz', 'cups', 'kg', 'lb', 'km', 'mi', 'min', 'kcal', '°C', '°F', '%'] as u (u)}<option value={u}></option>{/each}</datalist>
+      {#if t.type === 'range'}<ScaleWords {t} />{/if}
     {/if}
     {#if t.type === 'value' || t.type === 'range'}
       <label class="small dim">Several in a day
@@ -160,6 +160,7 @@
           {/if}
         </section>
       {/each}
+      <a class="row zen" href="#/zen/{t.tag}"><Icon name="full" /><span class="grow"><b>Zen view</b><br /><span class="small dim">Only the time, as large as it gets. The gear in it chooses what else is there{t.zen?.open ? '. Opens when it starts' : ''}</span></span><Icon name="right" size={18} /></a>
       <label class="small dim">Takes turns with others in
         <input value={t.lane ?? ''} placeholder="Nothing: runs beside everything" list="lanes" onchange={(e) => edit({ lane: e.currentTarget.value.trim() || undefined })} />
         <datalist id="lanes">{#each new Set(store.trackers.map((x) => x.lane).filter(Boolean)) as l (l)}<option value={l}></option>{/each}</datalist>
@@ -176,12 +177,24 @@
         <span class="row">{#each [['up', 'more'], ['down', 'less'], [undefined, 'neither']] as const as [g, n] (n)}<button type="button" class="chip" aria-pressed={t.good === g} onclick={() => edit({ good: g })}>{n}</button>{/each}</span>
       </div>
     {/if}
-    <div class="row spread wrap">
-      <span class="row small"><span class="dim">On Now</span>
-        {#each [[0, 'no'], [1, 'single'], [2, 'double']] as const as [s, n] (s)}{#if !(s === 1 && t.type === 'timer')}<button type="button" class="chip" aria-pressed={(tile?.size ?? 0) === s} onclick={() => place(t.tag, s)}>{n}</button>{/if}{/each}
-      </span>
-      {#if tile}<span class="row"><button type="button" class="chip" aria-label="Move earlier" onclick={() => shiftTile(t.tag, -1)}><Icon name="up" size={18} /></button><button type="button" class="chip" aria-label="Move later" onclick={() => shiftTile(t.tag, 1)}><Icon name="down" size={18} /></button></span>{/if}
-    </div>
+    {#if !t.formula}<MadeOf {t} />{/if}
+    <section>
+      <div class="row spread"><h3>On Now</h3><button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tabs' })}>Arrange…</button></div>
+      {#each store.boards as b (b.id)}
+        {const size = $derived(b.tiles.find((x) => x.tag === t.tag)?.size ?? 0)}
+        {#if store.boards.length > 1}<span class="small dim">{b.name}</span>{/if}
+        <div class={['sizes', { timer: t.type === 'timer' }]} role="radiogroup" aria-label={store.boards.length > 1 ? `On ${b.name}` : 'On Now'}>
+          {#each SIZES as [n, title, about] (n)}
+            {#if !(n === 1 && t.type === 'timer')}
+              <button type="button" role="radio" aria-checked={size === n} onclick={() => place(t.tag, n, b.id)}>
+                <span class="look" aria-hidden="true">{#each [0, 1] as c (c)}<i class={{ on: n === 2 || (n === 1 && c === 0), wide: n === 2 && c === 0, gone: n === 2 && c === 1 }}></i>{/each}</span>
+                <b>{t.type === 'timer' && n === 2 ? 'Shown' : title}</b><small class="dim">{t.type === 'timer' && n === 2 ? 'The timer, with its buttons' : n === 2 && (['tick', 'text', 'form'].includes(t.type) || asksMore(t) || t.formula) ? 'Two columns, easier to hit' : about}</small>
+              </button>
+            {/if}
+          {/each}
+        </div>
+      {/each}
+    </section>
     <div class="row spread">
       <button type="button" class="button small danger" onclick={() => (ui.close(), removeTracker(t))}><Icon name="trash" size={16} /> Remove</button>
       <span class="small dim">Written as <code>#{t.tag}</code></span>
@@ -190,7 +203,7 @@
 {:else}
   <div class="stack">
     <p>#{made} was only ever typed. Give it a name to choose how it looks and asks.</p>
-    <button type="button" class="button main" onclick={() => store.put('tracker', made!, { tag: made!, label: store.tracker(made!).label, emoji: '•', colour: 'blue', type: store.tracker(made!).type })}>Set it up</button>
+    <button type="button" class="button main" onclick={() => setUp(made!)}>Set it up</button>
   </div>
 {/if}
 
@@ -230,6 +243,59 @@
   }
   .opt > button {
     min-height: 40px;
+  }
+  .sizes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .sizes.timer {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sizes button {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    padding: 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+  }
+  .sizes [aria-checked='true'] {
+    border: 2px solid var(--ink);
+    padding: 9px;
+  }
+  .sizes small {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  .look {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    height: 20px;
+    margin-bottom: 4px;
+  }
+  .look i {
+    border-radius: 4px;
+    border: 1.5px dashed var(--line);
+  }
+  .look .on {
+    border: 0;
+    background: var(--c);
+  }
+  .look .wide {
+    grid-column: span 2;
+  }
+  .look .gone {
+    display: none;
+  }
+  .zen {
+    gap: 12px;
+    color: inherit;
+    text-decoration: none;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
   }
   .four {
     display: grid;

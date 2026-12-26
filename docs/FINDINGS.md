@@ -44,6 +44,24 @@ Some offer one small thing to try, which becomes a nudge and is judged later by 
 | The browser's private file system (OPFS)       | Missing in WebKitGTK. IndexedDB with plain bytes works everywhere                                                 |
 | The browser's speech recognition               | May send the voice to its maker. It is off by default. The microphone on the phone's keyboard does the same       |
 
+## Units, kinds and parts
+
+Everything still lives in the text of the note, so none of this needed a new kind of data.
+
+| Written                                             | Means                                                              |
+| --------------------------------------------------- | ------------------------------------------------------------------ |
+| `#water(12oz)`                                      | Kept as written, counted as 355 ml if water is in millilitres      |
+| `#chips.doritos.cool_ranch`                         | Also counts for `#chips.doritos` and `#chips`                      |
+| `#coffee(#grounds(18g) #water(300ml))`              | One coffee, and each part under its own name                       |
+
+- **Weight becomes volume only if the density is known.** It is, for about twenty things found by name. An ounce of something poured is a fluid ounce. What cannot be converted is marked in the note and left out of sums, never guessed
+- **Changing the unit of a tracker** keeps the meaning of older numbers without one
+- **Detail is optional.** Kinds open one row at a time, and stopping early is fine. Parts are asked for only by trackers that have some. Such a tracker takes two taps instead of one, which is the price
+- **“The same as at 9:10”** is set for each tracker, with a time limit. It adds the parts without counting another coffee
+- Estimates such as caffeine (10 mg for each gram of grounds) are rough, and the formula can be changed
+
+Not done: a database of food, recipes with a name of their own, and units inside formulas.
+
 ## Coming from Nomie
 
 Nomie has no stretches of time and hardly any forms, so people made their own. This is what the import looks for, and what it becomes. Each of these is a proposal that can be changed before anything happens.
@@ -117,6 +135,13 @@ Assistants use the same gate, plus names replaced with “person 1”, a yes for
 - A relay in the home network needs a certificate, because browsers only allow encryption, microphone and offline use over HTTPS. `tailscale serve 8787` is the shortest way.
 - “Capture only” lets a phone delete pictures and recordings once another device has confirmed them by checksum.
 
+### Other networks, and the camera
+
+- **A page opened over `http://` never gets the camera, and the browser does not ask.** The app used to say “No camera found”, which was wrong. It now says why, and **More → Permissions** shows it. This is the most likely reason if an iPhone never asked, but I could not check it on one
+- **A photo of the code** works too, and needs no permission
+- **Browsers hide the real address of a device** behind a name that is only understood within one Wi-Fi. That is most likely why two devices on a VPN did not find each other. Once the camera is allowed, the real address goes into the code. It can also be typed. One of the two devices is enough
+- **No browser lets a page search the network**, so there is no such option. A native app can. Until then, the own relay behind `tailscale serve` is the way to stay in step from anywhere
+
 ## WebKit
 
 - **Missing in WebKitGTK, so also in Tauri on Linux:** WebRTC, OPFS, `navigator.storage`, the share sheet, speech recognition, vibration, Temporal. The app says so, and offers another way.
@@ -163,12 +188,16 @@ A second device gets all of it in 1.3 s over a relay and in 5 s directly. Openin
 - Tap a running timer → **Lock screen controls**. Do they show, and does “next track” lap?
 - **Devices → As a file** → AirDrop to a Mac. Does it open there without fiddling?
 - **Devices → Next to each other**, with the laptop. Does iOS ask for access to the local network?
+- **More → Permissions**: what does it say for the camera? Does **Ask me now** ask?
+- With the VPN on: **Next to each other** → **On a VPN, or in different networks?** Does it connect after allowing the camera, and with a typed address?
 - Scan a code with the normal camera app. It opens Safari, whose data is separate from the Home Screen app. Is that confusing?
 - **More → Alerts → Try it in 10 seconds**, then lock the phone. Once as it is, once with “Hold the lock screen”. Does it ring?
 - Is a sleep timer still right after a night with the app closed? It should be: only the start is stored.
 
 **Decisions**
 
+- “Zen” is a working title. Others: Bare, Just the time, Big clock.
+- Should a tracker with parts log at once, and ask for the parts afterwards?
 - Does a day that ends with sleep feel right after a late night, and after one without sleep?
 - With your own Nomie backup: which patterns are not right, and is something you did for time or surveys not recognised at all?
 - Is it fine that insights only look at the last 170 days?

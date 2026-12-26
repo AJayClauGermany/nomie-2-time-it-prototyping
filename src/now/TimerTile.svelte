@@ -104,6 +104,7 @@
       <button type="button" class="button stop" onclick={() => (finish(span), cue('done'))}><Icon name="stop" size={18} /> Stop</button>
       {#if canLap}<button type="button" class="button lap" disabled={life.isPaused} onclick={lap}><Icon name="lap" size={18} /> Lap</button>{/if}
       <button type="button" class="button icon" onclick={() => togglePause(span.id)} aria-label={life.isPaused ? 'Resume' : 'Pause'}><Icon name={life.isPaused ? 'play' : 'pause'} size={18} /></button>
+      {#if tracker.tag !== 'sleep'}<button type="button" class="button icon" onclick={() => go(`zen/${tracker.tag}`)} aria-label="Zen: only the time" title="Zen: only the time"><Icon name="full" size={18} /></button>{/if}
       {#if tracker.tag === 'sleep' && !row}<button type="button" class="button icon" onclick={() => go(`night/${span.id}`)} aria-label="Nightstand"><Icon name="moon" size={18} /></button>{/if}
     </div>
 

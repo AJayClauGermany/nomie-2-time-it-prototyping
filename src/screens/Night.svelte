@@ -75,8 +75,8 @@
     hold = 0
     if (long && span) {
       cue('done')
-      go('now')
-      finish(span)
+      const s = span
+      go('now', () => finish(s))
     } else if (tap) {
       write(token('woke'), { span: id })
       cue('press')

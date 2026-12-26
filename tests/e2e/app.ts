@@ -34,7 +34,7 @@ export const NOW = new Date('2026-05-14T18:00:00+02:00').getTime()
 
 export async function open(page: Page, path = 'now', x = '') {
   await page.goto(`./?x=${x}#/${path}`)
-  await page.getByRole('heading').first().waitFor()
+  await page.getByRole('heading').or(page.locator('.zen')).first().waitFor()
 }
 export async function atTime(page: Page, ms = NOW) {
   await page.addInitScript(

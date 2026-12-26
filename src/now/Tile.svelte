@@ -8,11 +8,12 @@
   import type { Answer } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answer } from '../state/asks.svelte'
+  import { asksMore, open } from '../state/log'
   import { store } from '../state/store.svelte'
   import { ui } from '../ui/ui.svelte'
 
   /** Everything that is not a stopwatch. Double width puts the control itself on the board. */
-  let { tracker, size = 1, row = false }: { tracker: Tracker; size?: 1 | 2; row?: boolean } = $props()
+  let { tracker, size = 1, row = false, small = false }: { tracker: Tracker; size?: 1 | 2; row?: boolean; /** One of many in a group: only a face and a name. */ small?: boolean } = $props()
 
   const today = $derived(store.today)
   const samples = $derived(store.ix.of(tracker.tag).filter((s) => s.day === today))
@@ -26,7 +27,7 @@
     return show(store.ix, tracker.tag, store.ix.daily(tracker.tag).get(today) ?? samples.at(-1)!.value)
   })
   const computed = $derived(tracker.formula ? store.ix.daily(tracker.tag).get(today) : undefined)
-  const embedded = $derived(size === 2 && !row && !['form', 'text', 'tick'].includes(tracker.type) && !tracker.formula)
+  const embedded = $derived(size === 2 && !row && !small && !asksMore(tracker) && !['form', 'text', 'tick'].includes(tracker.type) && !tracker.formula)
 
   let value = $state<Answer>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -43,6 +44,7 @@
   }
   function tap() {
     if (tracker.formula) ui.show({ kind: 'tracker', tag: tracker.tag })
+    else if (asksMore(tracker)) ui.show({ kind: 'log', tag: tracker.tag })
     else if (tracker.type === 'tick') {
       write(token(tracker.tag))
       cue('up')
@@ -60,13 +62,15 @@
     <i class="wait"></i>
   </article>
 {:else}
-  <div class={['tile', { wide: size === 2, row }]} style:--c="var(--{tracker.colour})">
+  <!-- Something that lasts, and was logged a moment ago, can be gone on with. -->
+  {const going = $derived(open(tracker.tag))}
+  <div class={['tile', { wide: size === 2 && !small, row, small: small && !row }]} style:--c="var(--{tracker.colour})">
     <button type="button" class="main" onclick={tap}>
       <span class="emoji" aria-hidden="true">{tracker.emoji}</span>
       <b class="cut">{tracker.label}</b>
-      <small class="dim num cut">{computed !== undefined ? show(store.ix, tracker.tag, computed) : now || ' '}</small>
+      <small class="dim num cut">{computed !== undefined ? show(store.ix, tracker.tag, computed) : now || ' '}{#if going && !small}{' '}· still going{/if}</small>
     </button>
-    <button type="button" class="edit" aria-label="{tracker.label}, details" onclick={() => ui.show({ kind: 'tracker', tag: tracker.tag })}><i></i><i></i><i></i></button>
+    {#if !small || row}<button type="button" class="edit" aria-label="{tracker.label}, details" onclick={() => ui.show({ kind: 'tracker', tag: tracker.tag })}><i></i><i></i><i></i></button>{/if}
   </div>
 {/if}
 
@@ -124,6 +128,25 @@
     height: 4px;
     border-radius: 50%;
     background: var(--dim);
+  }
+  .small .main {
+    min-height: 84px;
+    padding: 8px 6px 6px;
+    justify-items: center;
+    text-align: center;
+  }
+  .small {
+    box-shadow: inset 0 3px var(--c);
+    border-radius: 12px;
+  }
+  .small b,
+  .small small {
+    max-width: 100%;
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
+  .small small {
+    font-size: 0.74rem;
   }
   .row .main {
     min-height: 52px;

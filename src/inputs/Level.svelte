@@ -2,6 +2,7 @@
   import { cueChange } from './feedback.svelte'
   import { drag, slider } from './gestures'
   import { bounds, snap, type InputProps } from './shared'
+  import Stops from './Stops.svelte'
   /** A battery to fill, or a thermometer to raise. Both are one drag or one tap. */
   let { tracker, value, usual, set, look }: InputProps & { look: 'battery' | 'thermo' } = $props()
   const b = $derived(bounds(tracker))
@@ -24,7 +25,7 @@
   <i style:width="{Math.max(look === 'battery' ? 6 : 0, part * 100)}%"></i>
   {#each { length: Math.max(0, cells - 1) } as _, k}<s style:left="{((k + 1) / cells) * 100}%"></s>{/each}
 </div>
-<div class="row spread small dim"><span>{tracker.minLabel ?? b.min}</span><span>{tracker.maxLabel ?? b.max}</span></div>
+<Stops {tracker} {value} left={look === 'thermo' ? 18 : 0} right={look === 'thermo' ? 0 : 8} />
 
 <style>
   .level {

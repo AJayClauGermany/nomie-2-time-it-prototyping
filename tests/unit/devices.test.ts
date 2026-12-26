@@ -5,7 +5,7 @@ import { randomKey, sha256, utf8 } from '../../src/core/crypto'
 import { receive, receiveMedia, send, sendMedia, type Box, type Mate } from '../../src/core/letters'
 import { Hlc, latest, merge, write, type Row } from '../../src/core/rows'
 import type { Host } from '../../src/core/sync'
-import { read, squeeze, unsqueeze, write as sdp } from '../../src/platform/rtc'
+import { isAddress, read, squeeze, unsqueeze, withTyped, write as sdp } from '../../src/platform/rtc'
 import { start } from '../../relay/server.mjs'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -141,6 +141,12 @@ describe('session descriptions', () => {
     expect(back.hosts.map((h) => h.port)).toEqual([50123, 50124, 50125])
     expect(back.hosts[2].host).toBe('fd00:0000:0000:0000:0000:0000:01c2:0003')
     expect(read(sdp(back))).toEqual(back)
+  })
+  it('say where a device is on a VPN, if someone typed it, and put that first', () => {
+    const hidden = { ...read(chromium), hosts: [{ host: '0f3b5bd5-9b8c-4e13-93a8-b1d1f7f0c001.local', port: 50124 }] }
+    expect(unsqueeze(squeeze(withTyped(hidden, ['100.101.102.103']))).hosts).toEqual([{ host: '100.101.102.103', port: 50124 }, ...hidden.hosts])
+    expect(withTyped(hidden, ['example.com', '1.2.3.999'])).toEqual(hidden)
+    expect(['100.64.0.1', 'fd7a:115c:a1e0::1', '256.1.1.1', 'mac.local', ''].map(isAddress)).toEqual([true, true, false, false, false])
   })
   it('cannot smuggle in lines of their own', () => {
     const w = read(chromium)

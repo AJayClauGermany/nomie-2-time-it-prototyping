@@ -1,5 +1,7 @@
 import type { Tracker } from './types'
-import { token, tokens } from './text'
+import { convert, isMeasure, unitOf } from './units'
+import { rulesOf } from './worth'
+import { flat, token, tokens } from './text'
 import { HOUR, MIN } from './time'
 
 /**
@@ -66,10 +68,11 @@ function length(text: string): { ms: number; from: number; to: number } | null {
   return m ? { ms: Math.round(count(m) * MIN), from: m.index, to: m.index + m[0].length } : null
 }
 
+const UNITS = String.raw`fl\.? oz|oz|ounces?|cups?|glass(?:es)?|ml|millilit(?:er|re)s?|l|lit(?:er|re)s?|pints?|g|grams?|kg|kilos?|lbs?|pounds?|slices?|scoops?|mugs?|bottles?|cans?`
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export function suggest(text: string, trackers: Tracker[]): Suggestion[] {
-  const taken = new Set(tokens(text).map((t) => t.name))
+  const taken = new Set(flat(tokens(text)).map((t) => t.name))
   const out: Suggestion[] = []
   // Each clause speaks about its own thing: "slept seven hours, two coffees and felt great".
   const clauses: { text: string; at: number }[] = []
@@ -124,11 +127,14 @@ function valueIn(clause: string, hit: RegExpExecArray, t: Tracker): Pick<Suggest
   }
   // The number right beside the name wins: "two coffees", "mood was a four", "stress 7 out of 10".
   const bare = String.raw`(${NUM})(?:[\s-]+(one|two|three|four|five|six|seven|eight|nine)\b)?(\s+and a half)?`
-  const near = new RegExp(String.raw`\b${bare}(?:\s+(?:${t.unit ? escape(t.unit) + '|' : ''}cups?|glass(?:es)?|more|big|small|large|strong)){0,2}(?:\s+of)?\s*$`, 'i').exec(before)
+  const near = new RegExp(String.raw`\b${bare}(?:\s+(?:${t.unit ? escape(t.unit) + '|' : ''}${UNITS}|more|big|small|large|strong)){0,2}(?:\s+of)?\s*$`, 'i').exec(before.replace(/(\d)([a-z]+)\s*(?=$|of\b)/i, '$1 $2 '))
   const after = new RegExp(String.raw`^\s*(?:is|was|at|of|about|around|level|:|=|like|maybe|a|an|\s)*\s*\b${bare.replace(NUM, PLAIN)}\b`, 'i').exec(rest)
   const m = t.type === 'range' ? (after ?? near) : (near ?? after)
   if (m && !(t.type === 'range' && /^(a|an|no)$/i.test(m[1]))) {
     const n = count(m)
+    // "Three glasses of water" are not three millilitres.
+    const unit = m === near && t.type === 'value' && t.unit && isMeasure(t.unit) ? new RegExp(String.raw`\s(${UNITS})(?:\s+of)?\s*$`, 'i').exec(m[0])?.[1].toLowerCase() : undefined
+    if (unit && unitOf(unit) !== unitOf(t.unit!)) return convert(n, unit, t.unit!, rulesOf(t)) === null ? null : { token: token(t.tag, `${n} ${unit}`), value: `${n} ${unit}` }
     if ((t.min === undefined || n >= t.min) && (t.max === undefined || n <= t.max || t.type !== 'range')) return { token: token(t.tag, n), value: n }
   }
   if (t.type === 'range') {

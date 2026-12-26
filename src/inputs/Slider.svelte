@@ -1,5 +1,6 @@
 <script lang="ts">
   import { bounds, type InputProps } from './shared'
+  import Stops from './Stops.svelte'
   let { tracker, value, usual, set }: InputProps = $props()
   const b = $derived(bounds(tracker))
   const at = (n: number) => `${((n - b.min) / (b.max - b.min)) * 100}%`
@@ -14,7 +15,7 @@
   />
   {#if usual !== undefined}<i style:left={at(usual)} title="Usual"></i>{/if}
 </div>
-<div class="row spread small dim"><span>{tracker.minLabel ?? b.min}</span><span>{tracker.maxLabel ?? b.max}</span></div>
+<Stops {tracker} {value} left={14} right={14} />
 
 <style>
   .slider {

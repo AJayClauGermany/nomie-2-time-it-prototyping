@@ -3,6 +3,7 @@ import { token } from '../core/text'
 import { MIN } from '../core/time'
 import { aimIn, runningOf, write } from './actions'
 import { begin, finish } from './asks.svelte'
+import { asksMore } from './log'
 import { store } from './store.svelte'
 import { say } from './toast.svelte'
 import { ui } from '../ui/ui.svelte'
@@ -15,7 +16,7 @@ import { ui } from '../ui/ui.svelte'
  */
 export function follow(parts: string[], query: URLSearchParams) {
   const [, verb, tag = ''] = parts
-  const t = store.byTag.get(tag)
+  const t = store.ix.def(tag)
   const running = t && runningOf(tag)
   // By its id, because by the time someone taps, another one may be running.
   const span = store.running.find((s) => s.id === tag)
@@ -28,7 +29,8 @@ export function follow(parts: string[], query: URLSearchParams) {
   } else if (verb === 'note') ui.draft = query.get('text') ?? ''
   else if (!t) say(tag ? `There is no #${tag} here` : 'This link does nothing')
   else if (verb === 'log') {
-    if (t.type === 'tick') write(token(tag))
+    if (asksMore(t)) ui.show({ kind: 'log', tag })
+    else if (t.type === 'tick') write(token(tag))
     else ui.show({ kind: 'ask', tags: t.type === 'form' ? (t.items ?? []) : [tag], title: t.label, ...(t.type === 'form' ? { card: tag } : {}) })
   } else if (t.type !== 'timer') say(`${t.label} is not a stopwatch`)
   else if (verb === 'stop' || (verb === 'toggle' && running)) {

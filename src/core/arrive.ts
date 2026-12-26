@@ -1,6 +1,6 @@
 import type { Result } from './migrate'
 import type { Kind, Note, Rows, Span, Tile, Tracker } from './types'
-import { tokens } from './text'
+import { flat, tokens } from './text'
 
 /** What is here before something is brought in. */
 export interface There {
@@ -21,7 +21,7 @@ export type Change = { [K in Kind]: { kind: K; id: string; fields: Partial<Omit<
 export function arrive(r: Result, there: There): { write: Change[]; drop: { kind: Kind; id: string }[] } {
   const again = [there.notes, there.spans].some((l) => l.some((x) => x.by === 'nomie'))
   const own = new Set(there.spans.filter((s) => s.by !== 'nomie').map((s) => s.tag))
-  for (const n of there.notes) if (n.by !== 'nomie') for (const t of tokens(n.text)) if (t.type === 'tracker') own.add(t.name)
+  for (const n of there.notes) if (n.by !== 'nomie') for (const t of flat(tokens(n.text))) if (t.type === 'tracker') own.add(t.name)
   const known = new Map(there.trackers.map((t) => [t.tag, t]))
   const fresh = (kind: 'note' | 'span') => (x: { id: string }) => !again || !there.has(kind, x.id)
 
@@ -30,7 +30,7 @@ export function arrive(r: Result, there: There): { write: Change[]; drop: { kind
     if (old && again) return []
     let fields: Partial<Omit<Tracker, 'id'>> = t
     // Nothing was logged with it, so it is only what the app came with. What Nomie says about it fits the data.
-    if (old && !own.has(t.tag)) fields = { ...old, min: undefined, max: undefined, step: undefined, minLabel: undefined, maxLabel: undefined, picks: undefined, unit: undefined, input: undefined, ...t }
+    if (old && !own.has(t.tag)) fields = { ...old, min: undefined, max: undefined, step: undefined, minLabel: undefined, maxLabel: undefined, picks: undefined, unit: undefined, stops: undefined, input: undefined, ...t }
     else if (old) {
       fields = { type: t.type === 'timer' ? 'timer' : old.type }
       if (old.type === 'range' && t.type === 'range') Object.assign(fields, { min: Math.min(old.min ?? 1, t.min ?? 1), max: Math.max(old.max ?? 10, t.max ?? 10) })

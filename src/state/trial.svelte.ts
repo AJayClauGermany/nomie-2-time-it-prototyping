@@ -23,7 +23,7 @@ export async function begin(s: Study, plan: Plan, file: string) {
   const result = migrate(s, plan)
   const { dayStart, bySleep } = store.settings
   const last = s.backup.logs.at(-1)?.at ?? clock.now()
-  const differences = check(result, new Index(result.notes, result.spans, result.trackers.map((t) => ({ ...t, id: t.tag })), last, dayStart, bySleep))
+  const differences = check(result, new Index(result.notes, result.spans, result.trackers.map((t) => ({ ...t, id: t.tag })), last, dayStart, bySleep, { asWritten: true }))
   const shapes = patterns(s, result)
   const { logs, ...backup } = s.backup
   const outcome: Outcome = {

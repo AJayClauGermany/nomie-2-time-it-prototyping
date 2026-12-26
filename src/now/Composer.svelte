@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import { suggest, type Suggestion } from '../core/suggest'
-  import { token, tokens, toTag } from '../core/text'
+  import { flat, insideOf, token, tokens, toTag } from '../core/text'
   import { clock as clockText, human, minuteOf, offsetAt } from '../core/time'
   import { controlFor } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
@@ -9,9 +9,15 @@
   import { dropBlob } from '../platform/db'
   import { load, save } from '../platform/local'
   import { canRecord, keepPicture, record, rescue, type Kept, type Recording } from '../platform/media'
+  import { why } from '../platform/permissions.svelte'
   import { here } from '../platform/place'
   import { canListen, listen } from '../platform/speech'
+  import { labelOf } from '../core/tree'
   import { write } from '../state/actions'
+  import { answerOf, withUnit } from '../state/asks.svelte'
+  import { kindsOf, meaning } from '../state/log'
+  import { editNoun, faceOf, nounOf, nouns } from '../state/nouns'
+  import { setUp } from '../state/trackers'
   import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
@@ -65,14 +71,16 @@
   const attach = $derived(lab.pick('attach') === 'ask' && !span && store.running.length > 0)
   const target = $derived(span ?? (attach ? (chosen === undefined ? store.running[0]?.id : (chosen ?? undefined)) : undefined))
 
+  const NO_VALUE = new Set(['timer', 'tick', 'text', 'form'])
   // What is being typed right now: `#mo`, `@sa`, `+ho`.
-  const typing = $derived(/(?:^|[\s(])([#@+])([\p{L}\p{N}_]*)$/u.exec(text.slice(0, caret)))
+  const typing = $derived(/(?:^|[\s(])([#@+])([\p{L}\p{N}_.]*)$/u.exec(text.slice(0, caret)))
   // The caret is in or right behind a value: show the control for it.
   const under = $derived.by(() => {
-    const t = tokens(text).find((t) => t.type === 'tracker' && caret > t.from && caret <= t.to)
-    const tr = t && store.byTag.get(t.name)
+    // Of `#coffee(#water(300))`, it is the water that is being filled in.
+    const t = flat(tokens(text)).findLast((t) => t.type === 'tracker' && caret > t.from && caret <= t.to && !NO_VALUE.has(store.ix.def(t.name)?.type ?? 'tick'))
+    const tr = t && store.ix.def(t.name)
     // Under one tag there is one answer. For another, the tag can be written again.
-    return t && tr && !['timer', 'tick', 'text', 'form'].includes(tr.type) ? { token: t, tracker: tr.many ? { ...tr, many: false } : tr } : undefined
+    return t && tr ? { token: t, tracker: tr.many ? { ...tr, many: false } : tr } : undefined
   })
   const options = $derived.by(() => {
     if (!typing) return []
@@ -80,13 +88,23 @@
     const w = word.toLowerCase()
     // Written out in full: the control for it is more useful than its name.
     if (under && under.token.name === w) return []
+    // "I had #chips." ends a sentence. "#chips." may also go on, so the kinds are offered, but nothing new.
+    const clean = word.split('.').map(toTag).filter(Boolean).join('.')
+    const fresh = clean && !word.endsWith('.')
     if (sign === '#') {
-      const list = store.trackers.filter((t) => !w || t.tag.includes(w) || t.label.toLowerCase().includes(w)).sort((a, b) => store.ix.of(b.tag).length - store.ix.of(a.tag).length)
-      const out = list.slice(0, 6).map((t) => ({ key: t.tag, name: `${t.emoji} ${t.label}`, put: t.tag, make: false }))
-      if (w && !store.byTag.has(w)) out.push({ key: `+${w}`, name: `New: ${w}`, put: toTag(w), make: true })
+      const all = [...store.trackers, ...(w.includes('.') ? kindsOf(w.slice(0, w.lastIndexOf('.'))).filter((k) => !store.byTag.has(k)).map((k) => store.tracker(k)) : [])]
+      const list = all.filter((t) => !w || t.tag.includes(w) || t.label.toLowerCase().includes(w)).sort((a, b) => store.ix.of(b.tag).length - store.ix.of(a.tag).length)
+      const out = list.slice(0, 6).map((t) => ({ key: t.tag, name: `${t.emoji} ${t.tag.includes('.') ? `${store.tracker(t.tag.split('.')[0]).label} › ` : ''}${t.label}`, put: t.tag, make: false }))
+      if (fresh && !store.byTag.has(clean)) out.push({ key: `+${clean}`, name: `New: ${clean}`, put: clean, make: true })
       return out
     }
-    const known = sign === '@' ? store.ix.people : store.ix.contexts
+    if (sign === '@') {
+      const list = nouns().filter((x) => x.noun.name.includes(w) || x.noun.label.toLowerCase().includes(w)).sort((a, b) => b.times - a.times)
+      const out = list.slice(0, 6).map((x) => ({ key: x.noun.name, name: `${faceOf(x.noun)} ${x.noun.label}`, put: x.noun.name, make: false }))
+      if (fresh && !list.some((x) => x.noun.name === clean)) out.push({ key: `+${clean}`, name: `New: ${faceOf(nounOf(clean))} ${clean}`, put: clean, make: true })
+      return out
+    }
+    const known = store.ix.contexts
     return [...known.keys()].filter((n) => n.includes(w)).sort((a, b) => known.get(b)!.length - known.get(a)!.length).slice(0, 6).map((n) => ({ key: n, name: n, put: n, make: false }))
   })
   const found = $derived(text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
@@ -94,7 +112,9 @@
   function put(o: (typeof options)[number]) {
     if (!typing) return
     const from = caret - typing[2].length
-    if (o.make) store.put('tracker', o.put, { tag: o.put, label: o.put.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()), emoji: '•', colour: 'blue', type: 'tick' })
+    if (o.make && typing[1] === '@') editNoun(o.put, {})
+    else if (o.make && store.ix.def(o.put)) setUp(o.put)
+    else if (o.make) store.put('tracker', o.put, { tag: o.put, label: labelOf(o.put), emoji: '•', colour: 'blue', type: 'tick' })
     const rest = text.slice(caret)
     text = text.slice(0, from) + o.put + (rest.startsWith(' ') ? '' : ' ') + rest
     place(from + o.put.length)
@@ -115,7 +135,7 @@
     if (!under || Array.isArray(v)) return
     ours = true
     const { token: t } = under
-    const next = token(t.name, v)
+    const next = token(t.name, withUnit(under.tracker, v) as string | number | null, insideOf(text, t))
     text = text.slice(0, t.from) + next + text.slice(t.to)
     caret = t.from + next.length
   }
@@ -172,7 +192,7 @@
       }
       tick()
     } catch (e) {
-      say(e instanceof DOMException && e.name === 'NotAllowedError' ? 'The microphone is not allowed. Change it in the browser’s site settings.' : 'No microphone found')
+      say(why(e, 'microphone'))
     }
   }
   async function pictures(files: FileList | null | undefined) {
@@ -189,7 +209,7 @@
 
   function keys(e: KeyboardEvent) {
     ours = false
-    if (options.length && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(e.key) && !(e.key === 'Enter' && !typing?.[2])) {
+    if (options.length && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(e.key) && !(e.key === 'Enter' && (!typing?.[2] || typing[2].endsWith('.')))) {
       e.preventDefault()
       if (e.key === 'ArrowDown') pick = (pick + 1) % options.length
       else if (e.key === 'ArrowUp') pick = (pick - 1 + options.length) % options.length
@@ -208,7 +228,8 @@
     </div>
   {:else if under}
     {const View = $derived(controlFor(under.tracker).view)}
-    <div class="under"><View tracker={under.tracker} value={under.token.value.kind === 'number' ? under.token.value.n : under.token.value.kind === 'word' ? under.token.value.word : null} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
+    {const says = $derived(meaning(under.token.raw ?? '', under.tracker))}
+    <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{under.tracker.label}: {under.token.raw} {says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
   {:else if found.length}
     <div class="scroll opts" aria-label="Found in your words">
       {#each found as s (s.tag)}
@@ -311,6 +332,9 @@
   }
   .found {
     background: color-mix(in oklab, var(--accent) 14%, var(--card));
+  }
+  .warn {
+    color: var(--warn);
   }
   .under {
     padding: 12px;

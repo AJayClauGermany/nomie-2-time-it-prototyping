@@ -1,4 +1,4 @@
-import { MIN } from './time'
+import { HOUR, MIN } from './time'
 import type { Tile, Tracker } from './types'
 
 type Def = Omit<Tracker, 'id'>
@@ -10,7 +10,7 @@ export const SLEEP: Def = {
 }
 export const RESTED: Def = {
   tag: 'rested', label: 'Rested', emoji: '🔋', colour: 'aqua', type: 'range', min: 1, max: 5, step: 1, input: 'battery',
-  minLabel: 'Drained', maxLabel: 'Rested', good: 'up', words: ['rested', 'refreshed'],
+  minLabel: 'Drained', stops: [{ at: 50, pct: true, label: 'Half-rested' }], maxLabel: 'Rested', good: 'up', words: ['rested', 'refreshed'],
 }
 
 export interface Pack {
@@ -76,5 +76,30 @@ export const packs: Pack[] = [
       { tag: 'ate', label: 'Ate', emoji: '🍽️', colour: 'orange', type: 'choice', picks: ['breakfast', 'lunch', 'dinner', 'snack'], input: 'chips' },
     ],
     tiles: [{ tag: 'checkin', size: 2 }, { tag: 'mood', size: 1 }, { tag: 'water', size: 1 }],
+  },
+  {
+    id: 'brew', name: 'Coffee, by the gram', about: 'Grounds and water in each cup, in any unit, and roughly how much caffeine that is',
+    trackers: [
+      { tag: 'coffee', label: 'Coffee', emoji: '☕', colour: 'orange', type: 'tick', parts: ['grounds', 'water', 'milk'], gives: [{ tag: 'caffeine', formula: 'grounds * 10' }], lasts: 4 * HOUR, words: ['coffees', 'espresso', 'latte'] },
+      { tag: 'grounds', label: 'Grounds', emoji: '🫘', colour: 'orange', type: 'value', unit: 'g', min: 0, max: 60, step: 1, input: 'stepper', sizes: [{ name: 'scoop', n: 10, unit: 'g' }] },
+      { tag: 'water', label: 'Water', emoji: '💧', colour: 'blue', type: 'value', unit: 'ml', min: 0, max: 3000, step: 50, input: 'keypad', good: 'up', sizes: [{ name: 'glass', n: 250, unit: 'ml' }] },
+      { tag: 'milk', label: 'Milk', emoji: '🥛', colour: 'aqua', type: 'value', unit: 'ml', min: 0, max: 1000, step: 10, input: 'keypad' },
+      { tag: 'caffeine', label: 'Caffeine', emoji: '⚡', colour: 'red', type: 'value', unit: 'mg', min: 0, max: 600, step: 10, good: 'down' },
+    ],
+    tiles: [{ tag: 'coffee', size: 1 }, { tag: 'water', size: 1 }],
+  },
+  {
+    id: 'plate', name: 'What is on the plate', about: 'A sandwich with its bread and tomato, chips down to the flavour. As exact as you feel like',
+    trackers: [
+      { tag: 'sandwich', label: 'Sandwich', emoji: '🥪', colour: 'yellow', type: 'tick', parts: ['bread', 'tomato', 'cheese'], words: ['sandwiches'] },
+      { tag: 'bread', label: 'Bread', emoji: '🍞', colour: 'orange', type: 'value', unit: 'slices', min: 0, max: 12, step: 1, input: 'stepper' },
+      { tag: 'tomato', label: 'Tomato', emoji: '🍅', colour: 'red', type: 'value', unit: 'g', min: 0, max: 500, step: 10, input: 'keypad', sizes: [{ name: 'slice', n: 20, unit: 'g' }] },
+      { tag: 'cheese', label: 'Cheese', emoji: '🧀', colour: 'yellow', type: 'value', unit: 'g', min: 0, max: 300, step: 5, input: 'keypad', sizes: [{ name: 'slice', n: 25, unit: 'g' }] },
+      { tag: 'chips', label: 'Chips', emoji: '🥔', colour: 'yellow', type: 'tick' },
+      { tag: 'chips.lays', label: 'Lay’s', emoji: '🥔', colour: 'yellow', type: 'tick' },
+      { tag: 'chips.doritos', label: 'Doritos', emoji: '🥔', colour: 'yellow', type: 'tick' },
+      { tag: 'chips.doritos.cool_ranch', label: 'Cool Ranch', emoji: '🥔', colour: 'yellow', type: 'tick' },
+    ],
+    tiles: [{ tag: 'sandwich', size: 1, group: 'Food' }, { tag: 'chips', size: 1, group: 'Food' }],
   },
 ]

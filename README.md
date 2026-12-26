@@ -16,12 +16,18 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | **Add**, on Now       | Ready-made sets, or your own: a stopwatch, a countdown, a scale, a choice …        |
 | Add → **Focus and breaks** | Countdowns that go on past zero, stop, or start the next one                  |
 | The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures. Type “two coffees”  |
+| Add → **Coffee, by the gram** | Parts with amounts in any unit, caffeine worked out, the same cup an hour later |
+| Add → **What is on the plate** | Kinds (`#chips.doritos.cool_ranch`), parts (`#sandwich(#bread(2 slices))`), a group |
+| Now → **Arrange**     | Tabs, each with its time of day if you like. Groups, sizes, order                 |
+| A running timer → the corners | Zen: only the time. The gear in it chooses what else is there              |
+| `@office` in a note   | A card for people, places and things. All of them are under **More**               |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |
 | **More → Alerts**     | What this device may tell you, how, and what works while it is locked              |
 | **More → Settings**   | Whether a new day begins after you sleep, at midnight or at another hour           |
 | **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay             |
+| **More → Permissions** | Camera, microphone and others: what is allowed, why not, and switches            |
 | **More → Plugins**    | Code from others that cannot reach the internet or your notes                      |
 | **More → Assistants** | Off. AI that sees only what you allow                                              |
 | **Lab → Controls**    | 17 ways to enter a value                                                           |

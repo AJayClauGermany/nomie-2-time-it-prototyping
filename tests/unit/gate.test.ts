@@ -29,6 +29,13 @@ describe('the gate', () => {
     expect(text).toContain('Told person 1 about person 1 and the test results #mood(2)')
     expect(text).not.toMatch(/sam|coffee|clinic|48\.1/i)
   })
+  it('looks into brackets, and lets nobody in through them', () => {
+    const ix = new Index([{ id: '1', at, off: 0, text: 'Ate #mood(3 #coffee(2) @sam) and #coffee(#mood(1)) #chips.lays(1 #secret)' }], [], trackers, at)
+    expect(gate({ reads: ['mood', 'chips'], words: true }, ix).call('notes')).toMatchObject([{ text: 'Ate #mood(3 person 1) and #chips.lays(1 )' }])
+    expect(() => gate({ writes: ['mood'] }).call('add_note', { text: '#mood(3 #coffee)' })).toThrow('Not allowed to write #coffee')
+    expect(() => gate({ reads: ['chips.lays'] }, ix).call('daily_totals', { tag: 'chips' })).toThrow(Denied)
+    expect(Object.values(gate({ reads: ['chips'] }, ix).call('daily_totals', { tag: 'chips.lays' }) as object)).toEqual([1])
+  })
   it('writes only where it may', () => {
     const g = gate({ writes: ['mood'] })
     expect(g.call('add_note', { text: 'ok #mood(3)' })).toEqual({ id: 'id' })
