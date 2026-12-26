@@ -4,6 +4,7 @@ import { clock as clockText, minuteOf } from '../core/time'
 import { load, save } from '../platform/local'
 import { pocket } from '../platform/pocket.svelte'
 import { ring, type Sound } from '../platform/ring.svelte'
+import { trying } from '../platform/space'
 import { scriptUrl } from '../platform/trusted'
 import { canPush, leave, pushRelay, subscribe, unsubscribe, type Due } from '../platform/wake'
 import { lifeOf, mark, stop, togglePause } from './actions'
@@ -154,7 +155,8 @@ class Alerts {
   }
   /** Once a second. Costs nothing unless something changed. */
   post(leaving = false) {
-    if (!this.relay) return
+    // What was left with the relay before a trial stays there.
+    if (!this.relay || trying) return
     const now = clock.now()
     // While the app is in front it rings by itself, so the last seconds before belong to it.
     const near = !leaving && document.visibilityState === 'visible' ? 8000 : 0

@@ -1,6 +1,7 @@
 import type { Tracker } from '../core/types'
 
-export type Answer = number | string | null
+/** A list is several choices at once. */
+export type Answer = number | string | string[] | null
 
 /** What every control gets. They all set the same value, so any of them can be swapped for another. */
 export interface InputProps {

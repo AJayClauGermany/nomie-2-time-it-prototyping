@@ -14,6 +14,8 @@ import { launch } from './driver.mjs'
 const out = '.artifacts/webkit'
 mkdirSync(out, { recursive: true })
 const server = await start({ port: 0, data: mkdtempSync(join(tmpdir(), 'time-it-')) })
+// Each running browser has something to clean up.
+process.setMaxListeners(40)
 const url = `http://localhost:${server.port}`
 const only = process.argv[2]
 
@@ -172,6 +174,61 @@ const parts = {
       await T.press(/Start break/, alert)
       await T.until(async () => (await T.tile('Break')).querySelector('[role=timer]')?.textContent.trim().startsWith('4:5'), 'the break')
     })
+  },
+  async 'twenty thousand logs from Nomie, tried and kept'(s) {
+    const took = await s.run(async () => {
+      const day = Date.parse('2026-05-01T06:00:00Z')
+      const logs = Array.from({ length: 20_000 }, (_, i) => {
+        const at = new Date(day - Math.floor(i / 8) * 86_400_000 + (i % 8) * 3_600_000).toISOString()
+        return { _id: `l${i}`, end: at, offset: -120, note: ['#sleep(27913.4)', '#work_start', '#coffee', 'Lunch with @ada', '#coffee', '#work_end', '#read(35)', '#survey #mood(7)  #sleep(1)'][i % 8] }
+      })
+      const t = (tag, type, more) => ({ tag, type, label: tag, emoji: '⭐', ...more })
+      const trackers = { sleep: t('sleep', 'timer'), mood: t('mood', 'range', { min: 1, max: 10 }), read: t('read', 'value', { uom: 'min' }), survey: t('survey', 'note', { note: '#mood #sleep' }) }
+      await T.go('#/more/nomie')
+      const input = await T.until(() => document.querySelector('input[type=file]'), 'the file input')
+      const d = new DataTransfer()
+      d.items.add(new File([JSON.stringify({ version: '6.1', files: { 'data/books/2026-05-0': logs, 'trackers.json': trackers } })], 'n6.1.json', { type: 'application/json' }))
+      input.files = d.files
+      const began = Date.now()
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+      const go = await T.button('Try it with a copy')
+      const read = Date.now() - began
+      setTimeout(() => go.click(), 50)
+      return read
+    })
+    const began = Date.now()
+    /** Until the page was loaded again and shows this. */
+    const shows = async (text) => {
+      for (let i = 0; i < 80; i++) {
+        await new Promise((r) => setTimeout(r, 100))
+        if (await s.run((t) => document.body.innerText.includes(t), text).catch(() => false)) return s.ready()
+      }
+      throw new Error(`waited for ${text}`)
+    }
+    await shows('This is a trial')
+    const copied = Date.now() - began
+    writeFileSync(`${out}/nomie.png`, Buffer.from(await s.shot(), 'base64'))
+    await s.run(async () => {
+      await T.text('20,000 logs became')
+      await T.text('It does.')
+      const keep = await T.button('Keep it')
+      setTimeout(() => keep.click(), 50)
+    })
+    await shows('Today so far')
+    const tap = await s.run(async () => {
+      const start = await T.button('Start', await T.tile('Work'))
+      const began = performance.now()
+      start.click()
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+      const ms = Math.round(performance.now() - began)
+      await T.button('Stop', await T.tile('Work'))
+      return ms
+    })
+    await s.go(url)
+    const opening = Date.now()
+    await s.ready()
+    await s.run(async () => T.button('Stop', await T.tile('Work')))
+    return `read ${took} ms, copied ${copied} ms, tap ${tap} ms, opened ${Date.now() - opening} ms`
   },
   async 'offline'(s) {
     await s.run(() => navigator.serviceWorker.ready.then(() => T.wait(500)))

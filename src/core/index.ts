@@ -26,13 +26,15 @@ export function tokensOf(note: Note): Token[] {
 
 /** Everything insights and views ask for, worked out once per change. */
 export class Index {
-  readonly notes: Note[]
-  readonly spans: Span[]
+  notes: Note[]
+  spans: Span[]
   readonly trackers: Map<string, Tracker>
-  readonly bySpan = new Map<string, Note[]>()
+  readonly bySpan: Map<string, Note[]> = new Map()
   readonly samples = new Map<string, Sample[]>()
   readonly people = new Map<string, Sample[]>()
   readonly contexts = new Map<string, Sample[]>()
+  /** What was noted, and what ended, on each day. */
+  readonly #on = new Map<string, { notes: Note[]; spans: Span[] }>()
   /** Days with anything on them, in order. */
   readonly days: string[]
   /** What counts as one day. */
@@ -47,12 +49,16 @@ export class Index {
     /** The hour a day begins at. With `bySleep`, only where no night was recorded. */
     readonly dayStart = 4,
     readonly bySleep = false,
+    /** `before` holds everything that ended before the first of these, already worked out. */
+    more: { calendar?: Days; before?: Index } = {},
   ) {
-    this.calendar = new Days(dayStart, bySleep ? spans.filter((s) => s.tag === 'sleep') : undefined, now)
+    this.calendar = more.calendar ?? new Days(dayStart, bySleep ? spans.filter((s) => s.tag === 'sleep') : undefined, now)
+    const { before } = more
+    if (before) this.bySpan = new Map(before.bySpan)
     this.notes = notes.toSorted((a, b) => a.at - b.at)
     this.spans = spans.toSorted((a, b) => a.start - b.start)
     this.trackers = new Map(trackers.map((t) => [t.tag, t]))
-    const days = new Set<string>()
+    const on = (day: string) => this.#on.get(day) ?? this.#on.set(day, { notes: [], spans: [] }).get(day)!
     const push = (map: Map<string, Sample[]>, s: Sample) => {
       const list = map.get(s.tag)
       if (list) list.push(s)
@@ -61,29 +67,46 @@ export class Index {
     for (const note of this.notes) {
       if (note.span) {
         const list = this.bySpan.get(note.span)
-        if (list) list.push(note)
-        else this.bySpan.set(note.span, [note])
+        if (list && list !== before?.bySpan.get(note.span)) list.push(note)
+        else this.bySpan.set(note.span, [...(list ?? []), note])
       }
       const day = this.dayOf(note.at, note.off)
-      days.add(day)
+      on(day).notes.push(note)
       for (const t of tokensOf(note)) {
         const v = t.value
         const base = { tag: t.name, at: note.at, off: note.off, day, note }
+        const type = t.type === 'tracker' ? this.trackers.get(t.name)?.type : undefined
+        // `#sleep` in a sentence mentions it, but nothing was measured.
+        if (type === 'timer' && (v.kind === 'none' || v.kind === 'word')) continue
         if (t.type === 'person') push(this.people, { ...base, value: 1 })
         else if (t.type === 'context') push(this.contexts, { ...base, value: v.kind === 'number' ? v.n : 1 })
-        else if (v.kind === 'word') push(this.samples, { ...base, value: 1, word: v.word })
+        else if (v.kind === 'word' || (type === 'choice' && t.raw)) push(this.samples, { ...base, value: 1, word: t.raw })
         else push(this.samples, { ...base, value: v.kind === 'number' ? v.n : v.kind === 'length' ? v.ms : 1 })
       }
     }
     for (const span of this.spans) {
       const end = span.end ?? now
       const day = this.dayOf(end, span.endOff ?? span.off)
-      days.add(day)
+      on(day).spans.push(span)
       const l = life(span, this.bySpan.get(span.id) ?? [], now)
       push(this.samples, { tag: span.tag, at: end, off: span.endOff ?? span.off, day, value: l.active, span })
     }
     for (const list of this.samples.values()) list.sort((a, b) => a.at - b.at)
-    this.days = [...days].sort()
+    if (before) {
+      this.notes = [...before.notes, ...this.notes]
+      this.spans = [...before.spans, ...this.spans].sort((a, b) => a.start - b.start)
+      for (const kind of ['samples', 'people', 'contexts'] as const) {
+        for (const [tag, list] of before[kind]) {
+          const own = this[kind].get(tag)
+          this[kind].set(tag, own ? [...list, ...own] : list)
+        }
+      }
+      for (const [day, old] of before.#on) {
+        const own = this.#on.get(day)
+        this.#on.set(day, own ? { notes: [...old.notes, ...own.notes], spans: [...old.spans, ...own.spans] } : old)
+      }
+    }
+    this.days = [...this.#on.keys()].sort()
   }
 
   dayOf(ms: number, off?: number): string {
@@ -93,6 +116,9 @@ export class Index {
     return this.dayOf(this.now)
   }
 
+  on(day: string): { notes: Note[]; spans: Span[] } {
+    return this.#on.get(day) ?? { notes: [], spans: [] }
+  }
   of(tag: string): Sample[] {
     return this.samples.get(tag) ?? []
   }

@@ -1,5 +1,5 @@
 import { SvelteSet } from 'svelte/reactivity'
-import { DAY, MIN } from '../core/time'
+import { DAY, hms, MIN } from '../core/time'
 import { prose, token, tokens } from '../core/text'
 import type { Answer } from '../inputs/shared'
 import type { Mark, Span, Tracker } from '../core/types'
@@ -22,7 +22,9 @@ export function answersToText(answers: Answers): string {
   for (const [tag, v] of Object.entries(answers)) {
     if (v === null || v === '') continue
     if (store.tracker(tag).type === 'text') words.push(`${String(v).trim()} #${tag}`)
-    else values.push(token(tag, v))
+    else if (Array.isArray(v)) values.push(...v.map((x) => token(tag, x)))
+    // A length is written so that it can be read.
+    else values.push(token(tag, store.tracker(tag).type === 'timer' && typeof v === 'number' ? hms(v, true) : v))
   }
   return [...words, values.join(' ')].filter(Boolean).join('\n')
 }
@@ -34,7 +36,13 @@ export function textToAnswers(text: string): Answers {
     for (const t of tokens(line)) {
       if (t.type !== 'tracker') continue
       const v = t.value
-      out[t.name] = v.kind === 'number' ? v.n : v.kind === 'word' ? v.word : v.kind === 'length' ? v.ms : store.tracker(t.name).type === 'text' ? prose(line) : 1
+      const { many, type } = store.tracker(t.name)
+      if (many && t.raw) {
+        const have = out[t.name]
+        out[t.name] = [...(Array.isArray(have) ? have : []), t.raw]
+        continue
+      }
+      out[t.name] = v.kind === 'number' ? v.n : v.kind === 'word' ? v.word : v.kind === 'length' ? v.ms : type === 'text' ? prose(line) : 1
     }
   }
   return out
@@ -79,8 +87,10 @@ export const asks = new Asks()
 const skipped = new SvelteSet<string>()
 export const skipLap = (id: string) => skipped.add(id)
 
-export function answer(w: { span?: string; mark?: Mark; note?: string }, answers: Answers) {
-  const text = answersToText(answers)
+export function answer(w: { span?: string; mark?: Mark; note?: string; card?: string }, answers: Answers) {
+  const said = answersToText(answers)
+  // Like Nomie does, so that it is known when a card was filled in, and what belonged together.
+  const text = said && w.card ? `#${w.card} ${said}` : said
   const undo = store.step(() => {
     if (w.note) store.put('note', w.note, { text })
     else if (w.span) {

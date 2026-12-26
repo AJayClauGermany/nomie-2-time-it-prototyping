@@ -3,6 +3,7 @@
   import Direct from '../more/Direct.svelte'
   import { allow, isAllowed } from '../platform/hosts'
   import { save } from '../platform/local'
+  import { trying } from '../platform/space'
   import { isRelay } from '../platform/relay'
   import { canConnect } from '../platform/rtc'
   import { peers, readCode } from '../state/peers.svelte'
@@ -39,11 +40,13 @@
     save('relay', code.relay)
     room = (await peers.add(code.secret, 'b', { relay: code.relay })).room
   }
-  if (agreed) void accept()
+  if (agreed && !trying) void accept()
 </script>
 
 <h1>Connect a device</h1>
-{#if !code || code.kind === 'answer'}
+{#if trying}
+  <section class="card stack"><p>Not during a trial. First <a href="#/more/nomie">keep it or throw it away</a>, then open this link again.</p></section>
+{:else if !code || code.kind === 'answer'}
   <section class="card stack"><p>{code ? 'This code belongs on the device that showed the first one. Scan it there.' : 'This code is incomplete. Show it again on the other device.'}</p><a class="button" href="#/more/devices">Devices</a></section>
 {:else if !yes}
   <section class="card stack">

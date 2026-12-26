@@ -1,0 +1,695 @@
+{
+ "version": "6.1",
+ "created": "2026-12-25T22:02:04.091Z",
+ "files": {
+  "awards.json": [
+   {
+    "id": "nomie-6",
+    "name": "Started Nomie 6",
+    "reason": "You started using Nomie 6",
+    "value": 1,
+    "image": "streak-0.svg",
+    "hash": "ddd0e859d67c866793c63a96123a8db4",
+    "phash": "0",
+    "timestamp": "2026-12-25T21:57:00.273Z"
+   }
+  ],
+  "boards.json": [
+   {
+    "id": "main",
+    "label": "Main",
+    "elements": [
+     "#sleep",
+     "#work",
+     "#coffee",
+     "#mood",
+     "#energy",
+     "#pages",
+     "#weather",
+     "#survey",
+     "#dinner"
+    ]
+   }
+  ],
+  "data/books/2026-12-2": [
+   {
+    "_id": "4cad8052a4",
+    "note": "#weather Sunny Light rain",
+    "start": "2026-12-25T21:58:21.398Z",
+    "end": "2026-12-25T21:58:22.398Z",
+    "score": 0,
+    "lat": null,
+    "lng": null,
+    "location": "",
+    "offset": -60,
+    "modified": false,
+    "source": "n6",
+    "pinned": false
+   },
+   {
+    "_id": "07fc4141d9",
+    "note": "#work(90)",
+    "start": "2026-12-25T21:59:03.697Z",
+    "end": "2026-12-25T21:59:04.697Z",
+    "score": 0,
+    "lat": null,
+    "lng": null,
+    "location": "",
+    "offset": -60,
+    "modified": false,
+    "source": "n6",
+    "pinned": false
+   },
+   {
+    "_id": "907b82c995",
+    "note": "#dinner #food +evening",
+    "start": "2026-12-25T21:59:14.093Z",
+    "end": "2026-12-25T21:59:15.093Z",
+    "score": 0,
+    "lat": null,
+    "lng": null,
+    "location": "",
+    "offset": -60,
+    "modified": false,
+    "source": "n6",
+    "pinned": false
+   },
+   {
+    "_id": "2d68ee12a3",
+    "note": "Ran with @Ada in the park +outside #run(35m) #stretch(00:10:30) #2nd_coffee #pages(10+5), nice!",
+    "start": "2026-12-25T21:59:37.811Z",
+    "end": "2026-12-25T21:59:38.811Z",
+    "score": 0,
+    "lat": null,
+    "lng": null,
+    "location": "",
+    "offset": -60,
+    "modified": false,
+    "source": "n6",
+    "pinned": false
+   },
+   {
+    "_id": "db07b1ccfd",
+    "note": "#coffee",
+    "start": "2026-12-25T22:00:35.756Z",
+    "end": "2026-12-25T22:00:36.756Z",
+    "score": 0,
+    "lat": null,
+    "lng": null,
+    "location": "",
+    "offset": -60,
+    "modified": false,
+    "source": "n6",
+    "pinned": false
+   },
+   {
+    "_id": "796a32d643",
+    "note": "#sleep(3.7)",
+    "start": "2026-12-25T22:01:06.772Z",
+    "end": "2026-12-25T22:01:07.772Z",
+    "score": 0,
+    "lat": null,
+    "lng": null,
+    "location": "",
+    "offset": -60,
+    "modified": false,
+    "source": "n6",
+    "pinned": false
+   },
+   {
+    "_id": "ddcf78c558",
+    "note": "#survey #mood(7)  #energy(3)  #pages(12)  #coffee(1)  #weather(1)  #sleep(1)",
+    "start": "2026-12-25T22:01:12.423Z",
+    "end": "2026-12-25T22:01:13.423Z",
+    "score": 0,
+    "lat": null,
+    "lng": null,
+    "location": "",
+    "offset": -60,
+    "modified": false,
+    "source": "n6",
+    "pinned": false
+   }
+  ],
+  "data/books/2026-12-2_last": "2026-12-25T22:01:13.436Z",
+  "open-streak.json": {
+   "lastOpened": "2026-12-25T22:02:01.304Z",
+   "streak": 0
+  },
+  "plugins.json": [],
+  "trackable-usage.json": {
+   "#weather": {
+    "tag": "#weather",
+    "last": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T21:58:22.398Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T21:58:22.398Z",
+     "v": 1
+    },
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:58:22.421Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:58:22.421Z"
+    }
+   },
+   "#work": {
+    "tag": "#work",
+    "last": {
+     "d": "2026-12-25T21:59:04.697Z",
+     "v": 90
+    },
+    "min": {
+     "d": "2026-12-25T21:59:04.697Z",
+     "v": 90
+    },
+    "max": {
+     "d": "2026-12-25T21:59:04.697Z",
+     "v": 90
+    },
+    "logId": "07fc4141d9",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:04.720Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:04.720Z"
+    }
+   },
+   "#dinner": {
+    "tag": "#dinner",
+    "last": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "logId": "907b82c995",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:15.101Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:15.101Z"
+    }
+   },
+   "#food": {
+    "tag": "#food",
+    "last": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "logId": "907b82c995",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:15.101Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:15.101Z"
+    }
+   },
+   "+evening": {
+    "tag": "+evening",
+    "last": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T21:59:15.093Z",
+     "v": 1
+    },
+    "logId": "907b82c995",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:15.101Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:15.101Z"
+    }
+   },
+   "@ada": {
+    "tag": "@ada",
+    "last": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "logId": "2d68ee12a3",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    }
+   },
+   "+outside": {
+    "tag": "+outside",
+    "last": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "logId": "2d68ee12a3",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    }
+   },
+   "#run": {
+    "tag": "#run",
+    "last": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 35
+    },
+    "min": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 35
+    },
+    "max": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 35
+    },
+    "logId": "2d68ee12a3",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    }
+   },
+   "#stretch": {
+    "tag": "#stretch",
+    "last": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 630
+    },
+    "min": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 630
+    },
+    "max": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 630
+    },
+    "logId": "2d68ee12a3",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    }
+   },
+   "#2nd_coffee": {
+    "tag": "#2nd_coffee",
+    "last": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 1
+    },
+    "logId": "2d68ee12a3",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    }
+   },
+   "#pages": {
+    "tag": "#pages",
+    "last": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 12
+    },
+    "max": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 12
+    },
+    "min": {
+     "d": "2026-12-25T21:59:38.811Z",
+     "v": 0
+    },
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T21:59:39.506Z"
+    }
+   },
+   "#coffee": {
+    "tag": "#coffee",
+    "last": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T22:00:36.756Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T22:00:36.756Z",
+     "v": 1
+    },
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T22:00:36.766Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T22:00:36.766Z"
+    }
+   },
+   "#sleep": {
+    "tag": "#sleep",
+    "last": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T22:01:07.772Z",
+     "v": 3.7
+    },
+    "min": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 1
+    },
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T22:01:07.796Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T22:01:07.796Z"
+    }
+   },
+   "#survey": {
+    "tag": "#survey",
+    "last": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 1
+    },
+    "min": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 1
+    },
+    "max": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 1
+    },
+    "logId": "ddcf78c558",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T22:01:13.441Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T22:01:13.441Z"
+    }
+   },
+   "#mood": {
+    "tag": "#mood",
+    "last": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 7
+    },
+    "min": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 7
+    },
+    "max": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 7
+    },
+    "logId": "ddcf78c558",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T22:01:13.441Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T22:01:13.441Z"
+    }
+   },
+   "#energy": {
+    "tag": "#energy",
+    "last": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 3
+    },
+    "min": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 3
+    },
+    "max": {
+     "d": "2026-12-25T22:01:13.423Z",
+     "v": 3
+    },
+    "logId": "ddcf78c558",
+    "bookId": "2026-12-2",
+    "streak": {
+     "v": 1,
+     "d": "2026-12-25T22:01:13.441Z"
+    },
+    "longest": {
+     "v": 1,
+     "d": "2026-12-25T22:01:13.441Z"
+    }
+   }
+  },
+  "trackers.json": {
+   "sleep": {
+    "id": "idsleep",
+    "tag": "sleep",
+    "label": "Sleep",
+    "type": "timer",
+    "color": "#369DD3",
+    "math": "sum",
+    "ignore_zeros": false,
+    "uom": "timer",
+    "emoji": "😴",
+    "avatar": null,
+    "one_tap": false,
+    "include": "",
+    "hidden": false,
+    "started": 1798236078972,
+    "focus": []
+   },
+   "work": {
+    "id": "idwork",
+    "tag": "work",
+    "label": "Work",
+    "type": "value",
+    "color": "#369DD3",
+    "math": "sum",
+    "ignore_zeros": false,
+    "uom": "min",
+    "emoji": "💼",
+    "avatar": null,
+    "one_tap": false,
+    "include": "",
+    "hidden": false,
+    "focus": []
+   },
+   "coffee": {
+    "id": "idcoffee",
+    "tag": "coffee",
+    "label": "Coffee",
+    "type": "tick",
+    "color": "#369DD3",
+    "math": "sum",
+    "ignore_zeros": false,
+    "uom": "num",
+    "emoji": "☕",
+    "avatar": null,
+    "one_tap": false,
+    "include": "",
+    "hidden": false,
+    "focus": []
+   },
+   "mood": {
+    "id": "idmood",
+    "tag": "mood",
+    "label": "Mood",
+    "type": "range",
+    "color": "#369DD3",
+    "math": "mean",
+    "ignore_zeros": false,
+    "uom": "num",
+    "emoji": "🙂",
+    "avatar": null,
+    "max": "10",
+    "min": "1",
+    "step": "1",
+    "one_tap": false,
+    "include": "",
+    "hidden": false,
+    "focus": []
+   },
+   "energy": {
+    "id": "idenergy",
+    "tag": "energy",
+    "label": "Energy",
+    "type": "range",
+    "color": "#369DD3",
+    "math": "mean",
+    "ignore_zeros": false,
+    "uom": "num",
+    "emoji": "⚡",
+    "avatar": null,
+    "max": "5",
+    "min": "1",
+    "step": "1",
+    "one_tap": false,
+    "include": "",
+    "hidden": false,
+    "focus": []
+   },
+   "pages": {
+    "id": "idpages",
+    "tag": "pages",
+    "label": "Pages",
+    "type": "value",
+    "color": "#369DD3",
+    "math": "sum",
+    "ignore_zeros": false,
+    "uom": "num",
+    "emoji": "📖",
+    "avatar": null,
+    "one_tap": false,
+    "include": "",
+    "hidden": false,
+    "focus": []
+   },
+   "weather": {
+    "id": "idweather",
+    "tag": "weather",
+    "label": "Weather",
+    "type": "picker",
+    "color": "#369DD3",
+    "math": "sum",
+    "ignore_zeros": false,
+    "uom": "num",
+    "emoji": "🌦️",
+    "avatar": null,
+    "one_tap": false,
+    "include": "",
+    "hidden": false,
+    "picks": [
+     "Sky:",
+     "Sunny",
+     "Light rain",
+     "#windy"
+    ],
+    "focus": []
+   },
+   "survey": {
+    "id": "idsurvey",
+    "tag": "survey",
+    "label": "Survey",
+    "type": "note",
+    "color": "#369DD3",
+    "math": "sum",
+    "ignore_zeros": false,
+    "uom": "num",
+    "emoji": "📋",
+    "avatar": null,
+    "one_tap": false,
+    "include": "",
+    "note": "#mood #energy #pages #coffee #weather #sleep",
+    "hidden": false,
+    "focus": []
+   },
+   "dinner": {
+    "id": "iddinner",
+    "tag": "dinner",
+    "label": "Dinner",
+    "type": "tick",
+    "color": "#369DD3",
+    "math": "sum",
+    "ignore_zeros": false,
+    "uom": "num",
+    "emoji": "🍲",
+    "avatar": null,
+    "one_tap": false,
+    "include": "#food +evening",
+    "hidden": false,
+    "focus": []
+   }
+  }
+ }
+}

@@ -82,6 +82,8 @@ export interface Tracker {
   minLabel?: string
   maxLabel?: string
   picks?: string[]
+  /** Several of them can be true at once. */
+  many?: boolean
   /** Which control asks for the value. Any control that fits the type works; the data is the same. */
   input?: string
   /** For a form: the tags it asks for together. */

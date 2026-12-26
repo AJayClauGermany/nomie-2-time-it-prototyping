@@ -46,7 +46,7 @@
     else if (tracker.type === 'tick') {
       write(token(tracker.tag))
       cue('up')
-    } else ui.show({ kind: 'ask', tags: tracker.type === 'form' ? (tracker.items ?? []) : [tracker.tag], title: tracker.label })
+    } else ui.show({ kind: 'ask', tags: tracker.type === 'form' ? (tracker.items ?? []) : [tracker.tag], title: tracker.label, ...(tracker.type === 'form' ? { card: tracker.tag } : {}) })
   }
 </script>
 

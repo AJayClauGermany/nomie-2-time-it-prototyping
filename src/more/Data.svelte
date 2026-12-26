@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { ImportError } from '../core/nomie'
   import { erase } from '../platform/db'
-  import { exportCsv, exportMarkdown, importMarkdown, importNomie } from '../platform/files'
+  import { exportCsv, exportMarkdown, importMarkdown } from '../platform/files'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import { newId } from '../core/id'
   import { save } from '../platform/local'
+  import { trying } from '../platform/space'
 
   let room = $state<{ used: number; safe: boolean | null } | null>(null)
   async function look() {
@@ -20,11 +20,9 @@
     say(ok ? 'The browser will keep it' : 'The browser said no. Adding the app to the Home Screen has the same effect.')
   }
 
-  let warnings = $state<string[]>([])
   let error = $state('')
   async function bringIn(files: FileList | null) {
     error = ''
-    warnings = []
     try {
       const list = await Promise.all([...(files ?? [])].map(async (f) => ({ name: f.name, text: await f.text() })))
       const md = list.filter((f) => /\.(md|markdown|txt)$/i.test(f.name))
@@ -33,14 +31,9 @@
         await store.saved()
         say(`${r.text} added`, r.undo)
       }
-      for (const f of list.filter((f) => !md.includes(f))) {
-        const r = importNomie(f.text)
-        await store.saved()
-        warnings.push(...r.warnings)
-        say(r.text, r.undo)
-      }
-    } catch (e) {
-      error = e instanceof ImportError ? e.message : 'This file could not be read.'
+      else error = 'This is not Markdown.'
+    } catch {
+      error = 'This file could not be read.'
     }
   }
   let sure = $state('')
@@ -68,15 +61,17 @@
 </section>
 <section class="card stack">
   <h2>Bring something in</h2>
-  <label class="button">Nomie backup or Markdown<input class="sr" type="file" accept=".json,.md,.markdown,.txt,application/json,text/markdown" multiple onchange={(e) => (void bringIn(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
+  <div class="row wrap">
+    <a class="button" href="#/more/nomie">From Nomie</a>
+    <label class="button">Markdown<input class="sr" type="file" accept=".md,.markdown,.txt,text/markdown" multiple onchange={(e) => (void bringIn(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
+  </div>
   {#if error}<p class="warn">{error}</p>{/if}
-  {#if warnings.length}<details><summary>{warnings.length} things to know</summary><ul class="small">{#each warnings as w}<li>{w}</li>{/each}</ul></details>{/if}
 </section>
-<section class="card stack">
+{#if !trying}<section class="card stack">
   <h2>Delete everything</h2>
   <label class="small dim">Type “delete” to remove all of it from this device<input bind:value={sure} autocapitalize="off" /></label>
   <button type="button" class="button danger" disabled={sure.trim().toLowerCase() !== 'delete'} onclick={wipe}>Delete everything here</button>
-</section>
+</section>{/if}
 
 <style>
   .warn {

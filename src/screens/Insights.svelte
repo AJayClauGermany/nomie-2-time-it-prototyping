@@ -39,6 +39,7 @@
 
 <h1>Insights</h1>
 {#if painted}
+{#if store.until}<p class="dim">Nothing new since {new Date(store.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, so this is about the months before that.</p>{/if}
 
 {#if how === 'one' && daily && !more}
   <View insight={daily} large />
