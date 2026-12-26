@@ -4,6 +4,7 @@
   import { clock as clockText, human, MIN, minuteOf } from '../core/time'
   import type { Tracker } from '../core/types'
   import { cue } from '../inputs/feedback.svelte'
+  import { longPress } from '../inputs/gestures'
   import Questions from '../inputs/Questions.svelte'
   import { lab } from '../lab/experiments.svelte'
   import { aimIn, mark, stop, togglePause, usualAim } from '../state/actions'
@@ -45,6 +46,12 @@
   let lapAnswers = $state<Answers>({})
   let flash = $state(0)
 
+  /** Holding it anywhere starts it, and stops it again. No need to aim. */
+  function hold() {
+    if (span) finish(span)
+    else begin(tracker.tag)
+    cue('done')
+  }
   function lap() {
     if (!span || life?.isPaused) return
     // A lap that was not described yet stays as it is. Tapping on is always possible.
@@ -62,7 +69,7 @@
   }
 </script>
 
-<article class={['tile', { big, row, live: !!span }]} style:--c="var(--{tracker.colour})" style:--on={tracker.colour === 'violet' ? 'light-dark(#fff, #14140f)' : '#14140f'} aria-label={tracker.label}>
+<article {@attach longPress(hold, '.title, .go, .stop')} class={['tile', { big, row, live: !!span }]} style:--c="var(--{tracker.colour})" style:--on={tracker.colour === 'violet' ? 'light-dark(#fff, #14140f)' : '#14140f'} aria-label={tracker.label}>
   {#if flash}{#key flash}<i class="flash"></i>{/key}{/if}
   <header class="row">
     <button type="button" class="title grow row" onclick={() => (span ? ui.show({ kind: 'span', id: span.id }) : ui.show({ kind: 'tracker', tag: tracker.tag }))} aria-label="{tracker.label}, details">
@@ -104,6 +111,7 @@
       <button type="button" class="button stop" onclick={() => (finish(span), cue('done'))}><Icon name="stop" size={18} /> Stop</button>
       {#if canLap}<button type="button" class="button lap" disabled={life.isPaused} onclick={lap}><Icon name="lap" size={18} /> Lap</button>{/if}
       <button type="button" class="button icon" onclick={() => togglePause(span.id)} aria-label={life.isPaused ? 'Resume' : 'Pause'}><Icon name={life.isPaused ? 'play' : 'pause'} size={18} /></button>
+      {#if tracker.tag !== 'sleep'}<button type="button" class="button icon" onclick={() => go(`zen/${tracker.tag}`)} aria-label="Zen: only the time" title="Zen: only the time"><Icon name="full" size={18} /></button>{/if}
       {#if tracker.tag === 'sleep' && !row}<button type="button" class="button icon" onclick={() => go(`night/${span.id}`)} aria-label="Nightstand"><Icon name="moon" size={18} /></button>{/if}
     </div>
 
@@ -143,6 +151,9 @@
 
 <style>
   .tile {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     position: relative;
     overflow: hidden;
     grid-column: span 2;

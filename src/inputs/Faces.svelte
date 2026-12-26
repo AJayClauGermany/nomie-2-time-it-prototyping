@@ -1,6 +1,7 @@
 <script lang="ts">
   import { cue } from './feedback.svelte'
   import { bounds, round, steps, type InputProps } from './shared'
+  import Stops from './Stops.svelte'
   let { tracker, value, usual, set }: InputProps = $props()
   const b = $derived(bounds(tracker))
   // At most five faces, whatever the scale. More would be hard to tell apart.
@@ -20,12 +21,12 @@
     </button>
   {/each}
 </div>
+{#if tracker.stops?.length}<Stops {tracker} {value} cells={all.length} bare />{/if}
 
 <style>
   .faces {
     display: flex;
-    justify-content: space-between;
-    gap: 4px;
+    justify-content: space-around;
   }
   button {
     flex: 1;

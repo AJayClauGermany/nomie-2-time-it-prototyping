@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { show } from '../core/insights'
+  import { wordFor } from '../core/stops'
   import type { Tracker } from '../core/types'
   import { lab } from '../lab/experiments.svelte'
   import type { Answers } from '../state/asks.svelte'
@@ -26,7 +27,7 @@
   let gap = $state<string | null>(null)
   const OneTap = ['chips', 'faces', 'scale', 'yesno', 'select']
 
-  const words = (t: Tracker, v: Answer) => (v === null || v === undefined ? '…' : t.type === 'yesno' ? (v ? 'yes' : 'no') : typeof v === 'number' ? show(store.ix, t.tag, v) : Array.isArray(v) ? v.join(', ') : v)
+  const words = (t: Tracker, v: Answer) => (v === null || v === undefined ? '…' : t.type === 'yesno' ? (v ? 'yes' : 'no') : typeof v === 'number' ? show(store.ix, t.tag, v) + (t.stops && wordFor(t, v) ? ` · ${wordFor(t, v)}` : '') : Array.isArray(v) ? v.join(', ') : v)
   const quick = (t: Tracker) => OneTap.includes(controlFor(t).id) && !t.many
   const set = (t: Tracker, v: Answer) => {
     answers[t.tag] = v

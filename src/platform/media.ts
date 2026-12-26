@@ -1,3 +1,4 @@
+import { capture } from './permissions.svelte'
 import { sha256 } from '../core/crypto'
 import { getLocal, putBlob, putLocal, getBlob } from './db'
 
@@ -66,7 +67,7 @@ const LOCK = 'time-it:recording'
 
 /** Records voice. What was said so far is written down every few seconds, so a closed tab loses little. */
 export async function record(): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+  const stream = await capture({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
   // Opus in WebM plays everywhere now, but WebKitGTK only records MP4.
   const type = ['audio/webm;codecs=opus', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t))
   const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 32_000 })

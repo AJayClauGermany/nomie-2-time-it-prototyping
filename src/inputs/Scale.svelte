@@ -1,15 +1,17 @@
 <script lang="ts">
   import { cue } from './feedback.svelte'
   import { steps, type InputProps } from './shared'
+  import Stops from './Stops.svelte'
   let { tracker, value, usual, set }: InputProps = $props()
+  const all = $derived(steps(tracker).slice(0, 21))
 </script>
 
 <div class="scale" role="radiogroup" aria-label={tracker.label} style:--c="var(--{tracker.colour})">
-  {#each steps(tracker).slice(0, 21) as n (n)}
+  {#each all as n (n)}
     <button type="button" role="radio" aria-checked={value === n} class={["num", { usual: usual === n }]} onclick={() => (set(value === n ? null : n), cue('press'))}>{n}</button>
   {/each}
 </div>
-{#if tracker.minLabel || tracker.maxLabel}<div class="row spread small dim"><span>{tracker.minLabel}</span><span>{tracker.maxLabel}</span></div>{/if}
+<Stops {tracker} {value} cells={all.length} bare />
 
 <style>
   .scale {

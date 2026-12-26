@@ -1,8 +1,9 @@
+import { permissions } from './permissions.svelte'
 import type { Place } from '../core/types'
 
 /** Where the device is, rounded to about 100 m: enough to know "at the gym", too little to know the flat. */
 export function here(exact = false): Promise<Place | null> {
-  if (!navigator.geolocation) return Promise.resolve(null)
+  if (!navigator.geolocation || permissions.isOff('location')) return Promise.resolve(null)
   return new Promise((ok) =>
     navigator.geolocation.getCurrentPosition(
       ({ coords: c }) => {

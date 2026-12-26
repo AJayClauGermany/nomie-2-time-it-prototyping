@@ -110,4 +110,4 @@ export function isRow(x: unknown): x is Row {
   )
 }
 const STAMP = /^[0-9a-z]{9}\.[0-9a-z]{4,}\.[\w-]{1,40}$/
-const KINDS = new Set<Kind>(['note', 'span', 'tracker', 'board', 'theme', 'day', 'nudge', 'plugin', 'media', 'setting'])
+const KINDS = new Set<Kind>(['note', 'span', 'tracker', 'board', 'theme', 'day', 'nudge', 'plugin', 'media', 'setting', 'noun'])

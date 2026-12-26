@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { suggest } from '../../src/core/suggest'
+import type { Tracker } from '../../src/core/types'
 import { trackers } from './made-up'
 
 const say = (text: string) => suggest(text, trackers).map((s) => s.token)
@@ -35,4 +36,14 @@ describe('what people say', () => {
     const [s] = suggest(text, trackers)
     expect(text.slice(s.from, s.to)).toBe('Mood was a four')
   })
+})
+
+it('keeps the unit someone said, if it can be turned into that of the tracker', () => {
+  const water: Tracker = { id: 'water', tag: 'water', label: 'Water', emoji: '💧', colour: 'blue', type: 'value', unit: 'ml', min: 0, max: 3000 }
+  const tokensOf = (text: string) => suggest(text, [water]).map((s) => s.token)
+  expect(tokensOf('three glasses of water')).toEqual(['#water(3 glasses)'])
+  expect(tokensOf('drank 12oz of water')).toEqual(['#water(12 oz)'])
+  expect(tokensOf('500 ml of water')).toEqual(['#water(500)'])
+  // Nobody said how much is in a can.
+  expect(tokensOf('two cans of water')).toEqual([])
 })

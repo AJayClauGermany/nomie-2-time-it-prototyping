@@ -3,11 +3,15 @@
   import { clock as clockText, minuteOf } from '../core/time'
   import type { Note } from '../core/types'
   import Media from '../now/Media.svelte'
+  import { follow } from '../state/log'
   import { store } from '../state/store.svelte'
   import Md from './Md.svelte'
   import { ui } from './ui.svelte'
   let { note, time = true }: { note: Note; time?: boolean } = $props()
   const names = { start: 'Before', lap: 'Lap', pause: 'Paused', resume: 'Went on', end: 'After' }
+  const when = (n: Note) => clockText(minuteOf(n.at, n.off), store.settings.hour12)
+  const first = $derived(note.more ? store.get('note', note.more) : undefined)
+  const later = $derived(follow(note.id))
 </script>
 
 <div class="line">
@@ -16,6 +20,8 @@
   <div class="body" onclick={(e) => !(e.target as Element).closest('a, audio, input, button') && ui.show({ kind: 'note', id: note.id })}>
     {#if note.mark}<span class="dim small">{names[note.mark]}{note.text ? ' ' : ''}</span>{/if}
     {#if note.text}<Md text={note.text} oncheck={(l) => store.put('note', note.id, { text: check(note.text, l) })} />{/if}
+    {#if first}<span class="dim small">The same as at {when(first)}, not counted again</span>{/if}
+    {#if later.length}<span class="dim small">Went on with it at {later.map(when).join(', ')}</span>{/if}
     {#each note.media ?? [] as m (m)}<Media id={m} />{/each}
     {#if note.place?.name}<span class="dim small">📍 {note.place.name}</span>{/if}
     {#if note.by && note.by !== 'nomie' && note.by !== 'demo'}<span class="dim small">by {note.by.replace(/^plugin:/, '')}</span>{/if}

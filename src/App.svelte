@@ -18,11 +18,14 @@
   import Icon, { type IconName } from './ui/Icon.svelte'
   import AskSheet from './ui/AskSheet.svelte'
   import Library from './ui/Library.svelte'
+  import LogSheet from './ui/LogSheet.svelte'
   import NoteSheet from './ui/NoteSheet.svelte'
+  import NounSheet from './ui/NounSheet.svelte'
   import NudgeSheet from './ui/NudgeSheet.svelte'
   import Ringing from './ui/Ringing.svelte'
   import Sheet from './ui/Sheet.svelte'
   import SpanSheet from './ui/SpanSheet.svelte'
+  import TabsSheet from './ui/TabsSheet.svelte'
   import Toast from './ui/Toast.svelte'
   import TrackerSheet from './ui/TrackerSheet.svelte'
   import { ui } from './ui/ui.svelte'
@@ -34,6 +37,7 @@
   import Now from './screens/Now.svelte'
   import Pair from './screens/Pair.svelte'
   import Theme from './screens/Theme.svelte'
+  import Zen from './screens/Zen.svelte'
 
   agents.offer()
   // Going back on a phone. Chrome closes dialogs by itself then, Safari does not.
@@ -51,7 +55,9 @@
       return t ? `${t.emoji} ${t.label}` : 'Stopwatch'
     }
     if (s.kind === 'tracker') return s.tag ? store.tracker(s.tag).label : s.down ? 'New countdown' : 'New'
-    return { note: 'Note', library: 'Add', nudge: 'Something to try' }[s.kind]
+    if (s.kind === 'log') return `${store.tracker(s.tag).emoji} ${store.tracker(s.tag).label}`
+    if (s.kind === 'noun') return `@${s.name}`
+    return { note: 'Note', library: 'Add', nudge: 'Something to try', tabs: 'Arrange' }[s.kind]
   })
   shared()
   $effect(() => {
@@ -105,6 +111,8 @@
 
 {#if route.screen === 'night' && route.parts[1]}
   <Night id={route.parts[1]} />
+{:else if route.screen === 'zen' && route.parts[1]}
+  {#key route.parts[1]}<Zen tag={route.parts[1]} />{/key}
 {:else}
   <div class="app">
     <nav aria-label="Main">
@@ -128,11 +136,15 @@
       {:else if s.kind === 'note'}<NoteSheet id={s.id} />
       {:else if s.kind === 'library'}<Library />
       {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
+      {:else if s.kind === 'log'}<LogSheet log={s} />
+      {:else if s.kind === 'noun'}<NounSheet name={s.name} />
+      {:else if s.kind === 'tabs'}<TabsSheet />
       {:else}<TrackerSheet tag={s.tag} type={s.type} down={s.down} />{/if}
     </Sheet>
   {/key}
 {/if}
-<Toast />
+<!-- Only the time means only the time. -->
+{#if route.screen !== 'zen'}<Toast />{/if}
 {#if alerts.open}
   {#key alerts.open}
     {const a = alerts.open}
@@ -140,7 +152,7 @@
   {/key}
 {/if}
 <Wants />
-{#if offline.fresh && route.screen !== 'night'}<button type="button" class="fresh" onclick={() => offline.update()}>A new version is ready. Load it</button>{/if}
+{#if offline.fresh && !['night', 'zen'].includes(route.screen)}<button type="button" class="fresh" onclick={() => offline.update()}>A new version is ready. Load it</button>{/if}
 {#if store.failed}<div class="failed" role="alert">{store.failed}</div>{/if}
 
 <style>

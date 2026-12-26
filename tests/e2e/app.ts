@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
 
 /**
  * Every test also checks two promises: no page may log an error, and none may contact anything but its own server.
@@ -27,6 +27,16 @@ export const test = base.extend<{ watch: { errors: string[]; outside: string[] }
 export { expect }
 
 export const timer = (page: Page, name: string) => page.getByRole('article', { name, exact: true })
+/** A finger, or a mouse button, that stays down for a while. */
+export async function hold(page: Page, what: Locator) {
+  await what.scrollIntoViewIfNeeded()
+  await what.hover()
+  await page.mouse.down()
+  await page.waitForTimeout(600)
+  await page.mouse.up()
+  // The next press of a person is never this soon.
+  await page.waitForTimeout(80)
+}
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
 
 /** Fixed to a Thursday evening, so that tests do not depend on when they run. */
@@ -34,7 +44,7 @@ export const NOW = new Date('2026-05-14T18:00:00+02:00').getTime()
 
 export async function open(page: Page, path = 'now', x = '') {
   await page.goto(`./?x=${x}#/${path}`)
-  await page.getByRole('heading').first().waitFor()
+  await page.getByRole('heading').or(page.locator('.zen')).first().waitFor()
 }
 export async function atTime(page: Page, ms = NOW) {
   await page.addInitScript(

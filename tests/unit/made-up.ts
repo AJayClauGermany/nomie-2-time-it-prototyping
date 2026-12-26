@@ -5,7 +5,8 @@ import { seeded } from '../../src/core/stats'
 import type { Note, Span, Tracker } from '../../src/core/types'
 
 export const NOW = new Date('2026-06-15T21:50').getTime()
-export const trackers: Tracker[] = [SLEEP, RESTED, ...packs.flatMap((p) => p.trackers)].map((t) => ({ ...t, id: t.tag }))
+/** In two packs, the first one counts, as when someone adds them one after the other. */
+export const trackers: Tracker[] = [SLEEP, RESTED, ...packs.flatMap((p) => p.trackers)].map((t) => ({ ...t, id: t.tag })).filter((t, i, all) => all.findIndex((x) => x.tag === t.tag) === i)
 export function demoIndex(days: number, seed: number, now = NOW, shuffle = false) {
   const d = demo(days, now, seed)
   const notes: Note[] = d.notes.map((n, i) => ({ ...n, id: `n${i}` }))

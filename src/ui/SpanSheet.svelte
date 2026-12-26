@@ -31,7 +31,8 @@
   <div class="stack" style:--c="var(--{tracker.colour})">
     {#if span.end === undefined}
       <Face face={lab.pick(span.aim && tracker.aim ? 'left' : 'face')} {life} usual={store.ix.usual(span.tag)} aim={span.aim} up={!tracker.aim || tracker.aim.up} />
-      <button type="button" class="button main" onclick={() => (ui.close(), finish(span))}><Icon name="stop" size={18} /> Stop</button>
+      <div class="row"><button type="button" class="button main grow" onclick={() => (ui.close(), finish(span))}><Icon name="stop" size={18} /> Stop</button>
+        <a class="button" href="#/zen/{span.tag}"><Icon name="full" size={18} /> Zen</a></div>
       <AimEdit {span} />
       <Reach {span} {tracker} />
     {/if}

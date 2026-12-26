@@ -1,5 +1,11 @@
 <script lang="ts">
   import { toast } from '../state/toast.svelte'
+  function act() {
+    // Hiding it forgets what it was about.
+    const { more } = toast
+    toast.hide()
+    more?.run()
+  }
   let el = $state<HTMLElement>()
   // As a popover it lies above dialogs too. Opening it again puts it on top of one that opened since.
   $effect(() => {
@@ -14,6 +20,7 @@
   {#if toast.text}
     <div class="toast row">
       <span class="grow">{toast.text}</span>
+      {#if toast.more}<button type="button" onclick={act}>{toast.more.name}</button>{/if}
       {#if toast.undo}<button type="button" onclick={() => (toast.undo?.(), toast.hide())}>Undo</button>{/if}
     </div>
   {/if}
@@ -65,7 +72,11 @@
   span {
     padding: 6px 10px 6px 0;
   }
+  button + button {
+    margin-left: 2px;
+  }
   button {
+    white-space: nowrap;
     min-height: 38px;
     padding: 0 14px;
     font-weight: 700;

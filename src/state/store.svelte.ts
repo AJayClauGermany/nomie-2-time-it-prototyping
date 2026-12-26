@@ -4,6 +4,7 @@ import { Index } from '../core/index'
 import { insights, series } from '../core/insights'
 import { DAY } from '../core/time'
 import { newId } from '../core/id'
+import { labelOf, takesAfter } from '../core/tree'
 import { RESTED, SLEEP } from '../core/library'
 import { alive, gone, Hlc, latest, merge, write, type Row } from '../core/rows'
 import type { Board, Kind, Rows, Setting, Tracker } from '../core/types'
@@ -380,9 +381,9 @@ class Store {
   /** A tracker, or a sensible stand-in for a tag that was only ever typed. */
   tracker(tag: string): Tracker {
     return (
-      this.byTag.get(tag) ?? {
-        id: tag, tag, label: tag.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase()), emoji: '•', colour: 'blue',
-        type: this.ix.of(tag).some((s) => s.span) ? 'timer' : 'tick',
+      takesAfter(this.byTag, tag) ?? {
+        id: tag, tag, label: labelOf(tag), emoji: '•', colour: 'blue',
+        type: this.ix.of(tag).some((s) => s.span) ? 'timer' : this.ix.unit(tag) ? 'value' : 'tick', ...(this.ix.unit(tag) ? { unit: this.ix.unit(tag) } : {}),
       }
     )
   }

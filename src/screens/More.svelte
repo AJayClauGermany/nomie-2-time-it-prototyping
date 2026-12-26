@@ -5,6 +5,8 @@
   import Assistants from '../more/Assistants.svelte'
   import Data from '../more/Data.svelte'
   import Nomie from '../more/Nomie.svelte'
+  import Nouns from '../more/Nouns.svelte'
+  import Permissions from '../more/Permissions.svelte'
   import Plugins from '../more/Plugins.svelte'
   import Settings from '../more/Settings.svelte'
   import { route } from '../state/route.svelte'
@@ -12,10 +14,12 @@
   const parts: { id: string; name: string; about: string; icon: IconName; view: Component }[] = [
     { id: 'devices', name: 'Devices', about: 'Phone and laptop, in step and in private', icon: 'share', view: Devices },
     { id: 'alerts', name: 'Alerts', about: 'When a countdown is up or something runs too long', icon: 'bell', view: Alerts },
+    { id: 'nouns', name: 'People, places, things', about: 'A card for each @ in your notes', icon: 'people', view: Nouns },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
     { id: 'nomie', name: 'From Nomie', about: 'Bring your years with you, and try it first', icon: 'clock', view: Nomie },
     { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },
     { id: 'assistants', name: 'Assistants', about: 'Off. AI that sees only what you allow', icon: 'pen', view: Assistants },
+    { id: 'permissions', name: 'Permissions', about: 'Camera, microphone, location: what is allowed, and switches', icon: 'lock', view: Permissions },
     { id: 'settings', name: 'Settings', about: 'Clock, start of the day, places', icon: 'gear', view: Settings },
   ]
   const part = $derived(parts.find((p) => p.id === route.parts[1]))

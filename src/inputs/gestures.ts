@@ -156,6 +156,69 @@ export function holdRepeat(fire: () => void): Attachment<HTMLElement> {
   }
 }
 
+/**
+ * Something else for a finger that stays: a tap does the usual, holding does more. A right click and the menu key do
+ * the same, for those without a finger. Holding a button inside presses that button, since phones otherwise do nothing.
+ */
+export function longPress(fire: () => void, own = ''): Attachment<HTMLElement> {
+  return (el) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let at = { x: 0, y: 0 }
+    let fired = false
+    /** The click that follows when the finger leaves. By then, something else may lie under it. */
+    const swallow = (e: Event) => {
+      e.preventDefault()
+      e.stopPropagation()
+      removeEventListener('click', swallow, true)
+    }
+    const letGo = () => setTimeout(() => removeEventListener('click', swallow, true), 60)
+    // Fields need their own menu, and what moves by itself its own touch.
+    const skips = (e: Event) => !!(e.target as Element).closest('input, textarea, select, label, a, [role=slider], .ask')
+    const run = (target: Element) => {
+      const button = target.closest('button')
+      if (button && el.contains(button) && button !== el && !(own && button.matches(own))) button.click()
+      else fire()
+    }
+    const cancel = () => {
+      clearTimeout(timer)
+      el.removeAttribute('data-press')
+    }
+    const down = (e: PointerEvent) => {
+      fired = false
+      if (e.button !== 0 || !e.isPrimary || skips(e)) return
+      at = { x: e.clientX, y: e.clientY }
+      const target = e.target as Element
+      el.setAttribute('data-press', '')
+      timer = setTimeout(() => {
+        cancel()
+        fired = true
+        run(target)
+        addEventListener('click', swallow, true)
+        for (const t of ['pointerup', 'pointercancel']) addEventListener(t, letGo, { once: true })
+      }, 450)
+    }
+    const move = (e: PointerEvent) => Math.hypot(e.clientX - at.x, e.clientY - at.y) > 10 && cancel()
+    const menu = (e: MouseEvent) => {
+      if (skips(e)) return
+      e.preventDefault()
+      // Phones send this while the finger is still down, a little earlier or later than the timer.
+      if (fired || el.hasAttribute('data-press')) return
+      fire()
+    }
+    el.addEventListener('pointerdown', down)
+    el.addEventListener('pointermove', move)
+    el.addEventListener('contextmenu', menu)
+    for (const t of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(t, cancel)
+    return () => {
+      cancel()
+      el.removeEventListener('pointerdown', down)
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('contextmenu', menu)
+      for (const t of ['pointerup', 'pointerleave', 'pointercancel']) el.removeEventListener(t, cancel)
+    }
+  }
+}
+
 export interface SliderOptions {
   label: string
   value: number

@@ -18,7 +18,7 @@ const bring = (json: string, change: (p: Plan) => void = () => {}) => {
   change(s.plan)
   const r = migrate(s, s.plan)
   const ix = new Index(r.notes, r.spans, r.trackers.map((t) => ({ ...t, id: t.tag })), Date.parse('2030-01-01'))
-  return { ...r, s, ix, plan: s.plan, checked: check(r, ix), text: r.notes.map((n) => n.text), tracker: (tag: string) => r.trackers.find((t) => t.tag === tag) }
+  return { ...r, s, ix, plan: s.plan, checked: check(r, new Index(r.notes, r.spans, r.trackers.map((t) => ({ ...t, id: t.tag })), Date.parse('2030-01-01'), 4, false, { asWritten: true })), text: r.notes.map((n) => n.text), tracker: (tag: string) => r.trackers.find((t) => t.tag === tag) }
 }
 const day = (d: number, time: string) => Date.parse(`2025-03-01T${time}:00Z`) + d * DAY
 

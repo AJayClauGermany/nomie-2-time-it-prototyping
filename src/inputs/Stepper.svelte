@@ -1,9 +1,15 @@
 <script lang="ts">
   import { cue } from './feedback.svelte'
   import { holdRepeat } from './gestures'
+  import { readValue } from '../core/text'
+  import { dimensionOf, isMeasure, neat, unitOf } from '../core/units'
+  import { worth } from '../core/worth'
+  import { meaning } from '../state/log'
   import { bounds, round, type InputProps } from './shared'
   let { tracker, value, usual, set }: InputProps = $props()
   const b = $derived(bounds(tracker))
+  let said = $state<(ReturnType<typeof meaning> & { typed: string }) | undefined>()
+  const example = $derived({ mass: unitOf(tracker.unit ?? '') === 'oz' ? '50g' : '2oz', volume: unitOf(tracker.unit ?? '') === 'floz' ? '250ml' : '12oz', distance: '2mi', energy: '400kJ', heat: '100°F', time: '1h' }[dimensionOf(tracker.unit ?? '') ?? 'mass'])
   const by = (d: number) => {
     const from = typeof value === 'number' ? value : (usual ?? b.min)
     // The first press takes the usual value, since that is most often the answer.
@@ -18,14 +24,28 @@
   <input
     class="num" type="text" inputmode="decimal" aria-label={tracker.label} placeholder={usual === undefined ? '–' : String(round(usual))} value={value ?? ''}
     onchange={(e) => {
-      const n = Number(e.currentTarget.value.replace(',', '.'))
-      set(e.currentTarget.value.trim() === '' || Number.isNaN(n) ? null : n)
+      const typed = e.currentTarget.value.trim().replace(/(\d),(\d)/, '$1.$2')
+      const v = readValue(typed)
+      const n = typed && v.kind !== 'word' && v.kind !== 'between' ? worth(v, typed, tracker) : null
+      said = meaning(typed, tracker) && { ...meaning(typed, tracker)!, typed }
+      set(n === null ? null : round(neat(n)))
+      // The same number again would leave what was typed standing.
+      e.currentTarget.value = n === null ? '' : String(round(neat(n)))
     }}
   />
   <button type="button" class="button" aria-label="More" {@attach holdRepeat(() => by(1))}>+</button>
 </div>
+{#if said}<p class={['small', said.ok ? 'dim' : 'warn']} role="status">{said.ok ? `${said.typed} ${said.text}` : said.text}</p>
+{:else if tracker.unit && isMeasure(tracker.unit)}<p class="small dim">In {tracker.unit}. Another unit is fine too, like {example}</p>{/if}
 
 <style>
+  p {
+    text-align: center;
+    margin-top: 4px;
+  }
+  .warn {
+    color: var(--warn);
+  }
   .button {
     font-size: 1.4rem;
     width: 56px;

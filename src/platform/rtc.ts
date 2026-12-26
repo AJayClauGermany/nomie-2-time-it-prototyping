@@ -1,4 +1,5 @@
 import { fromBase64, join, text, toBase64, utf8 } from '../core/crypto'
+import { capture } from './permissions.svelte'
 import type { Pipe } from '../core/sync'
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -51,10 +52,31 @@ export function write(w: Where): string {
   return lines.join('\r\n')
 }
 
+const isHidden = (host: string) => host.endsWith('.local')
+/** An address of the older kind first: most VPNs give out those. Then hidden names, then the long ones. */
+const far = (host: string) => (/^169\.254\.|^fe80:/i.test(host) ? 3 : /^\d+(\.\d+){3}$/.test(host) ? 0 : isHidden(host) ? 1 : 2)
+/** Whether it is an address someone could type for this device. */
+export const isAddress = (s: string) => (/^\d+(\.\d+){3}$/.test(s) ? s.split('.').every((n) => Number(n) < 256) : s.includes(':') && ip6(s) !== null)
+
+/**
+ * Browsers hide the real addresses of a device behind a random name until the camera is allowed. Such a name is only
+ * understood within one Wi-Fi, and never on the other side of a VPN.
+ */
+export interface Reach {
+  /** Allow the camera for a moment, so that real addresses go into the code. */
+  open?: boolean
+  /** Addresses the person typed, such as the one their VPN shows. */
+  also?: string[]
+}
+/** A typed address is tried with every door this browser has opened, since it does not say which belongs to it. */
+export const withTyped = (w: Where, also: string[] = []): Where => ({
+  ...w, hosts: [...also.filter((h) => isAddress(h) && !w.hosts.some((x) => x.host === h)).flatMap((host) => [...new Set(w.hosts.map((x) => x.port))].slice(0, 4).map((port) => ({ host, port }))), ...w.hosts],
+})
+
 export function squeeze(w: Where): Bytes {
   const parts: Uint8Array[] = [new Uint8Array([SETUPS.indexOf(w.setup), w.ufrag.length]), utf8(w.ufrag), new Uint8Array([w.pwd.length]), utf8(w.pwd), w.fingerprint]
-  // More than a handful are virtual networks, which only make the code harder to scan.
-  for (const { host, port } of w.hosts.slice(0, 6)) {
+  // Many of them only make the code harder to scan, so the ones that reach furthest come first.
+  for (const { host, port } of [...w.hosts].sort((a, b) => far(a.host) - far(b.host)).slice(0, 8)) {
     const at = new Uint8Array([port >> 8, port & 255])
     const id = UUID.exec(host)
     if (id) parts.push(new Uint8Array([1]), Uint8Array.from(id.slice(1).join('').match(/../g)!, (h) => parseInt(h, 16)), at)
@@ -91,15 +113,24 @@ export function unsqueeze(b: Bytes): Where {
 }
 
 /** Waits until the device knows its own addresses. Without servers to ask, that takes milliseconds. */
-async function gathered(pc: RTCPeerConnection) {
+async function gathered(pc: RTCPeerConnection, reach: Reach) {
   if (pc.iceGatheringState !== 'complete')
     await new Promise<void>((ok) => {
       const timer = setTimeout(ok, 2500)
       pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && (clearTimeout(timer), ok()))
     })
-  const w = read(pc.localDescription!.sdp)
+  const w = withTyped(read(pc.localDescription!.sdp), reach.also)
   if (!w.hosts.length) throw new Error('This device has no address in a local network. Is Wi-Fi on?')
-  return toBase64(squeeze(w))
+  return { code: toBase64(squeeze(w)), hidden: w.hosts.every((h) => isHidden(h.host)) }
+}
+/** Safari shows real addresses only while the camera is on, so it stays on until they are known. */
+async function opening<T>(reach: Reach, work: () => Promise<T>): Promise<T> {
+  const stream = reach.open ? await capture({ video: true }) : undefined
+  try {
+    return await work()
+  } finally {
+    for (const t of stream?.getTracks() ?? []) t.stop()
+  }
 }
 
 const PART = 15_000
@@ -146,9 +177,17 @@ function pipe(pc: RTCPeerConnection, ch: RTCDataChannel): Pipe {
   return p
 }
 
-const opened = (pc: RTCPeerConnection, ch: RTCDataChannel, ms: number) =>
+/** `hidden`: neither side said where it really is, which is enough only within one Wi-Fi. */
+export class Unreached extends Error {
+  constructor(readonly hidden: boolean) {
+    super(hidden ? 'The devices could not reach each other. Both hid their real address, which works only within one Wi-Fi, and not over a VPN.' : 'The devices could not reach each other, although at least one said where it is. A firewall, a guest network or the VPN keeps them apart.')
+  }
+}
+const hides = (code: string) => unsqueeze(fromBase64(code)).hosts.every((h) => isHidden(h.host))
+
+const opened = (pc: RTCPeerConnection, ch: RTCDataChannel, ms: number, hidden: boolean) =>
   new Promise<Pipe>((ok, fail) => {
-    const timer = setTimeout(() => fail(new Error('The devices could not reach each other. They have to be in the same network, and some guest networks keep devices apart.')), ms)
+    const timer = setTimeout(() => fail(new Unreached(hidden)), ms)
     const done = () => {
       clearTimeout(timer)
       ok(pipe(pc, ch))
@@ -158,31 +197,37 @@ const opened = (pc: RTCPeerConnection, ch: RTCDataChannel, ms: number) =>
     pc.addEventListener('connectionstatechange', () => {
       if (pc.connectionState !== 'failed') return
       clearTimeout(timer)
-      fail(new Error('The devices found each other but could not connect.'))
+      fail(new Unreached(hidden))
     })
   })
 
 /** First device: show `code`, then pass what the other one shows to `answer`. */
-export async function offer() {
-  const pc = new RTCPeerConnection({ iceServers: [] })
-  const ch = pc.createDataChannel('sync', { negotiated: true, id: 0 })
-  await pc.setLocalDescription(await pc.createOffer())
-  return {
-    code: await gathered(pc),
-    answer: async (code: string) => {
-      await pc.setRemoteDescription({ type: 'answer', sdp: write(unsqueeze(fromBase64(code))) })
-      return opened(pc, ch, 15_000)
-    },
-    cancel: () => pc.close(),
-  }
+export async function offer(reach: Reach = {}) {
+  return opening(reach, async () => {
+    const pc = new RTCPeerConnection({ iceServers: [] })
+    const ch = pc.createDataChannel('sync', { negotiated: true, id: 0 })
+    await pc.setLocalDescription(await pc.createOffer())
+    const mine = await gathered(pc, reach)
+    return {
+      ...mine,
+      answer: async (code: string) => {
+        await pc.setRemoteDescription({ type: 'answer', sdp: write(unsqueeze(fromBase64(code))) })
+        return opened(pc, ch, 15_000, mine.hidden && hides(code))
+      },
+      cancel: () => pc.close(),
+    }
+  })
 }
 
 /** Second device: show `code` until `pipe` arrives. */
-export async function answer(code: string) {
-  const pc = new RTCPeerConnection({ iceServers: [] })
-  const ch = pc.createDataChannel('sync', { negotiated: true, id: 0 })
-  await pc.setRemoteDescription({ type: 'offer', sdp: write(unsqueeze(fromBase64(code))) })
-  await pc.setLocalDescription(await pc.createAnswer())
-  // Someone has to pick up a laptop and scan in the meantime.
-  return { code: await gathered(pc), pipe: opened(pc, ch, 180_000), cancel: () => pc.close() }
+export async function answer(code: string, reach: Reach = {}) {
+  return opening(reach, async () => {
+    const pc = new RTCPeerConnection({ iceServers: [] })
+    const ch = pc.createDataChannel('sync', { negotiated: true, id: 0 })
+    await pc.setRemoteDescription({ type: 'offer', sdp: write(unsqueeze(fromBase64(code))) })
+    await pc.setLocalDescription(await pc.createAnswer())
+    const mine = await gathered(pc, reach)
+    // Someone has to pick up a laptop and scan in the meantime.
+    return { ...mine, pipe: opened(pc, ch, 180_000, mine.hidden && hides(code)), cancel: () => pc.close() }
+  })
 }

@@ -16,7 +16,7 @@ export function runningOf(tag: string): Span | undefined {
 }
 
 /** How long the next one is, if this timer counts down. */
-export const usualAim = (tag: string) => lengthOf(store.byTag.get(tag)?.aim, store.ix.of(tag).filter((s) => s.span && s.day === store.today).length)
+export const usualAim = (tag: string) => lengthOf(store.ix.def(tag)?.aim, store.ix.of(tag).filter((s) => s.span && s.day === store.today).length)
 
 export function start(tag: string, options: { at?: number; by?: string; quiet?: boolean; aim?: number; id?: string } = {}): string {
   const already = runningOf(tag)
@@ -24,13 +24,13 @@ export function start(tag: string, options: { at?: number; by?: string; quiet?: 
   const at = options.at ?? clock.now()
   const id = options.id ?? newId(at)
   const aim = options.aim ?? usualAim(tag)
-  const lane = store.byTag.get(tag)?.lane
+  const lane = store.ix.def(tag)?.lane
   const stopped: string[] = []
   clock.touch()
   const undo = store.step(() => {
     if (lane) {
       for (const s of store.running) {
-        const other = store.byTag.get(s.tag)
+        const other = store.ix.def(s.tag)
         if (other?.lane !== lane || s.start > at) continue
         store.put('span', s.id, { end: at, endOff: offsetAt(at) })
         stopped.push(other.label)
@@ -68,7 +68,7 @@ export const aimIn = (s: Span, ms: number) => store.put('span', s.id, { aim: Mat
 export function settle(): { span: Span; at: number; next?: string }[] {
   const done: { span: Span; at: number; next?: string }[] = []
   for (const s of store.running) {
-    const aim = store.byTag.get(s.tag)?.aim
+    const aim = store.ix.def(s.tag)?.aim
     if (!s.aim || !aim || aim.then === 'on') continue
     const at = zeroOf(s)
     if (at === undefined || at > clock.now()) continue
@@ -103,15 +103,16 @@ export function togglePause(id: string) {
  * Saves what someone wrote. A length for a stopwatch, `#run(35m)` or `#run(7:10-7:45)`, becomes a real stretch of
  * time; the rest of the text stays with it.
  */
-export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | 'media' | 'place' | 'by'>> & { at?: number; quiet?: boolean } = {}): string {
-  const { at = clock.now(), quiet, ...fields } = more
+export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | 'media' | 'place' | 'by' | 'more'>> & { at?: number; quiet?: boolean; /** Offers to say more about it afterwards. */ details?: (note: string) => void } = {}): string {
+  const { at = clock.now(), quiet, details, ...fields } = more
   let rest = text.trim()
   let first = ''
   const undo = store.step(() => {
     const made: string[] = []
     if (!fields.span) {
       for (const t of tokens(rest).toReversed()) {
-        if (t.type !== 'tracker' || store.byTag.get(t.name)?.type !== 'timer') continue
+        // One with something in its brackets stays in the note, or that would be lost.
+        if (t.type !== 'tracker' || t.parts || store.ix.def(t.name)?.type !== 'timer') continue
         const v = t.value
         let from: number
         let to = at
@@ -134,7 +135,7 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
       store.put('note', first, { ...here(at), text: rest, ...fields, ...(made.length === 1 ? { span: made[0] } : {}) })
     } else first = made[0]
   })
-  if (!quiet) say('Saved', undo)
+  if (!quiet) say('Saved', undo, details && { name: 'Add details', run: () => details(first) })
   return first
 }
 

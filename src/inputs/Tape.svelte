@@ -1,5 +1,6 @@
 <script lang="ts">
   import { cueChange } from './feedback.svelte'
+  import { wordFor } from '../core/stops'
   import { bounds, round, steps, type InputProps } from './shared'
   /** A ruler moved by the browser's own scrolling: momentum, snapping and wheels come for free. */
   let { tracker, value, usual, set }: InputProps = $props()
@@ -21,7 +22,7 @@
 </script>
 
 <div class="tape" style:--c="var(--{tracker.colour})">
-  <output class={["num", { dim: value === null }]}>{round(start)} <small>{tracker.unit ?? ''}</small></output>
+  <output class={["num", { dim: value === null }]}>{round(start)} <small>{tracker.unit ?? ''}{wordFor(tracker, start) ?? ''}</small></output>
   <div
     class="rail" bind:this={el} role="slider" tabindex="0" aria-label={tracker.label} aria-valuenow={start} aria-valuemin={b.min} aria-valuemax={b.max}
     onpointerdown={() => (quiet = false)} onwheel={() => (quiet = false)} onkeydown={() => (quiet = false)} ontouchstart={() => (quiet = false)}

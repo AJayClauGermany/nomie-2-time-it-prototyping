@@ -1,24 +1,55 @@
 <script lang="ts">
   import type { Inline } from '../core/markdown'
-  import { store } from '../state/store.svelte'
+  import { wordFor } from '../core/stops'
+  import type { Token } from '../core/text'
   import { human } from '../core/time'
+  import { lineOf } from '../core/tree'
+  import { amount, neat, unitOf } from '../core/units'
+  import { worth } from '../core/worth'
+  import { faceOf } from '../state/nouns'
+  import { store } from '../state/store.svelte'
+  import { ui } from './ui.svelte'
   /** Without `links`, an address is only text: words from a model could otherwise carry something out with one tap. */
   let { parts, links = true }: { parts: Inline[]; links?: boolean } = $props()
-  const shown = (p: Extract<Inline, { is: 'token' }>) => {
-    const { token: t } = p
-    if (t.type !== 'tracker') return p.text
-    const tr = store.byTag.get(t.name)
+
+  const shown = (t: Token): { text: string; also?: string; odd?: boolean } => {
+    const tr = store.ix.def(t.name)
     const v = t.value
-    const label = tr ? `${tr.emoji} ${tr.label}` : t.name.replaceAll('_', ' ')
-    if (v.kind === 'none') return label
-    if (v.kind === 'length') return `${label} ${human(v.ms)}`
-    if (v.kind === 'word') return `${label}: ${v.word}`
-    if (v.kind === 'between') return p.text
-    return tr?.type === 'yesno' ? `${label}: ${v.n ? 'yes' : 'no'}` : `${label} ${v.n}${v.unit ?? (tr?.unit ? ` ${tr.unit}` : '')}`
+    // "Chips › Lays": each with the name it was given, if it was.
+    const path = lineOf(t.name).toReversed().map((x) => store.byTag.get(x)?.label ?? (x.includes('.') ? store.tracker(x).label : tr ? store.tracker(x).label : x.replaceAll('_', ' '))).join(' › ')
+    const label = tr ? `${tr.emoji} ${path}` : path
+    if (v.kind === 'none') return { text: label }
+    if (v.kind === 'length') {
+      const n = tr?.unit && tr.type !== 'timer' ? worth(v, t.raw, tr) : null
+      return n !== null && n !== v.ms ? { text: `${label} ${amount(neat(n), tr!.unit)}` } : { text: `${label} ${human(v.ms)}` }
+    }
+    if (v.kind === 'word') return { text: `${label}: ${v.word}` }
+    if (v.kind === 'between') return { text: `${label} ${t.raw}` }
+    if (tr?.type === 'yesno') return { text: `${label}: ${v.n ? 'yes' : 'no'}` }
+    const unit = store.ix.unit(t.name)
+    const word = tr?.stops && wordFor({ ...tr, minLabel: undefined, maxLabel: undefined }, v.n)
+    const text = `${label} ${amount(v.n, v.unit ?? unit)}${word ? ` · ${word}` : ''}`
+    if (!v.unit || !unit || unitOf(v.unit) === unitOf(unit)) return { text }
+    const n = worth(v, t.raw, { ...store.tracker(t.name), unit })
+    return n === null ? { text, odd: true } : { text, also: n === v.n ? undefined : amount(neat(n), unit) }
   }
 </script>
 
-{#each parts as p}{#if p.is === 'text'}{p.text}{:else if p.is === 'b'}<b>{p.text}</b>{:else if p.is === 'i'}<em>{p.text}</em>{:else if p.is === 's'}<s>{p.text}</s>{:else if p.is === 'code'}<code>{p.text}</code>{:else if p.is === 'link' && !links}{p.text} ({new URL(p.href).host}){:else if p.is === 'link'}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else if p.is === 'token'}<span class={['tok', p.token.type]} style:--c="var(--{store.byTag.get(p.token.name)?.colour ?? 'blue'})">{shown(p)}</span>{/if}{/each}
+{#snippet noun(t: Token, text: string)}
+  {const card = $derived(store.get('noun', t.name))}
+  {#if links}<button type="button" class="tok person" onclick={() => ui.show({ kind: 'noun', name: t.name })}>{card ? `${faceOf(card)} ${card.label}` : text}</button>{:else}<span class="tok person">{text}</span>{/if}
+{/snippet}
+
+{#snippet token(t: Token, text: string)}
+  {#if t.type === 'person'}{@render noun(t, text)}
+  {:else if t.type === 'context'}<span class="tok context">{text}</span>
+  {:else}
+    {const s = $derived(shown(t))}
+    <span class={['tok', { made: t.parts, odd: s.odd }]} style:--c="var(--{store.ix.def(t.name)?.colour ?? 'blue'})" title={s.odd ? 'Cannot be converted, so it is not added up' : undefined}>{s.text}{#if s.also}{' '}<span class="also">({s.also})</span>{/if}{#if s.odd}{' '}<span aria-hidden="true">⚠</span><span class="sr">, not added up</span>{/if}{#if t.parts}<span class="in">{#each t.parts as p}{@render token(p, `${p.type === 'person' ? '@' : '+'}${p.name}`)}{/each}</span>{/if}</span>
+  {/if}
+{/snippet}
+
+{#each parts as p}{#if p.is === 'text'}{p.text}{:else if p.is === 'b'}<b>{p.text}</b>{:else if p.is === 'i'}<em>{p.text}</em>{:else if p.is === 's'}<s>{p.text}</s>{:else if p.is === 'code'}<code>{p.text}</code>{:else if p.is === 'link' && !links}{p.text} ({new URL(p.href).host}){:else if p.is === 'link'}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else if p.is === 'token'}{@render token(p.token, p.text)}{/if}{/each}
 
 <style>
   .tok {
@@ -32,6 +63,30 @@
     background: none;
     padding: 0;
     font-weight: 600;
+  }
+  button.person {
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+  .made {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 5px;
+    white-space: normal;
+  }
+  .in {
+    display: contents;
+    font-size: 0.92em;
+  }
+  .in .tok {
+    background: color-mix(in oklab, var(--card) 65%, transparent);
+  }
+  .also {
+    opacity: 0.75;
+  }
+  .odd {
+    outline: 1px dashed var(--warn);
   }
   code {
     background: var(--sunk);

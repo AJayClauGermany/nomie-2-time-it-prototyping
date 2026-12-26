@@ -1,5 +1,5 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { start } from '../../relay/server.mjs'
@@ -50,6 +50,25 @@ test('directly: one code each way, then both have everything', async ({ browser 
   await has(a.page, 'Written on the phone')
   await open(b.page)
   await has(b.page, 'Written on the laptop')
+  expect([...a.errors, ...b.errors]).toEqual([])
+  await Promise.all([a.context.close(), b.context.close()])
+})
+
+test('directly from another network: the address of the VPN, typed on one side', async ({ browser }) => {
+  const address = Object.values(networkInterfaces()).flat().find((i) => i?.family === 'IPv4' && !i.internal)?.address
+  test.skip(!address, 'This computer is in no network')
+  const [a, b] = await Promise.all([device(browser, 'Laptop'), device(browser, 'Phone')])
+  await note(a.page, 'Written far away')
+  await open(a.page, 'more/devices')
+  await button(a.page, /^Next to each other/).click()
+  await a.page.getByText('On a VPN, or in different networks?').click()
+  await a.page.getByLabel(/^Or type the address/).fill(address!)
+  await button(a.page, 'New code').click()
+  await expect(a.page.getByText('This code has the real address of this device in it.')).toBeVisible()
+  await b.page.goto(await copied(a.page))
+  await button(b.page, 'Yes, connect').click()
+  await a.page.getByLabel('Or paste the code').fill(await copied(b.page))
+  await expect(b.page.getByText('Laptop and this device now have the same.')).toBeVisible()
   expect([...a.errors, ...b.errors]).toEqual([])
   await Promise.all([a.context.close(), b.context.close()])
 })

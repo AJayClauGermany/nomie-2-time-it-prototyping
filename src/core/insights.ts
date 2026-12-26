@@ -2,6 +2,8 @@ import type { Index } from './index'
 import type { Nudge } from './types'
 import { addDays, clock, human, MIN, HOUR, medianMinute, minuteOf, mod, turnMinutes, weekday } from './time'
 import { life } from './span'
+import { leafOf, related } from './tree'
+import { amount } from './units'
 import { adjust, mean, median, quantile, relation, shift } from './stats'
 
 /**
@@ -45,13 +47,14 @@ const isTimerWithSpans = (ix: Index, tag: string) => ix.of(tag).some((s) => s.sp
 
 export function show(ix: Index, tag: string, value: number): string {
   if (ix.isTime(tag)) return human(value)
-  const t = ix.trackers.get(tag)
-  const n = String(Math.round(value * 10) / 10)
+  const t = ix.def(tag)
+  // 102.5 was measured like that. 295.735 came out of a conversion, and nobody poured it that exactly.
+  const n = Math.abs(value) >= 100 && Math.abs(value * 10 - Math.round(value * 10)) > 1e-6 ? Math.round(value) : Math.round(value * 10) / 10
   if (t?.type === 'yesno') return `${Math.round(value * 100)}%`
-  return t?.unit ? (/^[$€£¥]$/.test(t.unit) ? t.unit + n : `${n} ${t.unit}`) : n
+  return amount(n, ix.unit(tag))
 }
 
-const label = (ix: Index, tag: string) => ix.trackers.get(tag)?.label ?? tag.replaceAll('_', ' ')
+const label = (ix: Index, tag: string) => ix.trackers.get(tag)?.label ?? leafOf(tag).replaceAll('_', ' ')
 const lower = (s: string) => (/^[A-Z][A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
 
 export function insights(ix: Index, hour12 = false): Insight[] {
@@ -194,6 +197,8 @@ export function series(ix: Index, hour12 = false): Series[] {
   for (const tag of ix.samples.keys()) {
     const t = ix.trackers.get(tag)
     if (t && ['text', 'choice', 'form'].includes(t.type)) continue
+    // Every flavour of something would be one more chance to find a connection where there is none.
+    if (!t && tag.includes('.')) continue
     const days = ix.daily(tag)
     if (days.size >= 14 && new Set(days.values()).size > 1) out.push({ id: tag, tag, name: lower(label(ix, tag)), days, show: (n) => show(ix, tag, n) })
     if (isTimerWithSpans(ix, tag)) {
@@ -236,6 +241,7 @@ function sameThing(ix: Index, a: string, b: string): boolean {
   const [ta, tb] = [ix.trackers.get(a), ix.trackers.get(b)]
   if (ta?.lane && ta.lane === tb?.lane) return true
   if (ta?.formula?.includes(b) || tb?.formula?.includes(a)) return true
+  if (related(a, b) || ta?.gives?.some((g) => related(g.tag, b)) || tb?.gives?.some((g) => related(g.tag, a))) return true
   const inside = (x: string, y: string) => {
     if (ix.isMean(x)) return false
     const list = ix.of(x)

@@ -12,14 +12,26 @@
   import { clock } from '../state/clock.svelte'
   import { route, go } from '../state/route.svelte'
   import { store } from '../state/store.svelte'
-  import { board as boardOf } from '../state/trackers'
+  import { editGroup } from '../state/trackers'
+  import { isTime } from '../core/tabs'
+  import { tabs } from '../state/tabs.svelte'
   import { token } from '../core/text'
   import Icon from '../ui/Icon.svelte'
   import Stream from '../ui/Stream.svelte'
   import { ui } from '../ui/ui.svelte'
 
   const today = $derived(store.today)
-  const board = $derived(store.boards.find((b) => b.id === route.query.get('board')) ?? boardOf())
+  // A link can open a tab, such as a shortcut on a phone's home screen.
+  $effect(() => {
+    const id = route.query.get('board')
+    if (id && store.boards.some((b) => b.id === id)) {
+      tabs.pick(id)
+      history.replaceState(null, '', '#/now')
+    }
+  })
+  const board = $derived(tabs.current)
+  const several = $derived(store.boards.length > 1)
+  const timely = (hours: typeof board.hours) => !!hours && isTime({ hours }, minuteOf(clock.minute), new Date(clock.minute).getDay())
   const layout = $derived(lab.pick('board'))
   const tiles = $derived.by(() => {
     const have = new Set(board.tiles.map((t) => t.tag))
@@ -27,6 +39,7 @@
     const extra: TileRow[] = [...new Set(store.running.map((s) => s.tag))].filter((t) => !have.has(t)).map((tag) => ({ tag, size: 2 }))
     return [...extra, ...board.tiles].filter((t) => store.byTag.has(t.tag) || store.running.some((s) => s.tag === t.tag))
   })
+  const groups = $derived([...new Set(tiles.map((t) => t.group).filter((g) => g !== undefined))])
   const isTimer = (tag: string) => store.tracker(tag).type === 'timer'
 
   /** For the layout with one big timer: what runs, or what usually starts around now. */
@@ -63,8 +76,14 @@
   <button type="button" class="button small new" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" size={18} /> Add</button>
 </header>
 
-{#if store.boards.length > 1}
-  <nav class="scroll" aria-label="Boards">{#each store.boards as b (b.id)}<a class={['chip', { on: b.id === board.id }]} href="#/now?board={b.id}">{b.name}</a>{/each}</nav>
+{#snippet one(t: TileRow, small = false)}
+  {#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} {small} />{/if}
+{/snippet}
+
+{#if several}
+  <div class="scroll tabs" role="group" aria-label="Tabs">
+    {#each store.boards as b (b.id)}<button type="button" class="chip" aria-pressed={b.id === board.id} onclick={() => tabs.pick(b.id)}>{b.name}{#if b.id !== board.id && timely(b.hours)}<i class="now"></i><span class="sr">, it is time for it</span>{/if}</button>{/each}
+  </div>
 {/if}
 
 {#if fresh}
@@ -125,12 +144,21 @@
   </div>
 {:else}
   <div class={['board', layout]}>
-    {#each tiles as t (t.tag)}
-      {#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} />{/if}
+    {#each tiles.filter((t) => t.group === undefined) as t (t.tag)}{@render one(t)}{/each}
+    {#each groups as g (g)}
+      {const look = $derived(board.groups?.[g])}
+      {const list = $derived(tiles.filter((t) => t.group === g))}
+      <section class="group" aria-label={g}>
+        <button type="button" class="head row" aria-expanded={!look?.closed} onclick={() => editGroup(g, { closed: !look?.closed || undefined }, board.id)}><h2 class="cut">{g}</h2><Icon name={look?.closed ? 'right' : 'down'} size={18} />{#if look?.closed}<span class="small dim cut">{list.map((t) => store.tracker(t.tag).emoji).join(' ')}</span>{/if}</button>
+        <!-- What runs stays in sight. -->
+        {const seen = $derived(look?.closed ? list.filter((t) => store.running.some((s) => s.tag === t.tag)) : list)}
+        {#if seen.length}<div class={['board', layout, { small: look?.small && layout !== 'list' }]}>{#each seen as t (t.tag)}{@render one(t, look?.small)}{/each}</div>{/if}
+      </section>
     {/each}
     <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /><span><b>Add something to track</b><br /><span class="small dim">A stopwatch, a countdown, mood, coffee, …</span></span></button>
   </div>
 {/if}
+{#if !fresh}<button type="button" class="button small quiet arrange" onclick={() => ui.show({ kind: 'tabs' })}><Icon name="more" size={16} /> Arrange: tabs, groups, sizes</button>{/if}
 
 {#if !fresh}
   <section>
@@ -154,6 +182,30 @@
   .board.list {
     grid-template-columns: 1fr 1fr;
     gap: 6px;
+  }
+  .group {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .head {
+    min-height: 40px;
+    color: inherit;
+  }
+  .board.small {
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+  }
+  .now {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .arrange {
+    justify-self: start;
+    align-self: start;
   }
   .new {
     background: var(--accent);
