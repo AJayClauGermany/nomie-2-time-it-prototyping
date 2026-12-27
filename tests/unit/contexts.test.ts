@@ -1,12 +1,14 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { askAfter, covers, daysOf, episodesOf, isOn, readDay, readWhen, rewrite, rhythmOf, runs, settleContexts, type Episode, type Mention } from '../../src/core/contexts'
+import { askAfter, changeNoun, covers, daysOf, episodesOf, isOn, readDay, readWhen, rewrite, nounsOf, rhythmOf, runs, settleContexts, timeIn, withOn, type Episode, type Mention } from '../../src/core/contexts'
 import { Days } from '../../src/core/days'
 import { Index } from '../../src/core/index'
 import { findDuring, insights } from '../../src/core/insights'
 import { tokens } from '../../src/core/text'
 import { addDays, dayBegins, HOUR, offsetAt } from '../../src/core/time'
 import type { Note } from '../../src/core/types'
+import { upcoming } from '../../src/core/alerts'
+import { isDue } from '../../src/core/nudges'
 import { isRow } from '../../src/core/rows'
 import { demoIndex, NOW, trackers } from './made-up'
 
@@ -191,5 +193,88 @@ describe('what was different', () => {
     expect(ix.typical('stress').size).toBe(ix.daily('stress').size - [...ix.daily('stress').keys()].filter((d) => ix.during('holiday').has(d)).length)
     expect(ix.daily('stress')).toEqual(all[0].daily('stress'))
     expect(insights(ix).find((i) => i.id === 'during:holiday:stress')?.text).toContain('“Time off”')
+  })
+})
+
+describe('where, and with whom', () => {
+  const known = (name: string) => (name.toLowerCase() === 'disney world' ? 'disney_world' : undefined)
+  it.each([
+    ['+travel(to niagara falls, 5 days)', '+travel(5 days to @niagara_falls)', '5 days', ['niagara_falls']],
+    ['+travel(niagara falls)', '+travel(@niagara_falls)', undefined, ['niagara_falls']],
+    ['+travel(new york 5 days)', '+travel(5 days @new_york)', '5 days', ['new_york']],
+    ['+fun(disney world 5 days)', '+fun(5 days @disney_world)', '5 days', ['disney_world']],
+    ['+visitors(with mom and dad until friday)', '+visitors(until 2026-06-19 with @mom and @dad)', 'until 2026-06-19', ['mom', 'dad']],
+    ['+travel(in @paris with @mom, until friday)', '+travel(until 2026-06-19 in @paris with @mom)', 'until 2026-06-19', ['paris', 'mom']],
+    ['+holiday(from monday to friday in rome)', '+holiday(until 2026-06-19 in @rome)', 'until 2026-06-19', ['rome']],
+    ['+sick(at home)', '+sick(at @home)', undefined, ['home']],
+    ['+weather(rain and wind)', '+weather(rain and wind)', 'rain and wind', []],
+    ['+travel(in june)', '+travel(in june)', 'in june', []],
+    ['+travel(end)', '+travel(end)', 'end', []],
+  ])('%s', (text, saved, time, nouns) => {
+    const out = settleContexts(text, TODAY, known)
+    const list = tokens(out)
+    expect([out, timeIn(list[0]), nounsOf(out, list, 0)]).toEqual([saved, time, nouns])
+    expect(settleContexts(out, TODAY, known)).toBe(out)
+  })
+  it('can follow in the sentence', () => {
+    const of = (text: string) => nounsOf(text, tokens(text), 0)
+    expect([of('+travel to @paris and @rome'), of('+travel(5 days) to the @lake'), of('+friends with @mom, then @bob'), of('+travel. Saw @bob')]).toEqual([['paris', 'rome'], ['lake'], ['mom'], []])
+  })
+  const stays = (notes: Note[]) => index(notes).episodes.map((e) => `${e.first.slice(5)}..${e.last?.slice(5) ?? ''} ${(e.with ?? []).map((x) => `${x.name} ${x.first.slice(8)}..${x.last?.slice(8) ?? ''}`).join(', ')}`.trim())
+  it('is one trip through several places, one at a time', () => {
+    const trip = [note('2026-06-01', '+travel(start to @paris)'), note('2026-06-04', '+travel(to @rome)'), note('2026-06-08', '+travel(end)', 20)]
+    expect(stays(trip)).toEqual(['06-01..06-08 paris 01..03, rome 04..'])
+    const [e] = index(trip).episodes
+    expect(['2026-06-03', '2026-06-04', '2026-06-08'].map((d) => withOn(e, d))).toEqual([['paris'], ['rome'], ['rome']])
+  })
+  it('lets people come and go each by themselves', () => {
+    const mom = note('2026-06-01', '+visitors(6 days with @mom)')
+    expect(stays([mom, note('2026-06-02', '+visitors(2 days with @bob)')])).toEqual(['06-01..06-06 mom 01.., bob 02..03'])
+    expect(stays([mom, note('2026-06-02', '+visitors(start with @bob)'), note('2026-06-04', '+visitors(end with @mom)')])).toEqual(['06-01.. mom 01..04, bob 02..'])
+    expect(stays([mom, note('2026-06-03', '+visitors(end)', 18)])).toEqual(['06-01..06-03 mom 01..'])
+    // Staying longer than was said at first.
+    expect(stays([mom, note('2026-06-05', '+visitors(3 days)')])).toEqual(['06-01..06-07 mom 01..'])
+  })
+  it('is put in and taken out without touching the rest', () => {
+    expect(changeNoun('Off +travel(5 days) and +travel', 'travel', 'rome', true)).toBe('Off +travel(5 days @rome) and +travel')
+    expect(changeNoun('Off +travel(5 days to @rome with @mom) now', 'travel', 'rome', false)).toBe('Off +travel(5 days with @mom) now')
+    expect(changeNoun('Off +travel to @new_york now', 'travel', 'new_york', false)).toBe('Off +travel to new york now')
+  })
+  it('keeps them when the days change', () => {
+    const notes = [note('2026-06-01', 'Bye +travel(start to @paris)'), note('2026-06-04', '+travel(to @rome)')]
+    const [e] = index(notes).episodes
+    expect(rewrite(e, { first: '2026-06-01', last: '2026-06-09' }, (n) => index(notes).dayOf(n.at, n.off)).map((x) => x.text)).toEqual(['Bye +travel(until 2026-06-09 to @paris)'])
+  })
+  it('never has anyone there outside the stretch, whatever was written', async () => {
+    const one = fc.tuple(fc.integer({ min: 0, max: 20 }), fc.constantFrom('', 'start', 'end', '3 days', 'yesterday', 'until 2026-06-12'), fc.subarray(['mom', 'office', 'bob', 'home']))
+    await fc.assert(fc.property(fc.array(one, { maxLength: 8 }), (list) => {
+      const ix = index(list.map(([d, raw, who]) => note(addDays('2026-05-28', d), `+x(${raw} ${who.map((w) => `@${w}`).join(' ')})`)))
+      for (const e of ix.episodes) for (const x of e.with ?? []) {
+        expect(x.first >= e.first && (x.last ?? x.first) >= x.first && (e.last === undefined || (x.last ?? x.first) <= e.last)).toBe(true)
+      }
+      // Nor twice on a day.
+      for (const e of ix.episodes) for (const d of daysOf([e], TODAY)) expect(withOn(e, d)).toEqual([...new Set(withOn(e, d))])
+    }), { numRuns: 400 })
+  })
+})
+
+describe('what it does to reminders', () => {
+  const nudge = { id: 'a', text: 'Go for a run', when: { kind: 'clock' as const, minute: 21 * 60 }, tag: 'run.long', since: 0, log: {} }
+  const next = (cards: object[], ...notes: Note[]) => {
+    const ix = index(notes, at(TODAY, 20), { cards: cards.map((c) => ({ name: 'holiday', label: 'Holiday', ...c })) })
+    return upcoming(ix, [nudge], { aim: true, long: true, nudge: true }, ix.now, String).map((a) => new Date(a.at).toISOString().slice(0, 10))
+  }
+  it('says nothing until it is over', () => {
+    const away = note(TODAY, '+holiday(3 days)')
+    expect(next([], away)).toEqual([TODAY])
+    expect(next([{ quiet: true }], away)).toEqual(['2026-06-18'])
+    expect(next([{ hides: ['run'] }], away)).toEqual(['2026-06-18'])
+    expect(next([{ hides: ['coffee'] }], away)).toEqual([TODAY])
+    expect(next([{ quiet: true }], note(TODAY, '+holiday(start)'))).toEqual([])
+    expect(next([{ quiet: true }], note(TODAY, '+holiday.beach(3 days)'))).toEqual(['2026-06-18'])
+  })
+  it('also not on Now', () => {
+    const due = (cards: object[]) => isDue({ ...nudge, when: { kind: 'clock', minute: 19 * 60 + 30 } }, index([note(TODAY, '+holiday(3 days)')], at(TODAY, 20), { cards: cards.map((c) => ({ name: 'holiday', label: 'Holiday', ...c })) }))
+    expect([due([]), due([{ quiet: true }])]).toEqual([true, false])
   })
 })

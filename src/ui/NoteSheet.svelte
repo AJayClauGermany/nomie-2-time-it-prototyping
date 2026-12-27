@@ -7,6 +7,7 @@
   import { tokens } from '../core/text'
   import { asksMore } from '../state/log'
   import { spelled } from '../state/reading'
+  import { knownNoun, meet } from '../state/nouns'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -24,7 +25,12 @@
     if (!note) return
     const ms = new Date(at).getTime()
     const moved = Number.isFinite(ms) && Math.abs(ms - note.at) >= MIN
-    const undo = store.step(() => store.put('note', id, { text: text === note.text ? text : settleContexts(spelled(text), store.ix.dayOf(moved ? ms : note.at)), ...(moved ? { at: ms, off: offsetAt(ms) } : {}) }))
+    const day = store.ix.dayOf(moved ? ms : note.at)
+    const undo = store.step(() => {
+      const settled = text === note.text ? text : settleContexts(spelled(text), day, knownNoun)
+      if (text !== note.text) meet(text, day)
+      store.put('note', id, { text: settled, ...(moved ? { at: ms, off: offsetAt(ms) } : {}) })
+    })
     say('Changed', undo)
     ui.close()
   }

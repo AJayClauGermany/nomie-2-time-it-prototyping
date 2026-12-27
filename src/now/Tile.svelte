@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { wayOf } from '../core/adding'
   import { show } from '../core/insights'
   import { token } from '../core/text'
+  import { ago } from '../core/time'
   import type { Tracker } from '../core/types'
   import { cue } from '../inputs/feedback.svelte'
   import { longPress } from '../inputs/gestures'
@@ -18,13 +20,20 @@
 
   const today = $derived(store.today)
   const samples = $derived(store.ix.of(tracker.tag).filter((s) => s.day === today))
+  const way = $derived(wayOf(tracker))
   const now = $derived.by(() => {
     if (tracker.type === 'form') return tracker.items?.length ? `${tracker.items.length} questions` : 'No questions yet'
     if (tracker.type === 'text') return samples.length ? `${samples.length} today` : ''
-    if (!samples.length) return tracker.formula ? '' : ''
+    // What has a level still has it tomorrow.
+    if (!samples.length && !tracker.formula && way === 'last') {
+      const s = store.ix.last(tracker.tag)
+      return s ? `${show(store.ix, tracker.tag, s.value)}, ${ago(s.at, store.ix.now)}` : ''
+    }
+    if (!samples.length) return ''
     if (tracker.type === 'choice') return samples.at(-1)!.word ?? ''
     if (tracker.type === 'yesno') return samples.at(-1)!.value ? 'Yes' : 'No'
     if (tracker.type === 'tick') return `${samples.reduce((a, s) => a + s.value, 0)} today`
+    if (way === 'rise' && !store.ix.daily(tracker.tag).has(today)) return `from ${show(store.ix, tracker.tag, samples.at(-1)!.value)}`
     return show(store.ix, tracker.tag, store.ix.daily(tracker.tag).get(today) ?? samples.at(-1)!.value)
   })
   const computed = $derived(tracker.formula ? store.ix.daily(tracker.tag).get(today) : undefined)

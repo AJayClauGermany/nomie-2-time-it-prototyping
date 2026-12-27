@@ -105,6 +105,16 @@ export const packs: Pack[] = [
     tiles: [{ tag: 'pressure', size: 1 }, { tag: 'lift', size: 1 }, { tag: 'jog', size: 2 }],
   },
   {
+    id: 'readings', name: 'Things you read off', about: 'Body weight, where the last one of a day counts. An odometer, a power meter or the page you are on, where the difference does',
+    trackers: [
+      { tag: 'body_weight', label: 'Body weight', emoji: '⚖️', colour: 'violet', type: 'value', unit: 'kg', min: 0, max: 300, step: 0.1, math: 'last', input: 'keypad' },
+      { tag: 'odometer', label: 'Odometer', emoji: '🚗', colour: 'orange', type: 'value', unit: 'km', min: 0, max: 2_000_000, step: 1, math: 'rise', input: 'keypad' },
+      { tag: 'power_meter', label: 'Power meter', emoji: '🔌', colour: 'yellow', type: 'value', unit: 'kWh', min: 0, max: 1_000_000, step: 1, math: 'rise', input: 'keypad' },
+      { tag: 'page', label: 'Page', emoji: '📖', colour: 'aqua', type: 'value', min: 0, max: 5000, step: 1, math: 'rise', input: 'keypad' },
+    ],
+    tiles: [{ tag: 'body_weight', size: 1 }, { tag: 'odometer', size: 1 }],
+  },
+  {
     id: 'plate', name: 'What is on the plate', about: 'A sandwich with its bread and tomato, chips down to the flavour. As exact as you feel like',
     trackers: [
       { tag: 'sandwich', label: 'Sandwich', emoji: '🥪', colour: 'yellow', type: 'tick', parts: ['bread', 'tomato', 'cheese'], words: ['sandwiches'] },

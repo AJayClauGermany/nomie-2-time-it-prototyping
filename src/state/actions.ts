@@ -7,6 +7,7 @@ import { followerId, lengthOf as aimOf, life, reaches } from '../core/span'
 import { DAY, MIN, offsetAt, dayBegins, dayOf } from '../core/time'
 import type { Kind, Mark, Note, Span } from '../core/types'
 import { clock } from './clock.svelte'
+import { knownNoun, meet } from './nouns'
 import { store } from './store.svelte'
 import { whenText, world } from './reading'
 import { say } from './toast.svelte'
@@ -111,10 +112,11 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
   const { at: given, quiet, details, ...fields } = more
   // A plugin may write only what it was allowed to by name, so nothing is added to what it wrote.
   let at = given ?? clock.now()
-  let rest = fields.by ? text.trim() : settleContexts(spellOut(text.trim(), world), store.ix.dayOf(at))
+  let rest = fields.by ? text.trim() : settleContexts(spellOut(text.trim(), world), store.ix.dayOf(at), knownNoun)
   let first = ''
   let moved = false
   const undo = store.step(() => {
+    if (!fields.by) meet(text, store.ix.dayOf(at))
     const made: string[] = []
     const apart: string[] = []
     if (!fields.mark && !fields.more) {

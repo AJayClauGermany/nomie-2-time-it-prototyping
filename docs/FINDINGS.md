@@ -125,7 +125,26 @@ Whatever people write should do. What it is taken for is shown while they write 
 - **A backup from Nomie is still read as Nomie reads it**, and every value accounted for. Only what Nomie could not read, such as `1,5`, or took for a sum, such as `3-5`, is read better, and listed as such
 - **What a plugin writes is not taken apart**, since it may only write to the trackers it was allowed to
 
-Not done: other ways to add up, such as the latest weight or the pages since last time. A time of day is not moved when an old note is edited, only shown. Saying “the meeting ran from two to three” is still taken for a run by whoever tracks runs, so the ready-made set has a jog instead.
+Not done: a time of day is not moved when an old note is edited, only shown. Saying “the meeting ran from two to three” is still taken for a run by whoever tracks runs, so the ready-made set has a jog instead.
+
+## What a day comes to
+
+Several values in a day become one. Adding them up is right for water and wrong for body weight.
+
+| What counts          | For                                  | A day without any |
+| -------------------- | ------------------------------------ | ----------------- |
+| All added up         | Glasses of water, money              | 0                 |
+| Their average        | A mood, blood pressure               | Unknown           |
+| The last one         | Body weight, a bank balance          | Unknown           |
+| The highest, the lowest | A lift, a resting pulse           | Unknown           |
+| How far it went up   | An odometer, a power meter, a page   | Shared out        |
+
+- **It is known by the name**, such as `#weight`, `#odometer`, `#page` or anything in °C, also for a tag that was only ever typed. Anything else is chosen in the details, and can be changed at any time, since the notes keep what was read
+- **A meter is logged as it stands.** Nobody has to subtract. While typing, it says “34 km more than last time”. Lower than before means that it was set back to 0, as step counters are at night
+- **What a meter did while nobody looked** is shared out evenly over those days, pale in the chart. The total is right. The days are left out of comparisons, since one reading is one observation
+- **Levels get their own sentence**: “Body weight was around 70.7 kg this past week, 1.5 kg less than in the weeks before”, only if it is more than chance
+
+Not done: how long ago something was, as a number to compare with, and totals over a week or a month.
 
 ## What is going on
 
@@ -139,6 +158,8 @@ A tracker says what happened. A context, with a `+`, says what it happened in, a
 | `+travel(24 dec - 3 jan)`, `+travel(since monday)` | From when to when, whenever it is written                   |
 | `+travel(start)`, `+travel(end)`                 | Until further notice, and that it is over                     |
 | `+fair(9:00-17:00)`, `+travel(5h)`               | Hours of a day                                                |
+| `+travel(to Niagara Falls, 5 days)`, `+travel to @paris` | Where to                                              |
+| `+visitors(with mom until friday)`               | With whom                                                     |
 
 - **It stays in the notes, like values.** The stretches are worked out from them, so nothing new has to be kept in step, and `+holiday(3)` from Nomie means what it says. Dates in words are saved as dates, since “until Friday” means another day next week
 - **What was said last counts.** A week of holiday, and two days later “until Friday”, is until Friday. An end closes what goes on, and every kind of it: `+travel(end)` also ends `+travel.work`
@@ -146,9 +167,12 @@ A tracker says what happened. A context, with a `+`, says what it happened in, a
 - **Nobody has to remember to end it.** After a week, or longer than it usually lasts, Now asks once. Each “still going on” makes it wait twice as long
 - **It is compared with all other days**, each tracker by itself: “On days with ‘Holiday’, stress averages 1 rather than 4.5.” This is corrected for how many were tried, for weekends, and for days in a row being alike. Once is called a first impression, however clear it looks. Things only ever logged together with it are left out
 - **Days like no others** can be left out of everything typical, such as those spent ill in bed. Only if someone says so, for each context. They stay in the charts and totals, with a grey band behind them, and are still compared
+- **Where and with whom** are the same @ as everywhere, so a place has its card, with what went on there. Names need no @ after “to”, “at”, “in” or “with”, and are saved with one. Someone is at one place at a time, so Rome takes over from Paris and it stays one trip. People come and go each by themselves: Bob staying two days does not send Mom home
+- **It can change what Now looks like**, for each context: a tab that comes to the front, and trackers or whole tabs that are put away, so that the rest moves up. This ends by itself with the context. What is put away is still offered while writing, is one tap away below the others, and is always in sight while it runs. A tab opened by hand wins
+- **It can keep reminders quiet.** Those about something that is put away are quiet anyway. Countdowns, and an alarm someone set, still ring
 - **Changing the days changes the notes.** The first one says from when to when, and the others no longer contradict it
 
-Not done: reminders and questions that keep quiet on holiday, contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
+Not done: comparing one place with another (“in Rome” against “in Paris”), contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
 
 ## Coming from Nomie
 

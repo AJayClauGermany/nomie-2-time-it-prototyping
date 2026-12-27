@@ -1,7 +1,9 @@
-import type { Context, Note, Span, Tracker } from './types'
-import { COMMON, covers, daysOf, episodesOf, isOf, type Episode, type Mention } from './contexts'
+import type { Context, Note, Noun, Span, Tracker } from './types'
+import { COMMON, covers, daysOf, episodesOf, isOf, isOn, nounsOf, timeIn, type Episode, type Mention } from './contexts'
+import { oneOf, rises, wayOf, type Way } from './adding'
 import { arithmetic, tokens, type Token } from './text'
 import { Days } from './days'
+import { guess } from './nouns'
 import { addDays, HOUR, minuteOf } from './time'
 import { life } from './span'
 import { labelOf, lineOf, takesAfter } from './tree'
@@ -21,8 +23,13 @@ export interface Sample {
   span?: Span
   /** Worked out from what something was made of. */
   estimate?: true
+  /** The longer name it was written under, for what counts for a shorter one as well. */
+  full?: string
 }
 
+/** What the index has to know of a card. */
+type Card = Pick<Context, 'name' | 'label'> & Partial<Pick<Context, 'apart' | 'quiet' | 'hides'>>
+const NONE: ReadonlySet<string> = new Set()
 const cache = new WeakMap<Note, Token[]>()
 export function tokensOf(note: Note): Token[] {
   let t = cache.get(note)
@@ -41,7 +48,9 @@ export class Index {
   readonly contexts = new Map<string, Sample[]>()
   /** The same, as it was written. */
   mentions: Mention[] = []
-  readonly #cards: Map<string, Pick<Context, 'name' | 'label' | 'apart'>>
+  readonly #cards: Map<string, Card>
+  readonly #nouns: Map<string, Noun['what']>
+  readonly #places = new Map<string, boolean>()
   #away: Set<string> | undefined
   #typical = new Map<string, Map<string, number>>()
   #episodes: Episode[] | undefined
@@ -55,6 +64,7 @@ export class Index {
   /** What counts as one day. */
   readonly calendar: Days
   #daily = new Map<string, Map<string, number>>()
+  readonly #spread = new Map<string, Set<string>>()
   /** The unit of what was never given one: the first that was written with it. */
   readonly #units: Map<string, string>
   readonly #asWritten: boolean
@@ -68,10 +78,11 @@ export class Index {
     readonly dayStart = 4,
     readonly bySleep = false,
     /** `before` holds everything that ended before the first of these, already worked out. */
-    more: { calendar?: Days; before?: Index; /** Contexts from before the first of these, which may still go on. */ mentions?: Mention[]; /** The cards behind contexts. */ cards?: Pick<Context, 'name' | 'label' | 'apart'>[]; /** Takes numbers as they stand, whatever their unit, to compare them with another app. */ asWritten?: boolean } = {},
+    more: { calendar?: Days; before?: Index; /** Contexts from before the first of these, which may still go on. */ mentions?: Mention[]; /** The cards behind contexts. */ cards?: Card[]; /** What stands behind an @, where someone said so. */ nouns?: Pick<Noun, 'name' | 'what'>[]; /** Takes numbers as they stand, whatever their unit, to compare them with another app. */ asWritten?: boolean } = {},
   ) {
     this.#asWritten = !!more.asWritten
     this.#cards = new Map(more.cards?.map((c) => [c.name, c]))
+    this.#nouns = new Map(more.nouns?.map((n) => [n.name, n.what]))
     this.calendar = more.calendar ?? new Days(dayStart, bySleep ? spans.filter((s) => s.tag === 'sleep') : undefined, now)
     const { before } = more
     this.#units = new Map(before ? before.#units : [])
@@ -126,12 +137,15 @@ export class Index {
 
   /** Turns what is written into samples, for the name itself and for every shorter one. */
   #read(list: Token[], base: Pick<Sample, 'at' | 'off' | 'day' | 'note'>, push: (map: Map<string, Sample[]>, s: Sample) => void, goesOn: boolean, hidden = false) {
-    for (const t of list) {
+    for (const [i, t] of list.entries()) {
       const v = t.value
       const line = lineOf(t.name)
       if (t.type !== 'tracker') {
         const map = t.type === 'person' ? this.people : this.contexts
-        if (t.type === 'context' && base.note) this.mentions.push({ name: t.name, ...(t.raw ? { raw: t.raw } : {}), note: base.note })
+        if (t.type === 'context' && base.note) {
+          const [raw, nouns] = [timeIn(t), nounsOf(base.note.text, list, i)]
+          this.mentions.push({ name: t.name, ...(raw ? { raw } : {}), ...(nouns.length ? { with: nouns } : {}), note: base.note })
+        }
         for (const tag of line) push(map, { ...base, tag, value: t.type === 'context' && v.kind === 'number' ? v.n : 1 })
         if (t.parts) this.#read(t.parts, base, push, goesOn, hidden)
         continue
@@ -146,10 +160,13 @@ export class Index {
         else {
           if (v.kind === 'number' && v.unit && isMeasure(v.unit) && !def?.unit && (!def || type === 'value') && !this.#units.has(tag)) this.#units.set(tag, unitOf(v.unit))
           const unit = this.unit(tag)
-          const n = this.#asWritten ? worth(v, undefined, undefined) : worth(v, t.raw, unit && !def?.unit ? { ...(def ?? { id: tag, tag, label: tag, emoji: '', colour: 'blue', type: 'value' }), unit } : def, base.at)
+          const full = tag === t.name ? {} : { full: t.name }
+          // What was never set up can still be known: nobody's body weight adds up.
+          const plain = !!def?.unit || (!unit && (!!def || this.wayOf(tag) === 'sum'))
+          const n = this.#asWritten ? worth(v, undefined, undefined) : worth(v, t.raw, plain ? def : { ...(def ?? { id: tag, tag, label: tag, emoji: '', colour: 'blue', type: 'value' }), unit }, base.at)
           // The rest of the same coffee is not another one.
           const rest = goesOn && v.kind === 'none'
-          if (n !== null || rest) push(this.samples, { ...base, tag, value: rest ? 0 : n! })
+          if (n !== null || rest) push(this.samples, { ...base, tag, value: rest ? 0 : n!, ...full })
           else (this.#unknown.get(tag) ?? this.#unknown.set(tag, new Set()).get(tag)!).add(base.day)
         }
       }
@@ -229,14 +246,21 @@ export class Index {
     }
     const list = this.of(tag).filter((s) => !s.span || s.span.end !== undefined)
     if (!list.length) return out
-    const mean = this.isMean(tag)
-    const counts = new Map<string, number>()
-    for (const s of list) {
-      out.set(s.day, (out.get(s.day) ?? 0) + s.value)
-      counts.set(s.day, (counts.get(s.day) ?? 0) + 1)
+    const way = this.wayOf(tag)
+    const values = way === 'sum' ? list : list.filter((s) => !s.word)
+    if (way === 'rise') {
+      // The meters for gas and for power are read each by itself, and what they rose adds up.
+      const spread = new Set<string>()
+      for (const one of Map.groupBy(values, (s) => s.full ?? s.tag).values()) {
+        const r = rises(one)
+        for (const [d, v] of r.days) out.set(d, (out.get(d) ?? 0) + v)
+        for (const d of r.spread) spread.add(d)
+      }
+      this.#spread.set(tag, spread)
+      return out
     }
-    if (mean) for (const [d, n] of counts) out.set(d, out.get(d)! / n)
-    else if (tag !== 'sleep') {
+    for (const [d, all] of Map.groupBy(values, (s) => s.day)) out.set(d, oneOf(way, all.map((s) => s.value)))
+    if (way === 'sum' && tag !== 'sleep') {
       const first = list[0].day
       const unknown = this.#unknown.get(tag)
       for (const d of this.days) if (d >= first && !out.has(d) && !unknown?.has(d)) out.set(d, 0)
@@ -246,7 +270,20 @@ export class Index {
 
   /** What was going on, and for how long, in order. */
   get episodes(): Episode[] {
-    return (this.#episodes ??= episodesOf(this.mentions, this.calendar))
+    return (this.#episodes ??= episodesOf(this.mentions, this.calendar, (name) => this.isPlace(name)))
+  }
+  isPlace(name: string): boolean {
+    let is = this.#places.get(name)
+    if (is === undefined) this.#places.set(name, (is = (this.#nouns.get(name) ?? guess(name, (this.people.get(name) ?? []).slice(-20).map((s) => s.note!.text))) === 'place'))
+    return is
+  }
+  /** The cards behind what goes on at a moment. For a kind of something, also those of the more general, after its own. */
+  cardsAt(ms: number): Card[] {
+    return this.episodes.filter((e) => isOn(e, ms)).flatMap((e) => lineOf(e.name)).flatMap((name) => this.#cards.get(name) ?? [])
+  }
+  /** Whether something that goes on then wants no reminders, or none about this. */
+  quietAt(ms: number, tag?: string): boolean {
+    return this.cardsAt(ms).some((c) => c.quiet || (tag && c.hides?.some((h) => lineOf(tag).includes(h))))
   }
   /** What a day was in. */
   contextsOn(day: string): Episode[] {
@@ -268,15 +305,27 @@ export class Index {
   }
   /** `daily`, without the days that are left out. */
   typical(tag: string): Map<string, number> {
-    if (!this.away.size) return this.daily(tag)
+    if (!this.away.size) return this.known(tag)
     let out = this.#typical.get(tag)
-    if (!out) this.#typical.set(tag, (out = new Map([...this.daily(tag)].filter(([d]) => !this.away.has(d)))))
+    if (!out) this.#typical.set(tag, (out = new Map([...this.known(tag)].filter(([d]) => !this.away.has(d)))))
     return out
   }
+  /** Days that only have a share of what a meter rose over several. */
+  spread(tag: string): ReadonlySet<string> {
+    this.daily(tag)
+    return this.#spread.get(tag) ?? NONE
+  }
+  /** `daily`, without those. The same share on five days is one observation, not five. */
+  known(tag: string): Map<string, number> {
+    const spread = this.spread(tag)
+    return spread.size ? new Map([...this.daily(tag)].filter(([d]) => !spread.has(d))) : this.daily(tag)
+  }
 
-  isMean(tag: string): boolean {
+  /** How several values become one for a day. */
+  wayOf(tag: string): Way {
     const t = this.def(tag)
-    return t ? (t.math ?? (t.type === 'range' || t.type === 'yesno' ? 'mean' : 'sum')) === 'mean' : false
+    if (t) return wayOf(t)
+    return this.#asWritten || this.isTime(tag) ? 'sum' : wayOf({ tag, type: 'value', unit: this.#units.get(tag) })
   }
   isTime(tag: string): boolean {
     const t = this.def(tag)
@@ -300,7 +349,10 @@ export class Index {
 
   /** The value people usually give, to show beside a control. */
   usual(tag: string, n = 14): number | undefined {
-    const values = this.of(tag).filter((s) => !s.word && (!s.span || s.span.end !== undefined)).slice(-n).map((s) => s.value).sort((a, b) => a - b)
+    const all = this.of(tag).filter((s) => !s.word && (!s.span || s.span.end !== undefined)).slice(-n).map((s) => s.value)
+    // The next one is near the last, not somewhere in the middle of what a meter showed all year.
+    if (['last', 'rise'].includes(this.wayOf(tag))) return all.at(-1)
+    const values = all.sort((a, b) => a - b)
     return values.length ? values[values.length >> 1] : undefined
   }
 

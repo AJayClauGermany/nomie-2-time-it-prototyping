@@ -34,8 +34,8 @@ export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, '
     const weekend = wd === 0 || wd === 6
     const rest = wd === 6 || wd === 0
     const holiday = i % 42 >= 14 && i % 42 <= 20
-    if (i % 42 === 20) say(start + 9 * HOUR, 'Finally +holiday(7 days)')
-    if (i % 30 === 2) say(start + 17 * HOUR, 'The house is full +visitors(3 days)')
+    if (i % 42 === 20) say(start + 9 * HOUR, `Finally +holiday(7 days ${i % 84 === 20 ? 'to @niagara_falls' : 'at @grandma'})`)
+    if (i % 30 === 2) say(start + 17 * HOUR, 'The house is full +visitors(3 days with @mom and @dad)')
 
     // The night that ends on this day.
     const hours = 7.4 + (rest ? 0.9 : 0) - (lateCoffee ? 0.85 : 0) + gauss() * 0.55
@@ -50,6 +50,10 @@ export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, '
       spans.push({ tag: 'sleep', start: Math.round(bed), off: offsetAt(bed), end: Math.round(wake), endOff: offsetAt(wake), notes: marks })
       if (random() < 0.3) say(wake + (3 + random() * 15) * MIN, `#dream ${pick(['Back at school, but it was a train', 'Flying over the harbour again', 'Missed a boat, found a cat', 'An exam in a language I do not speak', 'My grandmother’s kitchen, every chair a different height'])}`)
     }
+
+    // Read off, without chance: a little less every week, and further by car on holiday.
+    if (i % 3) say(wake + 6 * MIN, `#body_weight(${(71.5 + i * 0.012 + Math.sin(i * 2.7) * 0.35).toFixed(1)})`)
+    if (i % 5 === 0) say(start + 19.5 * HOUR, `#odometer(${48_210 + (days - i) * 23 + Math.floor((days - i) / 42) * 640})`)
 
     const cups = Math.max(0, Math.round(1.6 + gauss() * 0.7))
     for (let k = 0; k < cups; k++) say(start + (8 + k * 2 + random()) * HOUR, '#coffee')

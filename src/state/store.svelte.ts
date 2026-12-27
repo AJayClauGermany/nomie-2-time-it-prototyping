@@ -318,8 +318,9 @@ class Store {
     return this.#trackers
   })
   byTag = $derived(new Map(this.trackers.map((t) => [t.tag, t])))
-  /** The cards behind contexts. */
+  /** The cards behind contexts, and behind an @. */
   contexts = $derived(this.all('context'))
+  nouns = $derived(this.all('noun'))
   boards = $derived(this.all('board').sort((a, b) => a.order - b.order))
   settings: Settings = $derived({ ...settingDefaults, ...Object.fromEntries(this.all('setting').map((s: Setting) => [s.id, s.value])) })
 
@@ -354,7 +355,7 @@ class Store {
   ix = $derived.by(() => {
     void [this.#changed.note, this.#changed.span]
     const now = Math.max(clock.minute, clock.now())
-    return new Index(...this.#part(false), this.trackers, now, this.settings.dayStart, this.settings.bySleep, { calendar: this.#calendar(now), before: this.#old, cards: this.contexts })
+    return new Index(...this.#part(false), this.trackers, now, this.settings.dayStart, this.settings.bySleep, { calendar: this.#calendar(now), before: this.#old, cards: this.contexts, nouns: this.nouns })
   })
   /** The end of what there is, if nothing was added for a month. After an import, that can be years ago. */
   until = $derived.by(() => {
@@ -370,7 +371,7 @@ class Store {
     void this.today
     const now = Math.min(untrack(() => clock.now()), this.until ?? Infinity)
     const from = now - 170 * DAY
-    return new Index(this.all('note').filter((n) => n.at >= from), this.all('span').filter((s) => (s.end ?? now) >= from), this.trackers, now, this.settings.dayStart, this.settings.bySleep, { mentions: untrack(() => this.ix.mentions), cards: this.contexts })
+    return new Index(this.all('note').filter((n) => n.at >= from), this.all('span').filter((s) => (s.end ?? now) >= from), this.trackers, now, this.settings.dayStart, this.settings.bySleep, { mentions: untrack(() => this.ix.mentions), cards: this.contexts, nouns: this.nouns })
   })
   today = $derived(this.ix.today)
   series = $derived(series(this.past, this.settings.hour12))

@@ -22,9 +22,11 @@ export interface Picked {
   /** When, in milliseconds. */
   at: number
 }
-export function shownTab(boards: Board[], picked: Picked | null, minute: number, weekday: number, now: number): Board | undefined {
-  const timely = due(boards, minute, weekday)
-  const began = timely && now - ((minute - timely.hours!.from + 1440) % 1440) * MIN
+/** `during` is the tab for what goes on, such as a holiday, and since when. It goes before those for a time of the day. */
+export function shownTab(boards: Board[], picked: Picked | null, minute: number, weekday: number, now: number, during?: { id: string; since: number }): Board | undefined {
+  const lasting = during && boards.find((b) => b.id === during.id)
+  const timely = lasting ?? due(boards, minute, weekday)
+  const began = lasting ? during!.since : timely && now - ((minute - timely.hours!.from + 1440) % 1440) * MIN
   const own = picked ? boards.find((b) => b.id === picked.id) : undefined
   // The clock only counts minutes, so one picked in the minute it began counts as later.
   return own && (began === undefined || picked!.at >= began) ? own : (timely ?? own ?? boards[0])

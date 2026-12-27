@@ -42,6 +42,17 @@ function said(raw: string, t: Tracker): string {
   return `${v.kind === 'number' && v.about ? 'about ' : ''}${amount(neat(n), t.unit)}${word ? ` (${word})` : ''}`
 }
 
+/** How it compares with the time before, where that is the point of it. */
+function since(token: Token, t: Tracker, n: number | null): string | undefined {
+  const way = store.ix.wayOf(token.name)
+  if (n === null || (way !== 'last' && way !== 'rise')) return
+  const last = store.ix.of(token.name).findLast((s) => (s.full ?? s.tag) === token.name && !s.word)?.value
+  const say = (x: number) => amount(neat(x), t.unit)
+  if (last === undefined) return way === 'rise' ? 'to count from' : undefined
+  if (way === 'rise' && n < last) return `less than the ${say(last)} of last time, so it counts from 0 again`
+  return n === last ? 'the same as last time' : `${say(Math.abs(n - last))} ${n > last ? 'more' : 'less'} than last time`
+}
+
 /**
  * What a bracket is taken for, to show while it is written. Nothing if it says so itself. A mistake can be seen before
  * it is saved, so the reading may be bold.
@@ -52,6 +63,7 @@ export function reading(token: Token, t: Tracker): { text: string; ok: boolean }
   const raw = when ? when.rest : token.raw
   const v = readValue(raw)
   const list: string[] = []
+  let by: string | undefined
   const s = raw ? splitOf({ ...token, raw, value: v }, world) : undefined
   if (s?.left.length) return { text: `“${s.left.join(' ')}” fits nowhere in it, so it stays as it is`, ok: false }
   if (s?.parts.length) {
@@ -66,10 +78,11 @@ export function reading(token: Token, t: Tracker): { text: string; ok: boolean }
   } else if (raw) {
     const n = worth(v, raw, t)
     if (n === null) return meaning(raw, t) ?? { text: 'cannot be read, so it is not counted', ok: false }
+    by = since(token, t, n)
     const same = v.kind === 'number' ? v.n === n && !v.about && !v.times && !/[,/+*]|\d\s*-/.test(raw) && (!v.unit || !t.unit || unitOf(v.unit) === unitOf(t.unit)) : v.kind === 'word' && !['range', 'yesno'].includes(t.type)
     if (!same || when) list.push(said(raw, t))
   }
-  if (!list.length && !when) return
+  if (!list.length && !when && !by) return
   const at = when && whenText(lastAt(when.minute, clock.now(), (x) => dayBegins(dayOf(x, undefined, 0), 0)))
-  return { text: [list.length ? `= ${list.join(', ')}` : '', at].filter(Boolean).join(' '), ok: true }
+  return { text: [list.length ? `= ${list.join(', ')}` : '', at].filter(Boolean).join(' ') + (by ? `${list.length || at ? ', ' : 'is '}${by}` : ''), ok: true }
 }

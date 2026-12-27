@@ -8,7 +8,7 @@ import { median, shift } from './stats'
  * days missed. What it reports is whether the thing it was meant to move has moved.
  */
 export function isDue(nudge: Nudge, ix: Index): boolean {
-  if (nudge.off) return false
+  if (nudge.off || ix.quietAt(ix.now, nudge.tag)) return false
   const now = ix.now
   const today = ix.today
   if (nudge.log[today]) return false

@@ -43,10 +43,10 @@ export function renameGroup(old: string, name: string, id = tabs.current.id) {
   store.put('board', id, { tiles: b.tiles.map((t) => (t.group === old ? { ...t, group: name } : t)), groups: { ...rest, [name]: { ...look, ...rest[name] } } })
 }
 
-export function addTab(name: string): string {
+export function addTab(name: string, open = true): string {
   const id = newId()
   store.put('board', id, { name, order: Math.max(0, ...store.boards.map((b) => b.order)) + 1, tiles: [] })
-  tabs.pick(id)
+  if (open) tabs.pick(id)
   return id
 }
 export function shiftTab(id: string, by: 1 | -1) {

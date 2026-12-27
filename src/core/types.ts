@@ -122,8 +122,8 @@ export interface Tracker {
   emoji: string
   colour: Colour
   type: TrackerType
-  /** How several values in a day become one. */
-  math?: 'sum' | 'mean'
+  /** How several values in a day become one, see `adding.ts`. */
+  math?: 'sum' | 'mean' | 'last' | 'max' | 'min' | 'rise'
   unit?: string
   min?: number
   max?: number
@@ -217,6 +217,14 @@ export interface Context {
   about?: string
   /** Its days are no days like others, and are left out when looking for patterns. */
   apart?: boolean
+  /** While it goes on: the tab of Now that comes to the front, by its id. */
+  opens?: string
+  /** What is put away on Now, as tags, so that other things move up. It can still be written, and found under Add. */
+  hides?: string[]
+  /** Whole tabs, by their id. */
+  hidesTabs?: string[]
+  /** Nothing to try and no reminders. */
+  quiet?: boolean
   /** When someone last said that it still goes on, `YYYY-MM-DD`. */
   still?: string
 }

@@ -1,5 +1,6 @@
 import { valueFor } from './stops'
 import type { Value } from './text'
+import { wayOf } from './adding'
 import { DAY, HOUR, MIN } from './time'
 import type { Tracker } from './types'
 import { convert, densityOf, dimensionOf, isMeasure, unitOf, type Rules } from './units'
@@ -22,7 +23,7 @@ export function lengthOf(v: Value): number | null {
 }
 
 /** Whether one of it is something, as one coffee is. One millilitre, one euro or one out of five is not what anybody means. */
-export const counts = (t: Pick<Tracker, 'type' | 'unit' | 'math'>) => t.type !== 'range' && !(t.type === 'value' && (t.math === 'mean' || (!!t.unit && (isMeasure(t.unit) || /^[$€£¥%]$/.test(t.unit)))))
+export const counts = (t: Pick<Tracker, 'tag' | 'type' | 'unit' | 'math'>) => t.type !== 'range' && !(t.type === 'value' && (wayOf(t) !== 'sum' || (!!t.unit && (isMeasure(t.unit) || /^[$€£¥%]$/.test(t.unit)))))
 
 /**
  * What a written value comes to in the unit of its tracker. Null when nobody can tell: from kilograms to minutes there

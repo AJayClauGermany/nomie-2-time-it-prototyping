@@ -34,15 +34,18 @@
     }
   })
   const board = $derived(tabs.current)
-  const several = $derived(store.boards.length > 1)
+  const several = $derived(tabs.list.length > 1)
   const timely = (hours: typeof board.hours) => !!hours && isTime({ hours }, minuteOf(clock.minute), new Date(clock.minute).getDay())
   const layout = $derived(lab.pick('board'))
   const tiles = $derived.by(() => {
     const have = new Set(board.tiles.map((t) => t.tag))
     // Something that runs is always in sight, even if it was started elsewhere.
     const extra: TileRow[] = [...new Set(store.running.map((s) => s.tag))].filter((t) => !have.has(t)).map((tag) => ({ tag, size: 2 }))
-    return [...extra, ...board.tiles].filter((t) => store.byTag.has(t.tag) || store.running.some((s) => s.tag === t.tag))
+    return [...extra, ...board.tiles].filter((t) => (store.byTag.has(t.tag) && !tabs.hidden.has(t.tag)) || store.running.some((s) => s.tag === t.tag))
   })
+  /** Makes room while something goes on, such as work on holiday. */
+  const away = $derived(board.tiles.filter((t) => store.byTag.has(t.tag) && tabs.hidden.has(t.tag) && !tiles.includes(t)))
+  let showAway = $state(false)
   const groups = $derived([...new Set(tiles.map((t) => t.group).filter((g) => g !== undefined))])
   const isTimer = (tag: string) => store.tracker(tag).type === 'timer'
 
@@ -90,7 +93,7 @@
 
 {#if several}
   <div class="scroll tabs" role="group" aria-label="Tabs">
-    {#each store.boards as b (b.id)}<button type="button" class="chip" aria-pressed={b.id === board.id} onclick={() => tabs.pick(b.id)}>{b.name}{#if b.id !== board.id && timely(b.hours)}<i class="now"></i><span class="sr">, it is time for it</span>{/if}</button>{/each}
+    {#each tabs.list as b (b.id)}<button type="button" class="chip" aria-pressed={b.id === board.id} onclick={() => tabs.pick(b.id)}>{b.name}{#if b.id !== board.id && timely(b.hours)}<i class="now"></i><span class="sr">, it is time for it</span>{/if}</button>{/each}
   </div>
 {/if}
 
@@ -179,6 +182,15 @@
     <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /><span><b>Add something to track</b><br /><span class="small dim">A stopwatch, a countdown, mood, coffee, …</span></span></button>
   </div>
 {/if}
+{#if away.length || tabs.away.length}
+  <section class="stack away" aria-label="Put away">
+    <button type="button" class="row head" aria-expanded={showAway} onclick={() => (showAway = !showAway)}><Icon name={showAway ? 'down' : 'right'} size={18} /><span>Put away for now</span><span class="dim small cut">{[...away.map((t) => store.tracker(t.tag).emoji), ...tabs.away.map((b) => b.name)].join(' ')}</span></button>
+    {#if showAway}
+      {#if tabs.away.length}<div class="row wrap">{#each tabs.away as b (b.id)}<button type="button" class="chip" onclick={() => tabs.pick(b.id)}>{b.name}</button>{/each}</div>{/if}
+      {#if away.length}<div class={['board', layout]}>{#each away as t (t.tag)}{@render one(t)}{/each}</div>{/if}
+    {/if}
+  </section>
+{/if}
 {#if !fresh}<button type="button" class="button small quiet arrange" onclick={() => ui.show({ kind: 'tabs' })}><Icon name="more" size={16} /> Arrange: tabs, groups, sizes</button>{/if}
 
 {#if !fresh}
@@ -227,6 +239,9 @@
   .arrange {
     justify-self: start;
     align-self: start;
+  }
+  .away {
+    gap: 8px;
   }
   .new {
     background: var(--accent);

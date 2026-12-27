@@ -64,6 +64,7 @@ export function insights(ix: Index, hour12 = false): Insight[] {
   const out: Insight[] = []
   const timers = [...ix.samples.keys()].filter((tag) => isTimerWithSpans(ix, tag))
   for (const tag of timers) out.push(...rhythm(ix, tag, hour12), ...recently(ix, tag), ...weekends(ix, tag), ...laps(ix, tag))
+  for (const tag of ix.samples.keys()) if (ix.wayOf(tag) === 'last') out.push(...lately(ix, tag))
   out.push(...around(ix), ...during(ix, hour12), ...pairs(ix, hour12))
   const order = { clear: 0, likely: 1, early: 2 }
   return out.sort((a, b) => order[a.sure] - order[b.sure])
@@ -117,6 +118,27 @@ function recently(ix: Index, tag: string): Insight[] {
     id: `recent:${tag}`, tags: [tag], sure: 'likely', chart: 'length',
     text: `You spent ${human(s.by)} a day ${s.by > 0 ? 'more' : 'less'} on ${lower(label(ix, tag))} this past week than in the weeks before.`,
     basis: `${human(median(recent))} over ${recent.length} days, against ${human(median(before))} over ${before.length}`,
+  }]
+}
+
+/** Where something stands that is not spent but has a level, such as body weight. */
+function lately(ix: Index, tag: string): Insight[] {
+  // Every flavour of something would say the same once more.
+  if (tag.includes('.') && !ix.trackers.has(tag)) return []
+  const all = [...ix.typical(tag)].sort(([a], [b]) => (a < b ? -1 : 1))
+  const from = addDays(ix.today, -7)
+  const recent = all.filter(([d]) => d > from).map(([, v]) => v)
+  const before = all.filter(([d]) => d <= from && d > addDays(from, -35)).map(([, v]) => v)
+  if (recent.length < 3 || before.length < 6) return []
+  const s = shift(before, recent)
+  if (s.low <= 0 && s.high >= 0) return []
+  const [now, then] = [median(recent), median(before)]
+  // What nobody would notice is not worth a sentence.
+  if (Math.abs(now - then) < Math.abs(then) * 0.005 || show(ix, tag, now) === show(ix, tag, then)) return []
+  return [{
+    id: `lately:${tag}`, tags: [tag], sure: 'likely', chart: 'length',
+    text: `${label(ix, tag)} was around ${show(ix, tag, now)} this past week, ${show(ix, tag, Math.abs(now - then))} ${now > then ? 'more' : 'less'} than in the weeks before.`,
+    basis: `Middle value of ${recent.length} days, against ${show(ix, tag, then)} over ${before.length}`,
   }]
 }
 
@@ -204,7 +226,7 @@ export function series(ix: Index, hour12 = false, every = false): Series[] {
     if (t && ['text', 'choice', 'form'].includes(t.type)) continue
     // Every flavour of something would be one more chance to find a connection where there is none.
     if (!t && tag.includes('.')) continue
-    const days = every ? ix.daily(tag) : ix.typical(tag)
+    const days = every ? ix.known(tag) : ix.typical(tag)
     if (days.size >= 14 && new Set(days.values()).size > 1) out.push({ id: tag, tag, name: lower(label(ix, tag)), days, show: (n) => show(ix, tag, n) })
     if (isTimerWithSpans(ix, tag)) {
       const starts = every ? ix.clockTimes(tag, 'start') : new Map([...ix.clockTimes(tag, 'start')].filter(([d]) => !ix.away.has(d)))
@@ -248,7 +270,7 @@ function sameThing(ix: Index, a: string, b: string): boolean {
   if (ta?.formula?.includes(b) || tb?.formula?.includes(a)) return true
   if (related(a, b) || ta?.gives?.some((g) => related(g.tag, b)) || tb?.gives?.some((g) => related(g.tag, a))) return true
   const inside = (x: string, y: string) => {
-    if (ix.isMean(x)) return false
+    if (ix.wayOf(x) !== 'sum') return false
     const list = ix.of(x)
     const spans = new Set(ix.of(y).map((s) => s.span?.id).filter(Boolean))
     return spans.size > 0 && list.filter((s) => s.note?.span && spans.has(s.note.span)).length > list.length / 2

@@ -12,6 +12,7 @@
   import { why } from '../platform/permissions.svelte'
   import { here } from '../platform/place'
   import { canListen, listen } from '../platform/speech'
+  import { FACES, guess } from '../core/nouns'
   import { labelOf } from '../core/tree'
   import { write } from '../state/actions'
   import { isWritten } from '../core/entries'
@@ -19,10 +20,10 @@
   import { sorter } from '../state/said.svelte'
   import { answerOf, withUnit } from '../state/asks.svelte'
   import { contexts, contextOf, lengths, readingOf, signOf } from '../state/contexts'
-  import { contextToken } from '../core/contexts'
+  import { isWhere, mapContexts, timeIn } from '../core/contexts'
   import { kindsOf } from '../state/log'
   import { reading, writing } from '../state/reading'
-  import { editNoun, faceOf, nounOf, nouns } from '../state/nouns'
+  import { editNoun, faceOf, nouns } from '../state/nouns'
   import { setUp } from '../state/trackers'
   import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
@@ -91,13 +92,21 @@
   /** The caret is in or right behind a context: for how long? */
   let named = $state<string[]>([])
   const lasting = $derived.by(() => {
-    const t = flat(tokens(text)).findLast((t) => t.type === 'context' && caret > t.from && caret <= t.to && !t.parts)
+    const t = flat(tokens(text)).findLast((t) => t.type === 'context' && caret > t.from && caret <= t.to && !t.parts?.some((p) => p.type !== 'person' || caret <= p.to))
     return t && (t.raw || named.includes(t.name) || contexts().some((c) => c.name === t.name)) ? t : undefined
   })
+  /** Where to, or with whom? Behind it, as in a sentence. */
+  function askWho() {
+    if (!lasting) return
+    ours = true
+    const { to } = lasting
+    text = `${text.slice(0, to)} @${text.slice(to)}`
+    place(to + 2)
+  }
   function setLength(raw: string) {
     if (!lasting) return
     ours = true
-    const next = contextToken(lasting.name, raw)
+    const next = mapContexts(text.slice(lasting.from, lasting.to), () => raw)
     const { from, to } = lasting
     text = text.slice(0, from) + next + text.slice(to)
     caret = from + next.length
@@ -109,6 +118,8 @@
     const r = t && reading(t, store.tracker(t.name))
     return r && { ...r, text: `${store.tracker(t.name).label}: ${t.raw} ${r.text}` }
   })
+  /** Of someone or somewhere new, going by the sentence it is in. */
+  const whatNow = (name: string) => guess(name, [`${text.slice(0, caret - (typing?.[2].length ?? 0))}${name}`])
   const options = $derived.by(() => {
     if (!typing) return []
     const [, sign, word] = typing
@@ -128,7 +139,7 @@
     if (sign === '@') {
       const list = nouns().filter((x) => x.noun.name.includes(w) || x.noun.label.toLowerCase().includes(w)).sort((a, b) => b.times - a.times)
       const out = list.slice(0, 6).map((x) => ({ key: x.noun.name, name: `${faceOf(x.noun)} ${x.noun.label}`, put: x.noun.name, make: false }))
-      if (fresh && !list.some((x) => x.noun.name === clean)) out.push({ key: `+${clean}`, name: `New: ${faceOf(nounOf(clean))} ${clean}`, put: clean, make: true })
+      if (fresh && !list.some((x) => x.noun.name === clean)) out.push({ key: `+${clean}`, name: `New: ${FACES[whatNow(clean)]} ${clean}`, put: clean, make: true })
       return out
     }
     if (lasting?.name === w) return []
@@ -144,7 +155,7 @@
   function put(o: (typeof options)[number]) {
     if (!typing) return
     const from = caret - typing[2].length
-    if (o.make && typing[1] === '@') editNoun(o.put, {})
+    if (o.make && typing[1] === '@') editNoun(o.put, { what: whatNow(o.put) })
     else if (typing[1] === '+') named.push(o.put)
     else if (o.make && store.ix.def(o.put)) setUp(o.put)
     else if (o.make) store.put('tracker', o.put, { tag: o.put, label: labelOf(o.put), emoji: '•', colour: 'blue', type: 'tick' })
@@ -266,7 +277,8 @@
     </div>
   {:else if lasting}
     <div class="scroll opts" role="group" aria-label="How long">
-      {#each lengths(lasting.name) as l (l.raw)}<button type="button" class="chip" aria-pressed={(lasting.raw ?? '') === l.raw} onpointerdown={(e) => e.preventDefault()} onclick={() => setLength(l.raw)}>{l.name}</button>{/each}
+      {#each lengths(lasting.name) as l (l.raw)}<button type="button" class="chip" aria-pressed={(timeIn(lasting) ?? '') === l.raw} onpointerdown={(e) => e.preventDefault()} onclick={() => setLength(l.raw)}>{l.name}</button>{/each}
+      <button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={askWho}>{isWhere(lasting.name) ? '📍 Where?' : '👤 With whom?'}</button>
       <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength(`until ${e.currentTarget.value}`)} /></label>
     </div>
   {:else if under}

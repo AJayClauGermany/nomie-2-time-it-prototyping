@@ -59,6 +59,7 @@
   .in {
     padding: 0 16px calc(18px + var(--safe-b));
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
   header {

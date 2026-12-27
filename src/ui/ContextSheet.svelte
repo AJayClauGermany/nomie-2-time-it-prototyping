@@ -4,9 +4,12 @@
   import { daysBetween } from '../core/time'
   import { below } from '../core/tree'
   import { contextOf, daysText, editContext, goingOf, habit, lengths, note, rangeText, setDays, titleOf, where } from '../state/contexts'
+  import { nounText } from '../state/nouns'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
+  import ContextNow from './ContextNow.svelte'
   import Icon from './Icon.svelte'
+  import Whom from './Whom.svelte'
   import { ui } from './ui.svelte'
 
   /** Something that goes on for days: whether it does, when it did, and what was different then. */
@@ -54,13 +57,14 @@
     <section class="stack now">
       <p class="where"><b class="num">{where(on)}</b><br /><span class="small dim">{rangeText(on.first, on.last)}{on.last === undefined ? ', until you say it is over' : ''}</span></p>
       {@render dates(on.first, on.last, (first, last) => setDays(on, { first, last }))}
+      <Whom e={on} />
       <button type="button" class="button main" onclick={() => note(on.name, 'end')}>It is over</button>
     </section>
   {:else}
     <section class="stack">
       <button type="button" class="button main" onclick={() => note(name, 'start')}>Starts now</button>
       <div class="row wrap">
-        {#each lengths(name).filter((l) => l.raw !== 'start') as l (l.raw)}<button type="button" class="chip" onclick={() => note(name, l.raw)}>{l.name}</button>{/each}
+        {#each lengths(name).filter((l) => l.raw !== 'start') as l (l.raw)}<button type="button" class="chip" onclick={() => note(name, l.raw || '1 day')}>{l.name}</button>{/each}
         <button type="button" class="chip" aria-expanded={adding} onclick={() => (adding = !adding)}>Other days</button>
       </div>
       {#if adding}
@@ -90,6 +94,8 @@
     </section>
   {/if}
 
+  <ContextNow {c} />
+
   <label class="row spread"><span class="grow"><b>Days like no others</b><br /><span class="small dim">Leave them out when looking for what is typical</span></span><input type="checkbox" switch checked={!!c.apart} onchange={(e) => editContext(name, { apart: e.currentTarget.checked || undefined })} /></label>
 
   {#if past.length}
@@ -99,10 +105,11 @@
         {const key = $derived(e.name + e.from)}
         {const n = $derived(daysBetween(e.first, e.last ?? today) + 1)}
         <div>
-          <button type="button" class="row spread when" aria-expanded={open === key} onclick={() => (open = open === key ? '' : key)}><span>{rangeText(e.first, e.last)}{e.name === name ? '' : `, ${contextOf(e.name).label}`}</span><span class="small dim num">{e.first > today ? 'to come' : daysText(n)}</span></button>
+          <button type="button" class="row spread when" aria-expanded={open === key} onclick={() => (open = open === key ? '' : key)}><span>{rangeText(e.first, e.last)}{e.name === name ? '' : `, ${contextOf(e.name).label}`}{#each e.with as x (x.name + x.first)}{' '}<span class="small">{nounText(x.name)}</span>{/each}</span><span class="small dim num">{e.first > today ? 'to come' : daysText(n)}</span></button>
           {#if open === key}
             <div class="stack tight">
               {@render dates(e.first, e.last, (first, last) => (setDays(e, { first, last }), (open = '')))}
+              <Whom {e} />
               <button type="button" class="button small danger start" onclick={() => setDays(e)}><Icon name="trash" size={16} /> It never was</button>
             </div>
           {/if}
@@ -121,7 +128,7 @@
       </div>
       <label class="small dim">Worth knowing<textarea rows="2" value={c.about ?? ''} placeholder="What helped last time" onchange={(e) => editContext(name, { about: e.currentTarget.value.trim() || undefined })}></textarea></label>
       <div class="row spread">
-        <span class="small dim">Written as <code>+{name}</code>, <code>+{name}(5 days)</code></span>
+        <span class="small dim">Written as <code>+{name}</code>, <code>+{name}(5 days)</code>, <code>+{name}(@someone)</code></span>
         {#if store.get('context', name)}<button type="button" class="button small danger" onclick={() => say('Card emptied. The days stay.', store.step(() => store.remove('context', name)))}><Icon name="trash" size={16} /> Empty</button>{/if}
       </div>
     </div>

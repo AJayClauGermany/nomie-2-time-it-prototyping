@@ -1,4 +1,4 @@
-import { readValue, tokens, type Token } from './text'
+import { readValue, tokens, toTag, type Token } from './text'
 import { addDays, clamp, DAY, dayOf, daysBetween, MIN, minuteOf, pad, weekday } from './time'
 import { isUnder } from './tree'
 import type { Note } from './types'
@@ -16,6 +16,7 @@ import { median } from './stats'
  *   +travel(start)            until further notice; also since monday
  *   +travel(end)              it is over
  *   +travel(5h), (9:00-17:00) hours of a day
+ *   +travel(@paris 5 days)    where, or with whom; also +travel to @paris, and +travel(to paris) is saved as the first
  *
  * Like values, all of this stands in the notes, and the stretches are worked out from them.
  */
@@ -135,32 +136,134 @@ export function settleWhen(raw: string, today: string): string {
 export const whenText = (first: string, last: string | undefined, today: string) =>
   last === undefined ? (first === today ? 'start' : `since ${first}`) : first === last && first === today ? '' : first === today ? `until ${last}` : `${first} to ${last}`
 
-export const contextToken = (name: string, raw = '') => (raw ? `+${name}(${raw})` : `+${name}`)
+/** `inside`: who and where, already written. */
+export const contextToken = (name: string, raw = '', inside = '') => (raw || inside ? `+${name}(${[raw, inside].filter(Boolean).join(' ')})` : `+${name}`)
+
+const LINK = String.raw`(?:at|in|to|with|and|&|near|from|by)`
+/** What stands in the brackets about time, without the words that led to someone or somewhere: "in @paris until friday". */
+export function timeIn(t: Token): string | undefined {
+  if (!t.raw || !t.parts) return t.raw
+  const today = '2024-01-01'
+  const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/^[\s,]+|[\s,]+$/g, '')
+  if (readWhen(t.raw, today).kind !== 'word') return t.raw
+  const some = tidy(t.raw.replace(new RegExp(String.raw`(?:^|\s)(?:with|in|and|&|near)(?=\s|,|$)`, 'gi'), ' '))
+  const rest = tidy(some.replace(new RegExp(String.raw`(?:(?:^|[\s,]+)${LINK})+$|^(?:${LINK}[\s,]+)+`, 'gi'), ''))
+  return [some, rest].find((s) => s && readWhen(s, today).kind !== 'word') ?? (rest || undefined)
+}
+/** Someone and somewhere in its brackets, as it was written: "to @paris with @mom". */
+const about = (text: string, t: Token) =>
+  (t.parts ?? []).map((p) => (new RegExp(String.raw`(?<=[\s(,])${LINK}\s+(?:the\s+)?$`, 'i').exec(text.slice(t.from, p.from))?.[0] ?? '') + text.slice(p.from, p.to)).join(' ')
+/** Whom or what a context is about: what is in its brackets, and what follows it in the sentence, as in "+travel to @paris". */
+export function nounsOf(text: string, list: Token[], i: number): string[] {
+  const out = (list[i].parts ?? []).filter((p) => p.type === 'person').map((p) => p.name)
+  const between = new RegExp(String.raw`^\s*(?:(?:${LINK}|the|,)\s+)*$`, 'i')
+  for (let k = i + 1; list[k]?.type === 'person' && between.test(text.slice(list[k - 1].to, list[k].from)); k++) out.push(list[k].name)
+  return [...new Set(out)]
+}
+type Found = { time: string; nouns: { name: string; /** As it was typed. */ label: string; /** The word that led there. */ link?: string }[] }
+/**
+ * Someone or somewhere without an @: "to niagara falls, 5 days", "until friday with mom". Only after a word that leads
+ * there, or if the name is known, or anyway if `bare`, and only if the rest is about time. Otherwise it is a word like any other.
+ */
+export function findNouns(raw: string, today: string, known: (name: string) => string | undefined, bare = false): Found | undefined {
+  const words = raw.trim().split(/[\s,]+/).filter(Boolean)
+  if (words.length > 12) return
+  const find = (list: string[]): Found | undefined => {
+    const time = list.join(' ')
+    if (readWhen(time, today).kind !== 'word') return { time, nouns: [] }
+    for (let n = 1; n <= list.length; n++) {
+      for (let i = 0; i + n <= list.length; i++) {
+        const part = list.slice(i, i + n)
+        const led = n > 1 && new RegExp(`^${LINK}$`, 'i').test(part[0])
+        const name = (led ? part.slice(1) : part).join(' ').replace(/^the /i, '')
+        const mine = known(name)
+        // "In june" is a time, even if this is not a way to write one.
+        if (!mine && (!led || !/^\p{L}/u.test(name) || readDay(`1 ${name}`, today) || readWhen(name, today).kind !== 'word')) continue
+        const rest = find([...list.slice(0, i), ...list.slice(i + n)])
+        const own = mine ?? toTag(name)
+        if (rest && own) return { time: rest.time, nouns: [{ name: own, label: name, ...(led ? { link: part[0].toLowerCase() } : {}) }, ...rest.nouns] }
+      }
+    }
+  }
+  const found = find(words)
+  if (found) return found.nouns.length ? found : undefined
+  if (!bare) return
+  for (let n = 1; n <= words.length; n++) {
+    for (let i = 0; i + n <= words.length; i++) {
+      const name = words.slice(i, i + n).join(' ')
+      const time = [...words.slice(0, i), ...words.slice(i + n)].join(' ')
+      const odd = words.slice(i, i + n).some((w) => new RegExp(`^${LINK}$`, 'i').test(w) || readDay(`1 ${w}`, today))
+      if (!odd && /^\p{L}/u.test(name) && toTag(name) && readWhen(name, today).kind === 'word' && readWhen(time, today).kind !== 'word') return { time, nouns: [{ name: toTag(name), label: name }] }
+    }
+  }
+}
+/** Those that are always somewhere or with someone, so that `+travel(niagara falls)` needs no word that leads there. */
+export const isWhere = (name: string) => /^(?:travel(?:ling)?|holiday|trip|vacation)(?:\.|$)/.test(name)
+const isWith = (name: string) => /^(?:visitors?|friends|family)(?:\.|$)/.test(name)
+/** Everyone and everywhere a text names in words, in the brackets of its contexts. */
+export const newIn = (text: string, today: string, known: (name: string) => string | undefined) =>
+  allIn(tokens(text)).flatMap((t) => (inWords(t, today, known)?.nouns ?? []).map((n) => ({ ...n, place: isWhere(t.name) ? !/^(?:with|and|&)$/.test(n.link ?? '') : /^(?:at|in|to|near|from)$/.test(n.link ?? '') })))
+export const inWords = (t: Token, today: string, known: (name: string) => string | undefined) => (t.raw && !t.parts ? findNouns(t.raw, today, known, isWhere(t.name) || isWith(t.name)) : undefined)
 
 /** Every context in a text, however deep, the last first, so that they can be replaced in place. */
 function allIn(list: Token[]): Token[] {
   return list.flatMap((t) => [...allIn(t.parts ?? []), ...(t.type === 'context' ? [t] : [])]).sort((a, b) => b.from - a.from)
 }
-/** Rewrites what stands in the brackets of contexts. `undefined` takes one out, and what is in it with it. */
+/** Rewrites what stands in the brackets of contexts about time. `undefined` takes one out, and what is in it with it. */
 export function mapContexts(text: string, f: (t: Token) => string | undefined): string {
   let out = text
   let cut = false
   for (const t of allIn(tokens(text))) {
-    if (t.parts) continue
-    const raw = f(t)
-    if (raw === (t.raw ?? '')) continue
+    // Something was logged in there, which is not about when.
+    if (t.parts?.some((p) => p.type !== 'person')) continue
+    const own = { ...t, raw: timeIn(t) }
+    const raw = f(own)
+    if (raw === (own.raw ?? '')) continue
     cut ||= raw === undefined
-    out = out.slice(0, t.from) + (raw === undefined ? '' : contextToken(t.name, raw)) + out.slice(t.to)
+    out = out.slice(0, t.from) + (raw === undefined ? '' : contextToken(t.name, raw, about(text, t))) + out.slice(t.to)
   }
   return cut ? out.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,!?])/g, '$1').trim() : out
 }
-export const settleContexts = (text: string, today: string) => mapContexts(text, (t) => (t.raw ? settleWhen(t.raw, today) : ''))
+export const settleContexts = (text: string, today: string, known: (name: string) => string | undefined = () => undefined) =>
+  mapContexts(text, (t) => {
+    if (!t.raw) return ''
+    const found = inWords(t, today, known)
+    return found ? [found.time && settleWhen(found.time, today), ...found.nouns.map((x) => `${x.link ? `${x.link} ` : ''}@${x.name}`)].filter(Boolean).join(' ') : settleWhen(t.raw, today)
+  })
+/** Puts someone or somewhere into the first mention of a context, or takes them out of all. */
+export function changeNoun(text: string, name: string, noun: string, there: boolean): string {
+  let out = text
+  let done = false
+  const list = tokens(text)
+  for (const [i, t] of [...list.entries()].reverse()) {
+    if (t.type !== 'context' || t.name !== name) continue
+    if (there) {
+      if (done || list.slice(0, i).some((x) => x.type === 'context' && x.name === name) || nounsOf(text, list, i).includes(noun)) continue
+      done = true
+      out = out.slice(0, t.from) + contextToken(name, timeIn(t), [about(text, t), `@${noun}`].filter(Boolean).join(' ')) + out.slice(t.to)
+      continue
+    }
+    // In the sentence the word stays, only not as a name.
+    for (const p of list.slice(i + 1, i + 1 + nounsOf(text, list, i).length).reverse()) if (p.type === 'person' && p.name === noun) out = out.slice(0, p.from) + noun.replaceAll('_', ' ') + out.slice(p.to)
+    const kept = (t.parts ?? []).filter((p) => !(p.type === 'person' && p.name === noun))
+    if (kept.length !== (t.parts?.length ?? 0)) out = out.slice(0, t.from) + contextToken(name, timeIn(t), about(text, { ...t, parts: kept })) + out.slice(t.to)
+  }
+  return out
+}
 
 /** One context in one note. */
 export interface Mention {
   name: string
   raw?: string
+  /** Where, or with whom. */
+  with?: string[]
   note: Note
+}
+/** Someone or somewhere, and on which of its days. Without a last one, until the end. */
+export interface With {
+  name: string
+  first: string
+  last?: string
 }
 /** A stretch of time with a context. */
 export interface Episode {
@@ -172,6 +275,8 @@ export interface Episode {
   last?: string
   /** Only mentioned on a day. Nobody said that it goes on. */
   brief?: true
+  /** Where, or with whom, in order. */
+  with?: With[]
   /** Everything it was put together from, in order. */
   notes: Note[]
 }
@@ -185,8 +290,11 @@ export interface Calendar {
 /**
  * Puts stretches together from what was written over time. What was written last counts: on holiday for a week, and two
  * days later until Friday, is until Friday. An end closes what goes on at that moment, and every kind of it.
+ *
+ * Someone is at one place at a time, so a new one takes over from the last. People come and go each by themselves: Bob
+ * staying for two days does not send Mom home.
  */
-export function episodesOf(mentions: Mention[], calendar: Calendar): Episode[] {
+export function episodesOf(mentions: Mention[], calendar: Calendar, isPlace: (name: string) => boolean = () => false): Episode[] {
   const byName = new Map<string, Episode[]>()
   for (const m of mentions.toSorted((a, b) => a.note.at - b.note.at)) {
     const { note } = m
@@ -198,6 +306,12 @@ export function episodesOf(mentions: Mention[], calendar: Calendar): Episode[] {
         if (name !== m.name && !isUnder(name, m.name)) continue
         for (const e of list) {
           if (e.brief || e.from > note.at || (e.to !== undefined && e.to <= note.at)) continue
+          const left = m.with && e.with?.filter((x) => !m.with!.includes(x.name) && !isPlace(x.name) && (x.last === undefined || x.last > today))
+          if (left?.length && !m.with!.some(isPlace)) {
+            for (const x of e.with!) if (m.with!.includes(x.name) && (x.last === undefined || x.last > today)) x.last = today < x.first ? x.first : today
+            e.notes.push(note)
+            continue
+          }
           e.to = note.at
           // Over in the morning: that day is not one of them any more.
           e.last = today > e.first && dayOf(note.at, note.off, 0) === today && minuteOf(note.at, note.off) < 720 ? addDays(today, -1) : today
@@ -220,24 +334,63 @@ export function episodesOf(mentions: Mention[], calendar: Calendar): Episode[] {
       e.last = calendar.of(e.to - 1, note.off)
     } else Object.assign(e, { last: today, to: calendar.ends(today), brief: true })
 
+    if (m.with) e.with = m.with.map((name) => ({ name, first: e.first, ...(e.last !== undefined && !e.brief ? { last: e.last } : {}) }))
+
     const touches = (x: Episode) => (x.last === undefined || e.first <= addDays(x.last, x.brief || e.brief ? 0 : 1)) && (e.last === undefined || x.first <= e.last)
     const old = list.findLast((x) => touches(x) && (e.brief || !x.brief || x.first === e.first))
     if (!old) list.push(e)
     else {
       old.notes.push(note)
+      const others = !!e.with && !!old.with && !e.with.some((x) => isPlace(x.name) || old.with!.some((y) => y.name === x.name))
+      if (e.with) old.with = joined(old.with, e.with, isPlace)
       if (e.brief) continue
       if (e.first < old.first) Object.assign(old, { first: e.first, from: e.from })
       else old.from = Math.min(old.from, e.from)
       // What is only about earlier days changes nothing about how long it goes on.
       const later = e.last === undefined || e.last >= today || (old.last !== undefined && e.last > old.last)
-      if (old.brief || later) Object.assign(old, { last: e.last, to: e.to })
+      // Longer than was said at first: so are those who were to stay until the end.
+      if (!e.with && later) for (const x of old.with ?? []) if (x.last === old.last) delete x.last
+      const longer = old.last !== undefined && (e.last === undefined || e.last > old.last)
+      if (old.brief || (later && (!others || longer))) Object.assign(old, { last: e.last, to: e.to })
       delete old.brief
     }
   }
-  return [...byName.values()].flatMap(together).sort((a, b) => a.from - b.from)
+  const out = [...byName.values()].flatMap((l) => together(l, isPlace)).sort((a, b) => a.from - b.from)
+  for (const e of out) {
+    if (e.with && e.last === undefined) e.with = once(e.with)
+    if (!e.with || e.last === undefined) continue
+    e.with = once(e.with).filter((x) => x.first <= e.last!).map((x) => (x.last !== undefined && x.last >= e.last! ? { name: x.name, first: x.first } : x))
+    if (!e.with.length) delete e.with
+  }
+  return out
+}
+/** Nobody is there twice at the same time. */
+function once(list: With[]): With[] {
+  const out: With[] = []
+  for (const x of list) {
+    const same = out.find((y) => y.name === x.name && (y.last === undefined || x.first <= addDays(y.last, 1)))
+    if (!same) out.push({ ...x })
+    else if (x.last === undefined) delete same.last
+    else if (same.last !== undefined && same.last < x.last) same.last = x.last
+  }
+  return out
+}
+/** Both, in order. The same one twice is there from the first time on, for as long as was said last. */
+function joined(a: With[] = [], b: With[], isPlace: (name: string) => boolean): With[] {
+  const out = a.map((x) => ({ ...x }))
+  for (const y of b) {
+    if (isPlace(y.name)) for (const x of out) if (isPlace(x.name) && x.name !== y.name && x.first < y.first && (x.last === undefined || x.last >= y.first)) x.last = addDays(y.first, -1)
+    const same = out.find((x) => x.name === y.name && (x.last === undefined || y.first <= addDays(x.last, 1)))
+    if (same) {
+      const first = same.first < y.first ? same.first : y.first
+      delete same.last
+      Object.assign(same, y, { first })
+    } else out.push({ ...y })
+  }
+  return out.sort((x, y) => (x.first < y.first ? -1 : x.first > y.first ? 1 : 0))
 }
 /** What was said later can reach over what stood on its own before, such as a mention on one of its days. */
-function together(list: Episode[]): Episode[] {
+function together(list: Episode[], isPlace: (name: string) => boolean): Episode[] {
   const out: Episode[] = []
   for (const e of list.sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : (a.brief ? 1 : 0) - (b.brief ? 1 : 0)))) {
     const at = out.at(-1)
@@ -246,6 +399,7 @@ function together(list: Episode[]): Episode[] {
       continue
     }
     at.notes = [...new Set([...at.notes, ...e.notes])].sort((a, b) => a.at - b.at)
+    if (e.with) at.with = joined(at.with, e.with, isPlace)
     if (!e.brief) at.from = Math.min(at.from, e.from)
     if (at.last === undefined || (e.last !== undefined && e.last <= at.last)) continue
     Object.assign(at, { last: e.last, to: e.to })
@@ -253,6 +407,8 @@ function together(list: Episode[]): Episode[] {
   return out
 }
 
+/** Who was there and where it was on a day. */
+export const withOn = (e: Episode, day: string): string[] => (e.with ?? []).filter((x) => x.first <= day && (x.last === undefined || day <= x.last)).map((x) => x.name)
 export const covers = (e: Episode, day: string) => e.first <= day && (e.last === undefined || day <= e.last)
 /** Goes on right now. Something that was only mentioned does not. */
 export const isOn = (e: Episode, now: number) => !e.brief && e.from <= now && (e.to === undefined || now < e.to)

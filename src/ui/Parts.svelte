@@ -6,9 +6,9 @@
   import { lineOf } from '../core/tree'
   import { amount, neat, unitOf } from '../core/units'
   import { lengthOf, worth, yesNo } from '../core/worth'
-  import { COMMON } from '../core/contexts'
+  import { COMMON, timeIn } from '../core/contexts'
   import { titleOf, whenWords } from '../state/contexts'
-  import { faceOf } from '../state/nouns'
+  import { faceOf, nounText } from '../state/nouns'
   import { store } from '../state/store.svelte'
   import { ui } from './ui.svelte'
   /** Without `links`, an address is only text: words from a model could otherwise carry something out with one tap. */
@@ -57,8 +57,8 @@
 
 {#snippet context(t: Token)}
   {const plain = $derived(!store.get('context', t.name) && !COMMON.some((c) => c.name === t.name))}
-  {const says = $derived(`${plain ? `+${t.name}` : titleOf(t.name)}${t.raw ? ` · ${whenWords(t.raw)}` : ''}`)}
-  {#if links}<button type="button" class="tok context" onclick={() => ui.show({ kind: 'context', name: t.name })}>{says}</button>{:else}<span class="tok context">{says}</span>{/if}
+  {const says = $derived(`${plain ? `+${t.name}` : titleOf(t.name)}${timeIn(t) ? ` · ${whenWords(timeIn(t))}` : ''}`)}
+  {#if links}<button type="button" class="tok context" onclick={() => ui.show({ kind: 'context', name: t.name })}>{says}</button>{:else}<span class="tok context">{says}</span>{/if}{#each t.parts as p}{' · '}{@render token(p, p.type === 'person' ? nounText(p.name) : `+${p.name}`)}{/each}
 {/snippet}
 
 {#snippet token(t: Token, text: string)}

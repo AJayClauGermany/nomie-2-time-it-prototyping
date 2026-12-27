@@ -1,10 +1,12 @@
 import { dayName } from '../charts/charts'
-import { COMMON, isOf, isOn, readWhen, rewrite, rhythmOf, type Episode, type When } from '../core/contexts'
-import type { Token } from '../core/text'
+import { changeNoun, COMMON, contextToken, inWords, isOf, isOn, isWhere, newIn, readWhen, rewrite, rhythmOf, timeIn, withOn, type Episode, type When } from '../core/contexts'
+import { FACES, surely } from '../core/nouns'
+import { toTag, type Token } from '../core/text'
 import { addDays, clock as clockText, daysBetween, human, minuteOf } from '../core/time'
 import { labelOf } from '../core/tree'
-import type { Context } from '../core/types'
+import type { Context, Noun } from '../core/types'
 import { write } from './actions'
+import { editNoun, knownNoun, nounOf, nounText } from './nouns'
 import { store } from './store.svelte'
 import { say } from './toast.svelte'
 
@@ -60,10 +62,25 @@ export function whenWords(raw: string | undefined): string {
 }
 /** What it is taken for, to show while someone writes it. */
 export function readingOf(t: Token): { text: string; ok: boolean } | undefined {
-  const w: When = readWhen(t.raw, store.today)
+  const found = inWords(t, store.today, knownNoun)
+  const w: When = readWhen(found ? found.time : timeIn(t), store.today)
   const { label } = contextOf(t.name)
+  const names = found?.nouns.map((n) => n.name) ?? (t.parts ?? []).filter((p) => p.type === 'person').map((p) => p.name)
+  const is = lasting(w, label)
+  if (!names.length) return is
+  const fresh = newIn(tokenText(t), store.today, knownNoun)
+  const face = (name: string) => {
+    if (store.get('noun', name) || store.ix.people.has(name)) return nounText(name)
+    const n = fresh.find((x) => x.name === name)
+    const what = surely(name) ?? ((n ? n.place : isWhere(t.name)) ? 'place' : 'person')
+    return `${FACES[what]} ${n?.label.replace(/^./, (c) => c.toUpperCase()) ?? labelOf(name)}`
+  }
+  return { text: `${is?.text ?? `${label}: today`} · ${names.map(face).join(' · ')}`, ok: is?.ok ?? true }
+}
+const tokenText = (t: Token) => (t.parts ? '' : contextToken(t.name, t.raw))
+function lasting(w: When, label: string): { text: string; ok: boolean } | undefined {
   if (w.kind === 'day') return
-  if (w.kind === 'end') return goingOf(t.name) ? { text: `${label} is over`, ok: true } : { text: `${label} is not going on, so there is nothing to end`, ok: false }
+  if (w.kind === 'end') return going().some((e) => contextOf(e.name).label === label) ? { text: `${label} is over`, ok: true } : { text: `${label} is not going on, so there is nothing to end`, ok: false }
   if (w.kind === 'not') return { text: `Not ${label.toLowerCase()}`, ok: true }
   if (w.kind === 'word') return { text: `${label}: “${w.word}” says nothing about how long, so it is about today`, ok: true }
   if (w.kind === 'length') return { text: `${label} for the next ${human(w.ms)}`, ok: true }
@@ -88,6 +105,36 @@ export function note(name: string, raw: string) {
   if (w.kind === 'end') say(`${label} is over`, undo)
   else if (w.kind === 'days' && w.last === undefined && w.first === store.today) say(`${label} from now on`, undo)
   else say(`${label}: ${w.kind === 'days' ? rangeText(w.first, w.last) : 'today'}`, undo)
+}
+/** Where, or with whom. Somewhere else than until now is noted as something new, from today on. */
+export function addNoun(e: Episode, typed: string, what?: Noun['what']) {
+  const name = knownNoun(typed.trim()) ?? toTag(typed)
+  if (!name || e.with?.some((x) => x.name === name)) return
+  const undo = store.step(() => {
+    if (!store.get('noun', name) && !store.ix.people.has(name)) editNoun(name, { label: typed.trim(), ...(what ? { what } : {}) })
+    const isPlace = (n: string) => nounOf(n).what === 'place'
+    if (isOn(e, store.ix.now) && isPlace(name) && store.today > e.first && withOn(e, store.today).some(isPlace)) return void write(`+${e.name}(@${name})`, { quiet: true })
+    for (const n of e.notes) {
+      const text = changeNoun(n.text, e.name, name, true)
+      if (text !== n.text) return void store.put('note', n.id, { text })
+    }
+  })
+  say(`${contextOf(e.name).label}: ${nounText(name)}`, undo)
+}
+export function dropNoun(e: Episode, name: string) {
+  const undo = store.step(() => {
+    for (const n of e.notes) {
+      const text = changeNoun(n.text, e.name, name, false)
+      if (text !== n.text) store.put('note', n.id, { text })
+    }
+  })
+  say(`${nounText(name)} taken out`, undo)
+}
+/** Who and what was there before, the most often first. */
+export function usedIn(name: string): string[] {
+  const n = new Map<string, number>()
+  for (const e of store.ix.episodes) if (isOf(e, name)) for (const x of e.with ?? []) n.set(x.name, (n.get(x.name) ?? 0) + 1)
+  return [...n].sort((a, b) => b[1] - a[1]).map(([x]) => x)
 }
 /** Other days, in the notes it was written in. Without any, it never was. */
 export function setDays(e: Episode, days?: { first: string; last?: string }) {
