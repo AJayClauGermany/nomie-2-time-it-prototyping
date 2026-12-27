@@ -1,5 +1,6 @@
 import { HOUR, MIN } from './time'
 import type { Tile, Tracker } from './types'
+import { namesOf } from './words'
 
 type Def = Omit<Tracker, 'id'>
 
@@ -103,3 +104,20 @@ export const packs: Pack[] = [
     tiles: [{ tag: 'sandwich', size: 1, group: 'Food' }, { tag: 'chips', size: 1, group: 'Food' }],
   },
 ]
+
+/** Common things that are in no pack. */
+const MORE: Def[] = [
+  { tag: 'tea', label: 'Tea', emoji: '🍵', colour: 'green', type: 'tick' },
+  { tag: 'alcohol', label: 'Alcohol', emoji: '🍷', colour: 'red', type: 'tick' },
+  { tag: 'headache', label: 'Headache', emoji: '🤕', colour: 'red', type: 'tick', good: 'down' },
+  { tag: 'meds', label: 'Medicine', emoji: '💊', colour: 'aqua', type: 'tick' },
+  { tag: 'meditation', label: 'Meditation', emoji: '🧘', colour: 'violet', type: 'timer' },
+  { tag: 'reading', label: 'Reading', emoji: '📖', colour: 'yellow', type: 'timer' },
+]
+const OFTEN = new Set(['coffee', 'dream', 'woke', 'screen', 'workout', 'energy', 'focus', 'meetings', 'admin', 'break', 'mood', 'stress', 'water', 'walked'])
+/** What people talk about before they thought of tracking it. Nothing they already have under another name. */
+export function untracked(mine: Tracker[]): Tracker[] {
+  const names = new Set(mine.flatMap((t) => namesOf(t).names))
+  const all = [RESTED, ...packs.flatMap((p) => p.trackers).filter((t) => OFTEN.has(t.tag)), ...MORE].map((t): Tracker => ({ ...t, id: t.tag }))
+  return all.filter((t, i) => all.findIndex((x) => x.tag === t.tag) === i && !mine.some((m) => m.tag === t.tag) && !names.has(t.label.toLowerCase()))
+}

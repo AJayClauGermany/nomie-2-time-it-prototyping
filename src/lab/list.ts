@@ -67,6 +67,12 @@ export const experiments: Experiment[] = [
     ],
   },
   {
+    id: 'said', question: 'When does what you say become numbers?', at: '#/now', options: [
+      { id: 'after', name: 'Afterwards', idea: 'Say it all in one go. It is sorted into entries by itself, and you look them over when you like' },
+      { id: 'while', name: 'While you type', idea: 'Chips offer what was found, and nothing is added without a tap' },
+    ],
+  },
+  {
     id: 'attach', question: 'How does a note find its timer?', at: '#/now', options: [
       { id: 'auto', name: 'By time', idea: 'Nothing to decide: what you write during sleep belongs to it' },
       { id: 'ask', name: 'By choice', idea: 'A chip says where it goes, so it can go somewhere else' },

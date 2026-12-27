@@ -44,6 +44,47 @@ Some offer one small thing to try, which becomes a nudge and is judged later by 
 | The browser's private file system (OPFS)       | Missing in WebKitGTK. IndexedDB with plain bytes works everywhere                                                 |
 | The browser's speech recognition               | May send the voice to its maker. It is off by default. The microphone on the phone's keyboard does the same       |
 
+## Talk first, sort later
+
+Say or write everything in one go. The words are kept, taken apart afterwards, and each part is put where and when it belongs. Before and after stay side by side, and either can be corrected. **It works on the device, without a large language model, and mostly without any model.**
+
+How much is found, in notes of one to four sentences. “Found” counts a fact only if the tracker and the value are right. “Right” is the share of what it found that is.
+
+| Notes                                                 | Before: found / right | Now, with rules only | With both small models |
+| ----------------------------------------------------- | --------------------- | -------------------- | ---------------------- |
+| Like speech, common trackers (45, never tuned on)     | 51 % / 77 %           | **87 % / 94 %**      | 87 % / 90 %            |
+| Sentences of strangers (80, never tuned on)           | 45 % / 90 %           | **85 % / 94 %**      | 85 % / 68 %            |
+| Sentences of strangers with traps (90, tuned on)      | 83 % / 23 %           | 83 % / 50 %          | 83 % / 42 %            |
+| Trackers of one's own, such as Takeaway (25)          | 13 % / 100 %          | 38 % / 90 %          | **75 % / 100 %**       |
+| The same, others (30)                                 | 0 %                   | 0 %                  | **70 % / 100 %**       |
+
+- **Rules do what everybody tracks.** Sleep, coffee, moods, meals and meetings are said in few ways. Rules find the number, the time, “no wait, a four”, whose coffee it was and what is only planned. They take no space and no time
+- **Models are only good for what nobody could list.** That “beat two levels of Zelda” is Video games. So they are asked about nothing else, and what they find is a question with **Yes** and **No**. After a Yes the word is known, and the model is not needed for it again. Their wrong guesses in the table are such questions
+- **Small models cannot tell whether it happened, or to whom.** Four were tried on 206 cases, among them the “decision model” of GLiNER (345 MB). The best was right in 79 of 100 pairs, most hardly better than a coin. A dependency parser stops 17 of 43 mistakes, but needs Python. A few patterns in code do better than all of them
+- **Someone new has no trackers yet.** Common things are recognised anyway, and offered: “You also mentioned ☕ Coffee”. Without that, the time of the coffee went to the sleep before it
+- **Forgetting to stop the recording broke the speech model.** After a few seconds of silence it wrote nothing at all. Long pauses are now left out before it listens
+
+### Models on the device
+
+| Model                                    | Does                  | To fetch | Time in this container       |
+| ---------------------------------------- | --------------------- | -------- | ---------------------------- |
+| Related words (potion-base-8M)           | “Candy” is Sweets     | 8 MB     | under 1 ms a note            |
+| Words in a sentence (GLiNER2.5-small)    | “Zelda” is Video games | 51 MB   | 0.1 to 0.2 s a note          |
+| Speech (Moonshine base)                  | Recording to English text | 63 MB | 4 s for 11 s of speech      |
+| What runs the last two (ONNX Runtime)    |                       | 15 MB    | 1 to 3 s to start            |
+
+- Everything ran in the browser, on one thread. The first two were also tried in WebKitGTK, and recording with Speech only in Chromium
+- GLiNER was 295 MB. Without capitals and other languages, and in 8 bits, it is 51 MB and finds the same
+- Of what is found in typed notes (87 %), 78 % is left if a computer voice reads them and Speech writes them down. Whisper base gets 5 % of the words wrong instead of 8 %, but that finds no more facts
+- The tab needs 125 MB without models, up to 670 MB while sorting and about 550 MB while listening. It was 870 MB, until one step while loading was left out. 45 seconds later all of it is given back
+- Models come from where the app came from, are checked, and work offline. They are not in the repository; `npm run models` makes them
+
+### Does it need to be native?
+
+**Not for sorting.** The rules are plain code, and could move to `crates/core`. **For speech, probably.** Things a web app cannot do on a phone: go on with the screen locked or the app closed (sorting waits, and goes on when it is opened again), use the chip for neural networks, or be sure of its memory. The speech recognition that comes with iOS and Android can work on the device too, without a model of ours. A Tauri plugin for it is the first thing to try there. Until then, the microphone on the phone's keyboard is enough: it types, and the rest is the same.
+
+**Take this with care.** No phone was tried, so times and memory there are open. The notes and most of the rules have the same author. The voices were synthetic, clear and English. The rules only know English.
+
 ## Units, kinds and parts
 
 Everything still lives in the text of the note, so none of this needed a new kind of data.
@@ -184,6 +225,7 @@ A second device gets all of it in 1.3 s over a relay and in 5 s directly. Openin
 
 **On an iPhone** (Safari, then added to the Home Screen):
 
+- **More → Just talk**: get the models, record half a minute, and look at the time at the bottom of that page. Does the app survive it, or does it reload?
 - **Lab → This browser → Copy results**. It fills most gaps in this document.
 - Tap a running timer → **Lock screen controls**. Do they show, and does “next track” lap?
 - **Devices → As a file** → AirDrop to a Mac. Does it open there without fiddling?
@@ -196,6 +238,7 @@ A second device gets all of it in 1.3 s over a relay and in 5 s directly. Openin
 
 **Decisions**
 
+- Talk for a few days as you would to a friend. What did it miss, and what did it make up? Lines for `tests/said` are worth more than any other model.
 - “Zen” is a working title. Others: Bare, Just the time, Big clock.
 - Tap logs, hold asks for more, and a timer starts and stops when held. Does it ever stop by accident?
 - Does a day that ends with sleep feel right after a late night, and after one without sleep?

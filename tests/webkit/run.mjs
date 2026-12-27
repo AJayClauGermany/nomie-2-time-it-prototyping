@@ -4,7 +4,7 @@
  * Playwright's WebKit is a build of its own. This is the one Tauri uses on Linux, straight from the system. Each part
  * gets its own browser, so they run at the same time.
  */
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { start } from '../../relay/server.mjs'
@@ -96,7 +96,10 @@ const parts = {
       await T.go('#/lab/time')
       await T.press('3 days')
       await T.text('3 days made up')
-      await T.go('#/now')
+    })
+    await s.go(`${url}/?x=said.while#/now`)
+    await s.ready()
+    await s.run(async () => {
       await T.type('textarea', 'Two coffees, slept 7 hours')
       await T.press(/Coffee 2/)
       await T.press('Save')
@@ -105,6 +108,38 @@ const parts = {
       const face = await T.until(() => document.querySelector('.under [role=radio][aria-label="2"]'), 'faces under the word')
       face.click()
       await T.until(() => document.querySelector('textarea').value === 'Tired #mood(2)', 'the value')
+    })
+  },
+  async 'talk first, sorted afterwards, with models if there are any'(s) {
+    const models = existsSync('dist/models/manifest.json')
+    if (!models && process.env.CI) throw new Error('built without models')
+    if (models) await s.run(async () => {
+      await T.type('textarea', '#sweets')
+      await T.press(/New: sweets/)
+      await T.type('textarea', '')
+      await T.go('#/more/sorting')
+      for (const name of ['Related words', 'Words in a sentence']) {
+        const g = await T.until(() => document.querySelector(`[role=group][aria-label="${name}"]`), name)
+        await T.press('Get', g)
+        await T.until(() => [...g.querySelectorAll('button')].some((b) => b.innerText === 'Remove'), `${name} to arrive`, 20000)
+      }
+      await T.go('#/now')
+    })
+    await s.run(async (models) => {
+      await T.type('textarea', 'Slept seven hours. Way too much candy at three')
+      await T.press('Save')
+      const look = await T.until(() => [...document.querySelectorAll('.toast button')].find((b) => b.innerText === 'Look over'), 'it to be sorted', 20000)
+      look.click()
+      const d = await T.until(() => document.querySelector('dialog[open]'), 'the dialog')
+      await T.until(() => d.innerText.includes('7 h'), 'the sleep')
+      if (models) await T.press('Yes', await T.until(() => d.querySelector('[aria-label="Is it Sweets?"]'), 'the question'))
+      await T.wait(400)
+    }, models)
+    writeFileSync(`${out}/said.png`, Buffer.from(await s.shot(), 'base64'))
+    if (models) return s.run(async () => {
+      await T.press('Looks right')
+      await T.go('#/more/sorting')
+      return (await T.until(() => [...document.querySelectorAll('[role=status]')].find((x) => x.innerText.includes('last time')), 'how long it took')).innerText
     })
   },
   async 'every way to lay out Now'(s) {

@@ -14,6 +14,9 @@
   import { canListen, listen } from '../platform/speech'
   import { labelOf } from '../core/tree'
   import { write } from '../state/actions'
+  import { isWritten } from '../core/entries'
+  import { models } from '../platform/models.svelte'
+  import { sorter } from '../state/said.svelte'
   import { answerOf, withUnit } from '../state/asks.svelte'
   import { kindsOf, meaning } from '../state/log'
   import { editNoun, faceOf, nounOf, nouns } from '../state/nouns'
@@ -107,7 +110,9 @@
     const known = store.ix.contexts
     return [...known.keys()].filter((n) => n.includes(w)).sort((a, b) => known.get(b)!.length - known.get(a)!.length).slice(0, 6).map((n) => ({ key: n, name: n, put: n, make: false }))
   })
-  const found = $derived(text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
+  /** Save first, sort later. In the diary of a stopwatch, everything belongs to that one already. */
+  const later = $derived(lab.pick('said') === 'after' && !target)
+  const found = $derived(!later && text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
 
   function put(o: (typeof options)[number]) {
     if (!typing) return
@@ -153,7 +158,9 @@
     const body = { text, media: $state.snapshot(media) }
     const place = store.settings.places ? await here() : null
     for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), from: store.me.id, on: [store.me.id] })
-    write(body.text, { ...(when ? { at: when } : {}), ...(target ? { span: target } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
+    const heard = !body.text.trim() && models.has('speech') && body.media.some((m) => m.type.startsWith('audio/'))
+    if (later && (heard || body.text.trim()) && !isWritten(body.text)) sorter.take(body.text, { ...(when ? { at: when } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
+    else write(body.text, { ...(when ? { at: when } : {}), ...(target ? { span: target } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
     text = ''
     media = []
     at = ''
@@ -176,6 +183,8 @@
       unlisten?.()
       const kept = await r.stop()
       if (kept) media.push(kept)
+      // Nothing left to do: it can be heard and sorted without anyone.
+      if (kept && later && !text.trim() && models.has('speech')) return void send()
       el?.focus()
       return
     }

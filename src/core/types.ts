@@ -10,7 +10,7 @@ import type { Size } from './units'
  *
  * Values live in the text (`#mood(4)`), as they did in Nomie, so the data stays readable without the app.
  */
-export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun'
+export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun' | 'said'
 
 /** What a note does to its span. Without a mark it is simply something that happened during it. */
 export type Mark = 'start' | 'lap' | 'pause' | 'resume' | 'end'
@@ -31,6 +31,8 @@ export interface Note {
   place?: Place
   /** What wrote it, if not the person: `plugin:…`, `agent`, `nomie`. */
   by?: string
+  /** Which `said` it was made from. */
+  said?: string
 }
 
 export interface Place {
@@ -51,6 +53,31 @@ export interface Span {
   /** How long it is meant to take, in milliseconds without pauses. It says so when it gets there. */
   aim?: number
   by?: string
+  said?: string
+}
+
+/**
+ * Something said or written in one go, exactly as it was, before it became notes and stretches of time. Those count,
+ * this does not. It is kept to look back at, to correct, and to sort again, and goes when the last of them goes.
+ */
+export interface Said {
+  id: string
+  at: number
+  off: number
+  /** Empty until a recording was turned into text. */
+  text: string
+  media?: string[]
+  place?: Place
+  /** The device it was said to. Only that one sorts it by itself, so that two do not both do it. */
+  from: string
+  /** What it became, `note:…` or `span:…`. Missing while it waits. */
+  made?: string[]
+  /** What a model found and nobody has confirmed. */
+  guesses?: { row: string; tag: string; words: string }[]
+  /** Common things it was about that are not tracked yet. */
+  offers?: string[]
+  /** Someone looked it over. */
+  seen?: boolean
 }
 
 /** Makes a timer count down. */
@@ -253,4 +280,5 @@ export interface Rows {
   media: Media
   setting: Setting
   noun: Noun
+  said: Said
 }

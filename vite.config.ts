@@ -1,8 +1,16 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+
+const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex')
+/** The models of `npm run models`, if someone ran it. They are far too large for the repository. */
+function models() {
+  if (!existsSync('public/models/manifest.json')) return null
+  const runtime = readFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm')
+  return { ...JSON.parse(readFileSync('public/models/manifest.json', 'utf8')), 'runtime.wasm': { bytes: runtime.length, sha256: sha(runtime) } }
+}
 
 /** Writes the service worker with a list of everything it has to keep. */
 function offline(): Plugin {
@@ -16,10 +24,13 @@ function offline(): Plugin {
       const hash = createHash('sha256')
       const files = ['./']
       for (const [name, f] of Object.entries(bundle).sort()) {
+        // What runs the models is 15 MB, and most people will never need it. It is fetched with them.
+        if (name.endsWith('.wasm')) continue
         hash.update(name).update(f.type === 'chunk' ? f.code : f.source)
         if (name !== 'index.html') files.push(`./${name}`)
       }
       for (const name of readdirSync('public').sort()) {
+        if (name === 'models') continue
         hash.update(name).update(readFileSync(`public/${name}`))
         files.push(`./${name}`)
       }
@@ -33,6 +44,8 @@ export default defineConfig({
   // Relative, so the same build works at the root of a server and in a folder on GitHub Pages.
   base: './',
   plugins: [svelte(), offline()],
+  define: { __MODELS__: JSON.stringify(models()) },
+  worker: { format: 'es' },
   build: { modulePreload: false, target: ['safari18', 'chrome130', 'firefox133'], rolldownOptions: { input: { index: 'index.html' } } },
   test: { include: ['tests/unit/**/*.test.ts'], env: { TZ: 'Europe/Berlin' } },
 })

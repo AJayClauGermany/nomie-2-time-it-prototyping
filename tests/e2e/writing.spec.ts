@@ -3,7 +3,7 @@ import { atTime, button, expect, madeUp, open, test } from './app'
 test('plain words become values, once accepted', async ({ page }) => {
   await atTime(page)
   await madeUp(page, 3)
-  await open(page)
+  await open(page, 'now', 'said.while')
   await page.getByRole('textbox', { name: 'Note' }).fill('Slept about 7 hours, two coffees')
   await button(page, '😴 Sleep 7 h').click()
   await button(page, '☕ Coffee 2').click()

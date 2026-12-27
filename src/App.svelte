@@ -4,8 +4,10 @@
   import { trying } from './platform/space'
   import { badge } from './platform/device.svelte'
   import { offline } from './platform/offline.svelte'
+  import { models } from './platform/models.svelte'
   import { follow, shared } from './state/links'
   import { peers } from './state/peers.svelte'
+  import { sorter } from './state/said.svelte'
   import { agents } from './state/agents.svelte'
   import Wants from './more/Wants.svelte'
   import { clock as clockText, minuteOf } from './core/time'
@@ -23,6 +25,7 @@
   import NounSheet from './ui/NounSheet.svelte'
   import NudgeSheet from './ui/NudgeSheet.svelte'
   import Ringing from './ui/Ringing.svelte'
+  import SaidSheet from './ui/SaidSheet.svelte'
   import Sheet from './ui/Sheet.svelte'
   import SpanSheet from './ui/SpanSheet.svelte'
   import TabsSheet from './ui/TabsSheet.svelte'
@@ -57,7 +60,7 @@
     if (s.kind === 'tracker') return s.tag ? store.tracker(s.tag).label : s.down ? 'New countdown' : 'New'
     if (s.kind === 'log') return `${store.tracker(s.tag).emoji} ${store.tracker(s.tag).label}`
     if (s.kind === 'noun') return `@${s.name}`
-    return { note: 'Note', library: 'Add', nudge: 'Something to try', tabs: 'Arrange' }[s.kind]
+    return { note: 'Note', library: 'Add', nudge: 'Something to try', tabs: 'Arrange', said: 'What you said' }[s.kind]
   })
   shared()
   $effect(() => {
@@ -98,6 +101,7 @@
     if (typeof e.data?.go === 'string') location.hash = e.data.go
   })
   peers.start()
+  void models.look().then(() => sorter.resume())
   $effect(() => {
     void store.version
     peers.changed()
@@ -138,6 +142,7 @@
       {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
       {:else if s.kind === 'log'}<LogSheet log={s} />
       {:else if s.kind === 'noun'}<NounSheet name={s.name} />
+      {:else if s.kind === 'said'}<SaidSheet id={s.id} />
       {:else if s.kind === 'tabs'}<TabsSheet />
       {:else}<TrackerSheet tag={s.tag} type={s.type} down={s.down} />{/if}
     </Sheet>

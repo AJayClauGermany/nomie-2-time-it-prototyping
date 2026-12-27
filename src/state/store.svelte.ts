@@ -175,9 +175,9 @@ class Store {
     if (this.#before && !this.#before.has(key)) this.#before.set(key, old)
     this.#keep([gone(old, this.#hlc.stamp())])
     // Its pictures and recordings go with it. The files follow a little later, when it can no longer be undone.
-    const media = kind === 'note' ? ((old.f.media as string[] | undefined) ?? []) : []
+    const media = kind === 'note' || kind === 'said' ? ((old.f.media as string[] | undefined) ?? []) : []
     if (media.length) this.sweepSoon()
-    for (const m of media) if (!this.all('note').some((n) => n.media?.includes(m))) this.remove('media', m)
+    for (const m of media) if (![...this.all('note'), ...this.all('said')].some((n) => n.media?.includes(m))) this.remove('media', m)
   }
 
   /** Runs changes as one step. Returns how to take them back, which also works after syncing. */

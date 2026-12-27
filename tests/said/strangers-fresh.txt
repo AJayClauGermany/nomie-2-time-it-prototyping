@@ -1,0 +1,282 @@
+# 1648486
+I've got a bad feeling about this.
+
+# 266035
+I got out of bed and had a good stretch.
+
+# 12093704
+I spent another boring night by myself.
+
+# 6885044
+I had fish for dinner last night.
+= ate dinner
+
+# 1479263
+I drank two cups of coffee.
+= coffee 2
+
+# 3486196
+I feel good with him.
+~ mood
+
+# 5360489
+We had better hurry or we'll be caught in the storm before we reach the camping site.
+
+# 8160853
+I don't think I got a good grade on the exam.
+
+# 4240491
+I did not actually need to rest at all, but nor did I wish to continue my travels right away, for I had become enthralled by great curiosity.
+
+# 680759
+We had an early lunch.
+= ate lunch
+
+# 13636332
+I had fried rice for breakfast.
+= ate breakfast
+
+# 3822911
+We've had too much bad luck.
+
+# 13157315
+I drank all those glasses.
+~ water
+~ alcohol
+
+# 5909711
+I only slept for about thirty minutes.
+= sleep 30min
+
+# 7816553
+We've had bad weather recently.
+
+# 3724148
+I had a drink with lunch.
+= ate lunch
+
+# 12417899
+There, I feel like a fish in the water.
+
+# 11200938
+I feel really good to have that splinter out of my finger.
+~ mood
+
+# 7343045
+In the meantime we drank a lot of salt water.
+~ water
+
+# 1233783
+For a long time, I've had a habit of going to bed early.
+
+# 4717658
+It'd be nice if we had curry for dinner tonight.
+
+# 13713162
+I ate the breakfast Tom had prepared for me.
+= ate breakfast
+
+# 2968590
+I've had a good time so far.
+
+# 8193927
+I ate a peanut butter sandwich.
+= sandwich 1
+
+# 6530884
+I had to walk home last night.
+~ walked
+
+# 9337302
+I went to bed early because I had a bad headache.
+~ sleep
+
+# 9471955
+I've got plenty of good ideas.
+
+# 2359820
+I've had better vacations.
+
+# 261931
+I've got to go to another dreary meeting tomorrow.
+~ meetings
+! meeting
+
+# 10185396
+We had a lot of good support.
+
+# 10626551
+I had to walk in the rain and my shoes got muddy.
+~ walked
+
+# 777950
+I took two cups of coffee.
+= coffee 2
+
+# 10139686
+I got a letter from a very good friend.
+
+# 6663855
+I had a bad headache last night.
+
+# 10977081
+The doctors say I've got a good chance of recovery.
+
+# 59999
+I felt like a fish out of water at this firm.
+
+# 3904103
+I just had breakfast with them.
+= ate breakfast
+
+# 5168174
+If only I had a good reason not to go.
+
+# 11759963
+We ate waffles for breakfast.
+= ate breakfast
+
+# 8307524
+I think that we had a very good year.
+
+# 11763251
+I feel that aspirin works better for me than paracetamol.
+
+# 1953441
+When I woke up today, I yawned, stretched, rubbed the sleep out of my eyes, and put on a pair of slippers.
+~ woke
+~ sleep
+
+# 3915807
+I got you some water.
+
+# 6246683
+I had to come to Boston for a meeting.
+~ meetings
+
+# 6656628
+I ate a peanut butter and jelly sandwich for lunch.
+= sandwich 1
+= ate lunch
+
+# 3258334
+I had the good luck to find him at home.
+
+# 11020182
+My teacher didn't believe I spent the entire night studying for the exam.
+~ sleep
+
+# 12285547
+I've got to warn you that I'm not a good cook.
+
+# 9941593
+We had a very good time.
+
+# 10759820
+I took my boots off and put them under the bed.
+~ sleep
+
+# 601964
+I had my fortune read by an old lady with an eery-looking glass eye.
+
+# 10744253
+I feel like people that are better-off have a moral obligation to help those in need, whether it be out of compassion or otherwise.
+
+# 3154845
+I ate way too much last night.
+~ ate
+
+# 243221
+I feel like going to bed early tonight.
+~ sleep
+
+# 10534731
+If we've got to do it, then we'd better do it properly.
+
+# 12512357
+I felt better right away.
+~ mood
+
+# 2700567
+I ate my lunch in the park.
+= ate lunch
+
+# 253324
+Once I had a very bad disease.
+
+# 5127233
+I had breakfast after you did.
+= ate breakfast
+
+# 4540922
+I took a shower and then went to bed.
+~ sleep
+
+# 7828226
+I took a break from teaching Berber.
+= break ?
+
+# 7174027
+I thought that I could go to Boston last week, but I got sick and stayed in bed all week.
+~ sleep
+
+# 2329651
+I got Tom some water.
+
+# 6662763
+I got back from Boston last night.
+
+# 9726493
+We had a great deal of trouble here yesterday.
+
+# 4904898
+Some days I feel good.
+~ mood
+
+# 12924882
+I took a nap to pass the time.
+= sleep ?
+
+# 2361984
+I've got some very good news.
+
+# 5621412
+We spent hours trying to solve the problem.
+
+# 7157004
+I've had a great time in Australia.
+
+# 255477
+I stayed home because I had a bad cold.
+
+# 2331612
+I had a pretty good idea Tom wouldn't like my suggestion.
+
+# 8940489
+I've had a cup of coffee to keep me awake.
+= coffee 1
+
+# 3149037
+I had a huge breakfast, so I'm not really very hungry now.
+= ate breakfast
+
+# 914077
+We had better not mention it.
+
+# 11880507
+I spent the night cooking.
+
+# 244635
+We had an earthquake last night.
+
+# 9164740
+I drank too much water before I went to sleep.
+= water ?
+~ sleep
+
+# 1096417
+I've got better things to do than to sit here listening to your gossip.
+
+# 2224165
+I had a bad cold and was in bed for a week.
+~ sleep

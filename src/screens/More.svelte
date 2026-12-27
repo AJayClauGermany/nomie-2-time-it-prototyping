@@ -9,11 +9,13 @@
   import Permissions from '../more/Permissions.svelte'
   import Plugins from '../more/Plugins.svelte'
   import Settings from '../more/Settings.svelte'
+  import Sorting from '../more/Sorting.svelte'
   import { route } from '../state/route.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   const parts: { id: string; name: string; about: string; icon: IconName; view: Component }[] = [
     { id: 'devices', name: 'Devices', about: 'Phone and laptop, in step and in private', icon: 'share', view: Devices },
     { id: 'alerts', name: 'Alerts', about: 'When a countdown is up or something runs too long', icon: 'bell', view: Alerts },
+    { id: 'sorting', name: 'Just talk', about: 'Speak freely, and it is sorted on this device', icon: 'mic', view: Sorting },
     { id: 'nouns', name: 'People, places, things', about: 'A card for each @ in your notes', icon: 'people', view: Nouns },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
     { id: 'nomie', name: 'From Nomie', about: 'Bring your years with you, and try it first', icon: 'clock', view: Nomie },

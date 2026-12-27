@@ -1,0 +1,290 @@
+# 10637686
+I put two slices of cheese on the tortilla.
+= cheese 2 slices
+
+# 1195533
+I prefer coffee with milk.
+
+# 180285
+I went for a walk to get some air.
+= walked 1
+
+# 12527039
+I woke up today with a headache.
+~ woke
+
+# 4765830
+I'm here to show you your worst nightmare.
+
+# 3770169
+What I drink the most is coffee.
+
+# 3258902
+I am tired after that long walk.
+= walked 1
+~ rested
+~ energy
+
+# 1938903
+I thought Tom had a meeting this afternoon.
+
+# 12390050
+I didn't eat anything for breakfast, so I'm really hungry right now.
+
+# 953862
+I'm tired of all your fussing.
+
+# 11346572
+I'm tired of being married.
+
+# 12504579
+I quenched my immediate thirst by taking a sip of water straight from the water tap.
+
+# 8634019
+I'm getting tired of this game.
+
+# 625905
+I remember meeting the queen.
+
+# 9770377
+Yesterday I woke up early.
+
+# 6823435
+I really don't want to walk there if I don't have to.
+
+# 247272
+As we need fresh air, so fish need clean water.
+
+# 245148
+I felt like going out for a walk.
+
+# 836951
+I haven't seen him this morning. Maybe he's already left for the meeting.
+
+# 3179724
+I have decided to weigh myself every day starting today.
+
+# 3594704
+I want to make sure we have enough water.
+
+# 7892416
+I'm thinking of having dinner at six.
+
+# 9959637
+I'm happy to have you as a friend.
+~ mood
+
+# 242247
+My father had already finished breakfast when I got up this morning.
+
+# 8977894
+Every time I try to talk to her about it, she will fly into a temper and walk away.
+
+# 2739355
+Visiting your country has been a dream I have had for a long time.
+
+# 12068072
+I spilled coffee on my shirt.
+
+# 10769721
+Mary and I take it in turns to make dinner.
+
+# 11796842
+The speech was so long that I fell asleep towards the end of it.
+
+# 8599667
+I let Tom walk home by himself.
+
+# 6805862
+I usually only eat fruit for breakfast.
+
+# 3200334
+Tell Tom I'm in a meeting.
+
+# 7170430
+I knew that Tom wasn't happy about this.
+
+# 9736129
+Don't walk away from me. I'm not done talking.
+
+# 4983597
+I thought you were happy here.
+
+# 14101910
+My school is near my house. I always walk to school.
+~ walked
+
+# 29097
+After we had walked for some time, we came to the lake.
+= walked 1
+
+# 12911660
+I walked towards the light source.
+~ walked
+
+# 14013626
+He won't be happy, I guess.
+
+# 2142647
+I would like to have breakfast.
+
+# 11731749
+I was thirsty, but there wasn't any water left.
+
+# 6828281
+Potatoes, figs, and coffee are my favorite foods.
+
+# 6245200
+I didn't have enough time to eat lunch.
+
+# 4959389
+When I went to the US, I gained weight.
+
+# 2044925
+We must do all we can to make Tom happy.
+
+# 3105738
+I'm not going to the meeting.
+
+# 12964216
+I'm feeling a little bit tired.
+~ rested
+~ energy
+
+# 6239555
+I didn't think you'd be at today's meeting.
+
+# 953847
+I'm sick and tired of all this bickering.
+
+# 758875
+I'm energyless! I haven't slept for three days!
+= energy 1
+~ sleep
+
+# 6509950
+I don't believe that Tom and Mary are happy.
+
+# 889005
+Whether it rains or shines, it is my habit to take a walk around the Palais-Royal at five o'clock.
+
+# 6347592
+I wonder if Tom is still tired.
+
+# 6250272
+Tom wouldn't be happy if we did that.
+
+# 10010734
+I should get more exercise.
+
+# 4431193
+I had barely enough potable water for a week.
+
+# 14036088
+I slept at my friend's house because there is no train to ride going back home.
+
+# 257443
+As soon as I sat down, I fell asleep.
+
+# 12256756
+I thought you were going to make dinner.
+
+# 7186141
+I'm sorry that it worked out this way.
+
+# 8440517
+I don't have much money, but I think I have enough to buy lunch.
+
+# 1618512
+I had to go through hell and high water to get my driver's licence.
+
+# 6505573
+I wonder why Tom and Mary aren't very happy here.
+
+# 425058
+She said: "I'm very happy."
+
+# 8842238
+I met Tom last Monday for lunch.
+~ ate
+
+# 5521445
+Tom walked off with my umbrella.
+
+# 10518816
+Sometimes I've slept through the afternoon and went without dinner.
+
+# 10286338
+I'd rather walk than go by bus.
+
+# 6353102
+I don't think Tom knows whether Mary is happy or not.
+
+# 9365774
+I'm a real pessimist when it comes to the topic of energy.
+
+# 2640407
+Tom will be asleep by the time we get there.
+
+# 11856335
+I dreamed of you last night.
+= dream
+
+# 320632
+Mother likes tea, while I like coffee.
+
+# 258545
+I was tired from doing my homework.
+~ rested
+~ energy
+
+# 11035586
+Then I switched the telly off and fell asleep.
+
+# 3422005
+Guess what I had for breakfast.
+~ ate
+
+# 13151129
+I'm just going out for a walk.
+~ walked
+
+# 5343921
+My life has become a treadmill, and I need a break.
+
+# 436857
+I need light plates because today my family is going to eat lunch in the park.
+
+# 3594760
+I want for you and me to be happy.
+
+# 953492
+I heard that you ate steak for dinner last night.
+
+# 6509966
+I didn't realize Tom and Mary were so tired.
+
+# 4977850
+I know you'll be happy here.
+
+# 7173038
+I thought that Tom wasn't present at today's meeting.
+
+# 10602353
+During the drought, I understood the value of water very well.
+
+# 6405482
+I'm tired of these games of yours. I'm done here.
+
+# 2260234
+I'm tired of people telling me what to do.
+
+# 6438981
+I think Tom isn't very happy.
+
+# 6339718
+Even though it's raining, we're going out for a walk.
+~ walked
+
+# 2952495
+I think Tom will be happy with the results.

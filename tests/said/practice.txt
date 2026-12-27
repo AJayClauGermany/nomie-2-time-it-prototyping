@@ -1,0 +1,159 @@
+slept about eight hours and I feel super rested today had one coffee so far
+= sleep 8h
+= rested 5
+= coffee 1
+
+Ugh. Only got five hours of sleep, woke up three times, and now I'm on my third coffee.
+= sleep 5h
+= woke 3
+= coffee 3
+~ rested
+
+lunch was a sandwich with my brother and then we walked back through the park
+= ate lunch
+= sandwich 1
+= walked 1
+
+worked out for an hour did pull exercises effort seven
+= workout 1h
+= plan pull
+= effort 7
+
+I had a latte at ten thirty and a black coffee at two
+= coffee 1 @10:30
+= coffee 1 @14:00
+
+I have to email the landlord about the heating and book the train tickets
+! email the landlord
+! book the train tickets
+
+mood is a three no actually I'd say a four
+= mood 4
+
+Anna drank six glasses of water I drank two
+= water 2
+
+maybe tomorrow I'll go to the gym and do legs
+
+in bed by ten got up at five thirty so that's seven and a half hours
+= sleep 7:30 @22:00
+
+had a call with the client from four to four forty five it went great
+= meetings 45m @16:00
+= went_well 5
+~ mood
+
+not stressed at all today and in a really good mood
+= stress 0|1
+= mood 5|4
+
+was on my phone until midnight then slept till seven
+= sleep 7h @00:00
+= screen 1
+
+focused for ninety minutes then took a ten minute break then another fifty minutes of focus
+= focus 90m
+= break 10m
+= focus 50m
+
+no breakfast today just a coffee
+= coffee 1
+
+I felt terrible this morning but by the evening I was feeling good
+= mood 1|2
+= mood 4
+
+had a nightmare about work and couldn't get back to sleep
+= dream
+
+energy is a four I had plenty of water like seven glasses and I took a walk after dinner
+= energy 4
+= water 7
+= walked 1
+= ate dinner
+
+What if there was a widget that showed the last note
+
+four hours of meetings today it was exhausting I had zero time for focus
+= meetings 4h
+~ energy
+
+got up at six had breakfast at six thirty and did email until eight
+= ate breakfast @06:30
+= admin 1:30 @06:30
+
+at 07:30
+just woke up slept great like eight and a half hours
+= sleep 8:30
+= rested 5|4
+
+two slices of bread with cheese and a tomato for breakfast
+= bread 2
+= ate breakfast
+~ cheese
+~ tomato
+
+stressed out of my mind today deadline moved up to Wednesday
+= stress 10|9
+
+I didn't walk today and I haven't had enough water only two glasses
+= walked 0
+= water 2
+
+bench press eighty kilos for eight reps new record
+= weight 80
+= reps 8
+
+took a nap from two to two thirty and felt much better after
+= sleep 30m @14:00
+~ rested
+~ mood
+
+pomodoro for twenty five minutes and then a five minute break
+= round 25m
+= break 5m
+
+Leah said she had a panic attack and that she's been sleeping only three hours a night. I told her to see someone.
+
+ate a bag of lays and drank a glass of water
+= chips.lays 1
+= water 1
+
+I'm so tired today like zero energy but the meeting went okay
+= energy 1
+= went_well 3
+~ meetings
+~ rested
+
+last night I slept from half past eleven until half past six
+= sleep 7h @23:30
+
+I really want to start running again in spring
+
+had dinner at eight pasta with Marc and felt happy
+= ate dinner @20:00
+= mood 5|4
+
+eighteen grams of grounds three hundred ml of water for my coffee this morning
+= grounds 18
+= coffee 1
+~ water
+
+stress is down to a three after the walk
+= stress 3
+= walked 1
+
+woke up at three am with a headache
+= woke 1 @03:00
+
+I spent the whole afternoon on admin like three hours and I need to finish the tax return this week
+= admin 3h
+! finish the tax return
+
+we had a snack around four and then I trained for thirty five minutes warm-up only
+= ate snack @16:00
+= workout 35m
+= plan warm-up only
+
+that went well
+= went_well 4|5

@@ -2,7 +2,7 @@
 
 A place to find out what Time It should be: stopwatches first, habit tracking around them, and everything on your own device. It is meant to be thrown away. What was learned is in [docs/FINDINGS.md](docs/FINDINGS.md).
 
-It is a static site without a server, an account or a UI framework. Svelte is the only library in the page, plus a QR code reader that loads when a browser has none.
+It is a static site without a server, an account or a UI framework. Svelte is the only library in the page, plus a QR code reader that loads when a browser has none, and ONNX Runtime if you fetch a model.
 
 ## Try it
 
@@ -16,7 +16,8 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | A timer               | Start, lap, pause and stop. Questions before, at each lap and after                |
 | **Add**, on Now       | Ready-made sets, or your own: a stopwatch, a countdown, a scale, a choice …        |
 | Add → **Focus and breaks** | Countdowns that go on past zero, stop, or start the next one                  |
-| The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures. Type “two coffees”  |
+| The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures.                     |
+| **More → Just talk**  | Say everything in one go. It is sorted afterwards, with before and after side by side |
 | Add → **Coffee, by the gram** | Parts with amounts in any unit, caffeine worked out, the same cup an hour later |
 | Add → **What is on the plate** | Kinds (`#chips.doritos.cool_ranch`), parts (`#sandwich(#bread(2 slices))`), a group |
 | Now → **Arrange**     | Tabs, each with its time of day if you like. Groups, sizes, order                 |
@@ -62,6 +63,7 @@ npm run dev
 | `npm test`           | Logic, with random histories for merging and made-up lives for insights                     |
 | `npm run e2e`        | The built app in Chromium, including two devices, a filmed QR code and hostile plugins       |
 | `npm run e2e:webkit` | The built app in WebKitGTK, which Tauri uses on Linux. Needs `webkit2gtk-driver` and `xvfb` |
+| `npm run models`     | Makes the small models for speech and for trackers of your own. Needs Python and `pip install -r scripts/requirements.txt`. Without them, the app sorts with rules only |
 | `npm run relay`      | Your own Time It on port 8787: the app, a mailbox for your devices, and an alarm clock. It can read neither |
 
 Run `npm run build` before the last three.
@@ -69,8 +71,10 @@ Run `npm run build` before the last three.
 | Folder         | Contains                                                                        |
 | -------------- | ------------------------------------------------------------------------------- |
 | `src/core`     | Logic without a browser. The part worth keeping, or worth porting to Rust       |
+| `src/models`   | Runs the small models, in a worker of the browser or in a test                    |
 | `src/platform` | Everything that touches the browser: storage, crypto, microphone, camera, WebRTC |
 | `src/state`    | What is on screen follows from this                                             |
 | `src/inputs`   | One file for each way to enter a value                                          |
 | `src/lab`      | Experiments, the time machine, and tests of the browser                         |
+| `tests/said`   | Notes as people say them, and what should be found in them                       |
 | `relay`        | The optional server, one file without dependencies                              |
