@@ -2,10 +2,10 @@
   import type { Inline } from '../core/markdown'
   import { wordFor } from '../core/stops'
   import type { Token } from '../core/text'
-  import { human } from '../core/time'
+  import { clock as clockText, human } from '../core/time'
   import { lineOf } from '../core/tree'
   import { amount, neat, unitOf } from '../core/units'
-  import { worth } from '../core/worth'
+  import { lengthOf, worth, yesNo } from '../core/worth'
   import { faceOf } from '../state/nouns'
   import { store } from '../state/store.svelte'
   import { ui } from './ui.svelte'
@@ -19,15 +19,28 @@
     const path = lineOf(t.name).toReversed().map((x) => store.byTag.get(x)?.label ?? (x.includes('.') ? store.tracker(x).label : tr ? store.tracker(x).label : x.replaceAll('_', ' '))).join(' › ')
     const label = tr ? `${tr.emoji} ${path}` : path
     if (v.kind === 'none') return { text: label }
+    if (v.kind === 'clock') return { text: `${label} at ${clockText(v.minute, store.settings.hour12)}` }
+    if (tr?.type === 'timer' && v.kind === 'number') {
+      const ms = lengthOf(v)
+      return ms === null ? { text: `${label} ${t.raw}`, odd: true } : { text: `${label} ${human(ms)}` }
+    }
     if (v.kind === 'length') {
       const n = tr?.unit && tr.type !== 'timer' ? worth(v, t.raw, tr) : null
       return n !== null && n !== v.ms ? { text: `${label} ${amount(neat(n), tr!.unit)}` } : { text: `${label} ${human(v.ms)}` }
     }
-    if (v.kind === 'word') return { text: `${label}: ${v.word}` }
+    if (v.kind === 'word') {
+      const yes = tr?.type === 'yesno' ? yesNo(v.word) : undefined
+      return yes !== undefined ? { text: `${label}: ${yes ? 'yes' : 'no'}` } : { text: `${label}: ${v.word}`, odd: !!tr && worth(v, t.raw, tr) === null }
+    }
     if (v.kind === 'between') return { text: `${label} ${t.raw}` }
     if (tr?.type === 'yesno') return { text: `${label}: ${v.n ? 'yes' : 'no'}` }
     const unit = store.ix.unit(t.name)
     const word = tr?.stops && wordFor({ ...tr, minLabel: undefined, maxLabel: undefined }, v.n)
+    // What is only roughly so, or so many times something, reads better the way it was written.
+    if ((v.about || v.times) && t.raw) {
+      const n = worth(v, t.raw, tr && { ...tr, unit })
+      return { text: `${label} ${t.raw}${v.unit || !unit || v.times ? '' : ` ${unit}`}`, ...(v.times && n !== null ? { also: amount(neat(n), unit) } : {}), odd: n === null }
+    }
     const text = `${label} ${amount(v.n, v.unit ?? unit)}${word ? ` · ${word}` : ''}`
     if (!v.unit || !unit || unitOf(v.unit) === unitOf(unit)) return { text }
     const n = worth(v, t.raw, { ...store.tracker(t.name), unit })
@@ -45,7 +58,7 @@
   {:else if t.type === 'context'}<span class="tok context">{text}</span>
   {:else}
     {const s = $derived(shown(t))}
-    <span class={['tok', { made: t.parts, odd: s.odd }]} style:--c="var(--{store.ix.def(t.name)?.colour ?? 'blue'})" title={s.odd ? 'Cannot be converted, so it is not added up' : undefined}>{s.text}{#if s.also}{' '}<span class="also">({s.also})</span>{/if}{#if s.odd}{' '}<span aria-hidden="true">⚠</span><span class="sr">, not added up</span>{/if}{#if t.parts}<span class="in">{#each t.parts as p}{@render token(p, `${p.type === 'person' ? '@' : '+'}${p.name}`)}{/each}</span>{/if}</span>
+    <span class={['tok', { made: t.parts, odd: s.odd }]} style:--c="var(--{store.ix.def(t.name)?.colour ?? 'blue'})" title={s.odd ? 'Cannot be read as an amount, so it is not added up' : undefined}>{s.text}{#if s.also}{' '}<span class="also">({s.also})</span>{/if}{#if s.odd}{' '}<span aria-hidden="true">⚠</span><span class="sr">, not added up</span>{/if}{#if t.parts}<span class="in">{#each t.parts as p}{@render token(p, `${p.type === 'person' ? '@' : '+'}${p.name}`)}{/each}</span>{/if}</span>
   {/if}
 {/snippet}
 

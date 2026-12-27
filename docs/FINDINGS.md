@@ -103,6 +103,30 @@ Everything still lives in the text of the note, so none of this needed a new kin
 
 Not done: a database of food, recipes with a name of their own, and units inside formulas.
 
+## What goes in the brackets
+
+Whatever people write should do. What it is taken for is shown while they write it, so the reading can be bold.
+
+| Written                                     | Means                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `#pressure(120/80)`                         | Two values, in the order of the card                                           |
+| `#jog(5km 28:00)`, `#jog(28:00 5km)`        | 28 minutes, and a distance of 5 km. The unit says which is which               |
+| `#lift(3x8 40kg)`                           | 3 sets, 24 reps, 40 kg                                                         |
+| `#meds(8am)`, `#meds(2 at 8:15)`            | Put at that time of the day, or of the day before if it is still to come       |
+| `#sleep(10:30pm-6:15am)`                    | From when to when                                                              |
+| `1:02:03.5`, `28:30.5`, `1h30`, `2d 3h`     | Lengths, down to fractions of a second and beyond a day                        |
+| `~30`, `3-5`, `1,5`, `1,500`                | About 30, about 4, one and a half, fifteen hundred                             |
+| `#mood(great)`, `#mood(4/5)`, `#mood(80%)`  | A place on the scale                                                           |
+
+- **Several values are saved the long way**, `#pressure(#systolic(120) #diastolic(80))`. Changing the parts later changes nothing that was logged, and the text can be read without the app. If one value fits nowhere, nothing is taken apart, and the field says so
+- **`28:00` is minutes, `7:45` is hours.** From 24 on, the first number can only be minutes. Below, it is whichever is nearer to how long that stopwatch usually takes, once it was used three times. So 23:00 is a quick run, and hours for anything new
+- **Nothing is made up.** `#coffee` is one coffee, but `#mood` was the worst mood there is and `#water` one millilitre. Now they are there without an amount, and that day is not a day with none. `#water(0)` is
+- **What cannot be read no longer counts as 1.** It is marked in the note. `#walked(no)` counted as a yes, and `#run(90)` as 90 milliseconds. Notes written before are read this way too, so some totals change
+- **A backup from Nomie is still read as Nomie reads it**, and every value accounted for. Only what Nomie could not read, such as `1,5`, or took for a sum, such as `3-5`, is read better, and listed as such
+- **What a plugin writes is not taken apart**, since it may only write to the trackers it was allowed to
+
+Not done: contexts that last for days, and other ways to add up, such as the latest weight or the pages since last time. A time of day is not moved when an old note is edited, only shown. Saying “the meeting ran from two to three” is still taken for a run by whoever tracks runs, so the ready-made set has a jog instead.
+
 ## Coming from Nomie
 
 Nomie has no stretches of time and hardly any forms, so people made their own. This is what the import looks for, and what it becomes. Each of these is a proposal that can be changed before anything happens.

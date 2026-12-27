@@ -38,6 +38,8 @@ export class Index {
   readonly samples = new Map<string, Sample[]>()
   readonly people = new Map<string, Sample[]>()
   readonly contexts = new Map<string, Sample[]>()
+  /** Days on which something was there, but nobody said how much. They are not days without any. */
+  readonly #unknown = new Map<string, Set<string>>()
   /** What was noted, and what ended, on each day. */
   readonly #on = new Map<string, { notes: Note[]; spans: Span[] }>()
   /** Days with anything on them, in order. */
@@ -102,6 +104,7 @@ export class Index {
           this[kind].set(tag, own ? [...list, ...own] : list)
         }
       }
+      for (const [tag, days] of before.#unknown) this.#unknown.set(tag, days.union(this.#unknown.get(tag) ?? new Set()))
       for (const [day, old] of before.#on) {
         const own = this.#on.get(day)
         this.#on.set(day, own ? { notes: [...old.notes, ...own.notes], spans: [...old.spans, ...own.spans] } : old)
@@ -126,13 +129,16 @@ export class Index {
         const type = def?.type
         // `#sleep` in a sentence mentions it, but nothing was measured.
         if (type === 'timer' && (v.kind === 'none' || v.kind === 'word')) continue
-        if (v.kind === 'word' || (type === 'choice' && t.raw)) push(this.samples, { ...base, tag, value: 1, word: t.raw })
+        const word = v.kind === 'word' && (this.#asWritten || !type || !['value', 'range', 'yesno'].includes(type)) && worth(v, t.raw, def) !== 0
+        if (word || (type === 'choice' && t.raw)) push(this.samples, { ...base, tag, value: 1, word: t.raw })
         else {
           if (v.kind === 'number' && v.unit && isMeasure(v.unit) && !def?.unit && (!def || type === 'value') && !this.#units.has(tag)) this.#units.set(tag, unitOf(v.unit))
           const unit = this.unit(tag)
           const n = this.#asWritten ? worth(v, undefined, undefined) : worth(v, t.raw, unit && !def?.unit ? { ...(def ?? { id: tag, tag, label: tag, emoji: '', colour: 'blue', type: 'value' }), unit } : def, base.at)
           // The rest of the same coffee is not another one.
-          if (n !== null) push(this.samples, { ...base, tag, value: goesOn && v.kind === 'none' ? 0 : n })
+          const rest = goesOn && v.kind === 'none'
+          if (n !== null || rest) push(this.samples, { ...base, tag, value: rest ? 0 : n! })
+          else (this.#unknown.get(tag) ?? this.#unknown.set(tag, new Set()).get(tag)!).add(base.day)
         }
       }
       const whole = line.map((tag) => this.trackers.get(tag))
@@ -220,7 +226,8 @@ export class Index {
     if (mean) for (const [d, n] of counts) out.set(d, out.get(d)! / n)
     else if (tag !== 'sleep') {
       const first = list[0].day
-      for (const d of this.days) if (d >= first && !out.has(d)) out.set(d, 0)
+      const unknown = this.#unknown.get(tag)
+      for (const d of this.days) if (d >= first && !out.has(d) && !unknown?.has(d)) out.set(d, 0)
     }
     return out
   }

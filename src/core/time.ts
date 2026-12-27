@@ -118,3 +118,40 @@ export function parseLength(text: string): number | null {
   }
   return /^\d+$/.test(s) ? Number(s) * MIN : null
 }
+
+/**
+ * More ways to write a length than Nomie has: `1:02:03.5`, `2d 3h`, `1h30`, `12.5s`, `450ms`. Nobody runs for 35 hours,
+ * so `35:00` is minutes and seconds: two parts are hours and minutes only if there is such a time of day.
+ */
+export function readLength(text: string): number | null {
+  const s = text.trim().toLowerCase()
+  if (/^\d+(?::[0-5]?\d){1,3}(?:\.\d+)?$/.test(s)) {
+    const parts = s.split(':').map(Number)
+    if (parts.length === 2 && !s.includes('.') && parts[0] < 24) parts.push(0)
+    const [sec, min = 0, h = 0, d = 0] = parts.toReversed()
+    return Math.round((sec + min * 60 + h * 3600 + d * 86_400) * 1000)
+  }
+  const short = /^(\d+)\s*h\s*([0-5]?\d)$/.exec(s)
+  if (short) return Number(short[1]) * HOUR + Number(short[2]) * MIN
+  const words = /^(?:(\d+(?:\.\d+)?)\s*d(?:ays?)?)?\s*(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:ute)?s?)?)?\s*(?:(\d+(?:\.\d+)?)\s*s(?:ec(?:ond)?s?)?)?\s*(?:(\d+)\s*ms)?$/.exec(s)
+  if (words?.slice(1).some(Boolean)) {
+    const [d, h, m, sec, ms] = words.slice(1).map((x) => Number(x ?? 0))
+    return Math.round(d * DAY + h * HOUR + m * MIN + sec * 1000 + ms)
+  }
+  return parseLength(s)
+}
+/**
+ * `23:00` can be a slow marathon or a quick five kilometres. Whichever is nearer to how long it usually takes is meant.
+ */
+export function likelyLength(text: string, usual?: number): number | null {
+  const ms = readLength(text)
+  if (!ms || !usual || !/^\s*\d+:[0-5]\d\s*$/.test(text)) return ms
+  const [a, b] = text.split(':').map(Number)
+  const far = (x: number) => (x ? Math.abs(Math.log(x / usual)) : Infinity)
+  return [a * HOUR + b * MIN, a * MIN + b * 1000].sort((x, y) => far(x) - far(y))[0]
+}
+/** "28 min 30 s": for a length that was typed, where the seconds were meant. */
+export const exact = (ms: number) => {
+  const s = Math.round(ms / 100) / 10
+  return s < 60 ? `${s} s` : s < 3600 && s % 60 ? `${Math.floor(s / 60)} min ${Math.round((s % 60) * 10) / 10} s` : human(ms)
+}

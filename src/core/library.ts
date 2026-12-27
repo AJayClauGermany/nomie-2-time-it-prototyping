@@ -90,6 +90,21 @@ export const packs: Pack[] = [
     tiles: [{ tag: 'coffee', size: 1 }, { tag: 'water', size: 1 }],
   },
   {
+    // Not called Run: “the meeting ran from two to three” would be one.
+    id: 'numbers', name: 'Several numbers at once', about: 'Blood pressure as 120/80, a jog as 5km 28:00, lifting as 3x8 40kg',
+    trackers: [
+      { tag: 'pressure', label: 'Blood pressure', emoji: '🩺', colour: 'red', type: 'form', items: ['systolic', 'diastolic'] },
+      { tag: 'jog', label: 'Jog', emoji: '🏃', colour: 'green', type: 'timer', good: 'up', ask: { end: ['distance'] }, words: ['jogged', 'jogging'] },
+      { tag: 'lift', label: 'Lifting', emoji: '🏋️', colour: 'blue', type: 'tick', parts: ['reps', 'weight'] },
+      { tag: 'systolic', label: 'Upper', emoji: '🔼', colour: 'red', type: 'value', unit: 'mmHg', min: 60, max: 220, step: 1, math: 'mean', input: 'keypad' },
+      { tag: 'diastolic', label: 'Lower', emoji: '🔽', colour: 'orange', type: 'value', unit: 'mmHg', min: 30, max: 140, step: 1, math: 'mean', input: 'keypad' },
+      { tag: 'distance', label: 'Distance', emoji: '📏', colour: 'green', type: 'value', unit: 'km', min: 0, max: 100, step: 0.5, good: 'up', input: 'keypad' },
+      { tag: 'reps', label: 'Reps', emoji: '🔁', colour: 'blue', type: 'value', min: 0, max: 50, step: 1, input: 'stepper' },
+      { tag: 'weight', label: 'Weight', emoji: '🪨', colour: 'orange', type: 'value', unit: 'kg', min: 0, max: 200, step: 2.5, math: 'mean', input: 'stepper' },
+    ],
+    tiles: [{ tag: 'pressure', size: 1 }, { tag: 'lift', size: 1 }, { tag: 'jog', size: 2 }],
+  },
+  {
     id: 'plate', name: 'What is on the plate', about: 'A sandwich with its bread and tomato, chips down to the flavour. As exact as you feel like',
     trackers: [
       { tag: 'sandwich', label: 'Sandwich', emoji: '🥪', colour: 'yellow', type: 'tick', parts: ['bread', 'tomato', 'cheese'], words: ['sandwiches'] },

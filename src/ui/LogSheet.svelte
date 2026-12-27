@@ -10,6 +10,8 @@
   import type { Answer } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answerOf, withUnit } from '../state/asks.svelte'
+  import { slotsOf, split } from '../core/brackets'
+  import { world } from '../state/reading'
   import { follow, kindsOf, meaning, open, partsOf, recipe, usedWith } from '../state/log'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
@@ -55,6 +57,20 @@
     const tag = names.find((x) => x.label.toLowerCase() === typed)?.tag ?? typed.split('.').map(toTag).filter(Boolean).join('.')
     if (tag && !has(tag)) toggle(tag)
     other = ''
+  }
+
+  /** All of it in one line, for whoever types faster than they tap. */
+  let line = $state('')
+  let odd = $state('')
+  const slots = $derived(slotsOf(t))
+  const example = $derived((last ? tokens(last.inside).map((p) => p.raw) : partsOf(name).slice(0, 2).map(amountOf)).filter(Boolean).join(' '))
+  function fill() {
+    const s = line.trim() ? split(line.trim(), t, world) : undefined
+    odd = s?.left.length ? `“${s.left.join(' ')}” fits nowhere in it` : ''
+    if (!s || s.left.length) return
+    if (s.own !== undefined) value = answerOf(tokens(token(name, s.own))[0])
+    const now = new Map(s.parts.map((p) => [p.tag, p.text]))
+    parts = [...parts.map((p) => (now.has(p.tag) ? { ...p, text: now.get(p.tag)! } : p)), ...s.parts.filter((p) => !has(p.tag)).map((p) => ({ ...p, inside: '' }))]
   }
 
   const text = $derived.by(() => {
@@ -110,6 +126,7 @@
       <div class="row spread"><h3>What is in it</h3>
         {#if last && !parts.length && !more}<button type="button" class="button small" onclick={() => ((parts = read(last.inside)), name === top && (name = last.name))}><Icon name="check" size={16} /> Like last time</button>{/if}
       </div>
+      {#if slots.length > 1}<input bind:value={line} oninput={fill} aria-label="All in one line" placeholder="All in one line: {example}" aria-invalid={!!odd} autocapitalize="off" autocomplete="off" />{#if odd}<p class="small warn" role="status">{odd}</p>{/if}{/if}
       <div class="row wrap">{#each offered as p (p)}<button type="button" class="chip" aria-pressed={has(p)} onclick={() => toggle(p)}>{store.tracker(p).emoji} {store.tracker(p).label}</button>{/each}</div>
       {#each parts as p (p.tag)}
         {const x = $derived(store.tracker(p.tag))}

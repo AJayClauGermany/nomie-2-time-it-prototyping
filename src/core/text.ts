@@ -1,4 +1,4 @@
-import { parseLength } from './time'
+import { parseLength, readLength } from './time'
 
 /**
  * The note syntax. It is Nomie's, so Nomie's notes can be read as they are, with the stricter rules worked out
@@ -6,9 +6,12 @@ import { parseLength } from './time'
  *
  *   #coffee            counted once
  *   #water(2)          a value; #walk(1.6mile) and #lunch($12) carry a unit
- *   #run(35:00)        a length of time, in milliseconds. `mm:ss` below an hour is not guessed: 35:00 is 35 hours in
- *                      Nomie, so Time It reads `h:mm` and `h:mm:ss`, and also 35m or 1h 5m
- *   #run(7:10-7:45)    from when to when
+ *   #run(35:00)        a length of time, in milliseconds: `h:mm`, `h:mm:ss.s`, 35m, 1h 5m, 2d 3h. From 24 on, the
+ *                      first of two parts is minutes. (In Nomie, 35:00 is 35 hours. See `readValue`.)
+ *   #run(7:10-7:45)    from when to when, also as 10pm-6am
+ *   #meds(8am)         when it was, also as `at 8:15`
+ *   #pages(~30), (3-5) roughly. #pushups(3x8) is 24 of them
+ *   #run(5km 28:00)    several at once, which become parts when it is saved, see `brackets.ts`
  *   #mood(good)        a word, for choices
  *   #chips.lays        a kind of chips, see `tree.ts`
  *   #tea(200ml #honey(1tsp))   what it was made of, as deep as it goes
@@ -29,9 +32,12 @@ export type Token = {
 }
 export type Value =
   | { kind: 'none' }
-  | { kind: 'number'; n: number; unit?: string }
-  | { kind: 'length'; ms: number }
+  /** `about`: only roughly. `times`: it was written as so many times something. */
+  | { kind: 'number'; n: number; unit?: string; about?: true; times?: number }
+  | { kind: 'length'; ms: number; about?: true; times?: number }
   | { kind: 'between'; from: number; to: number }
+  /** A time of day, in minutes. */
+  | { kind: 'clock'; minute: number }
   | { kind: 'word'; word: string }
 
 const NAME = String.raw`[\p{L}\p{N}\p{M}\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}_‍️-]`
@@ -40,9 +46,76 @@ const TOKEN = new RegExp(String.raw`(?<![\p{L}\p{N}_&/#@+])([#@+])(?=${FIRST})($
 const NUMBER = /^([$€£¥])?\s*([-−]?(?:\d+(?:\.\d*)?|\.\d+))\s*(fl\.? ?oz|fluid ounces?|[\p{L}%°µ][\p{L}%°µ/\d]*)?$/iu
 const BETWEEN = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/
 
-export function readValue(raw: string | undefined): Value {
+const N = String.raw`(?:\d[\d.,]*\d|\d|\.\d+)`
+const UNIT = String.raw`(?:fl\.? ?oz|fluid ounces?|[\p{L}%°µ$€£¥][\p{L}%°µ/\d]*)`
+const RANGE = new RegExp(String.raw`^([$€£¥])?\s*(${N})\s*(${UNIT})?\s*(?:-|–|to)\s*[$€£¥]?(${N})\s*(${UNIT})?$`, 'iu')
+const ONE = new RegExp(String.raw`^([$€£¥])?\s*([-−]?${N})\s*(${UNIT})?$`, 'iu')
+const SPAN = /^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?\s*[-–]\s*(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?$/i
+
+/** "1,500" is a thousand and a half, "1,5" is one and a half. */
+export function readNumber(text: string): number {
+  const s = text.replace('−', '-')
+  if (/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) return Number(s.replaceAll(',', ''))
+  return /^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(s) ? Number(s.replace(',', '.')) : NaN
+}
+const minuteAt = (h: string, m: string | undefined, half: string) => ((Number(h) % 12) + (half.toLowerCase() === 'p' ? 12 : 0)) * 60 + Number(m ?? 0)
+
+/** What people write that Nomie does not know. Undefined if it is none of that. */
+function shorthand(s: string): Value | undefined {
+  // Dates would be taken for a subtraction.
+  if (/^\d{4}-\d\d?-\d\d?$|^\d\d?([./])\d\d?\1\d{2,4}$/.test(s)) return { kind: 'word', word: s }
+  const span = /[ap]\.?m/i.test(s) && SPAN.exec(s)
+  if (span && [span[1], span[4]].every((h) => Number(h) >= 1 && Number(h) <= 12) && Number(span[2] ?? 0) < 60 && Number(span[5] ?? 0) < 60) {
+    // "11-1pm" says only once which half of the day it is. The other is whichever makes it shorter.
+    const [from, to] = [[span[1], span[2], span[3]], [span[4], span[5], span[6]]].map(([h, m, half]) => (half ? [half] : ['a', 'p']).map((x) => minuteAt(h, m, x)))
+    const long = ([a, b]: number[]) => (b - a + 1440) % 1440 || 1440
+    const [a, b] = from.flatMap((a) => to.map((b) => [a, b])).sort((x, y) => long(x) - long(y))[0]
+    return { kind: 'between', from: a, to: b }
+  }
+  const clock = /^(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\.?$/i.exec(s)
+  if (clock && Number(clock[1]) >= 1 && Number(clock[1]) <= 12 && Number(clock[2] ?? 0) < 60) return { kind: 'clock', minute: minuteAt(clock[1], clock[2], clock[3]) }
+  const at = /^at\s+(\d{1,2})(?::(\d{2}))?$/i.exec(s)
+  if (at && Number(at[1]) < 24 && Number(at[2] ?? 0) < 60) return { kind: 'clock', minute: Number(at[1]) * 60 + Number(at[2] ?? 0) }
+
+  // `3 days` and `450ms` may count something, and stay numbers with a unit.
+  if (/\d/.test(s) && /[:hms]/i.test(s) && !/^[\d.]+\s*(d|days?|ms)$/i.test(s)) {
+    const ms = readLength(s)
+    if (ms !== null) return { kind: 'length', ms }
+  }
+  const about = /^(?:~|≈|(?:about|around|roughly)\s)\s*(.+)$/i.exec(s)?.[1] ?? /^(.*\d.*?)\s*\?$/.exec(s)?.[1]
+  if (about) {
+    const v = readValue(about)
+    if (v.kind === 'number' || v.kind === 'length') return { ...v, about: true }
+  }
+  const range = RANGE.exec(s)
+  if (range) {
+    const [a, b] = [readNumber(range[2]), readNumber(range[4])]
+    const [u, w] = [range[3], range[5]]
+    if (a < b && (!u || !w || u.toLowerCase() === w.toLowerCase())) {
+      const v = readValue(`${range[1] ?? ''}${(a + b) / 2}${w ?? u ?? ''}`)
+      if (v.kind === 'number' || v.kind === 'length') return { ...v, about: true }
+    }
+  }
+  const times = /^(\d+)\s*[x×]\s*(\d.*)$/i.exec(s)
+  if (times) {
+    const [k, v] = [Number(times[1]), readValue(times[2])]
+    if (v.kind === 'number') return { ...v, n: k * v.n, times: k }
+    if (v.kind === 'length') return { ...v, ms: k * v.ms, times: k }
+  }
+  const one = ONE.exec(s)
+  if (one && (one[2].includes(',') || /[$€£¥]/.test(one[3] ?? ''))) {
+    const n = readNumber(one[2])
+    const unit = one[3]?.toLowerCase() ?? one[1]
+    if (Number.isFinite(n)) return { kind: 'number', n, ...(unit ? { unit } : {}) }
+  }
+}
+
+/** `nomie` reads it the way Nomie would, for what was written there. */
+export function readValue(raw: string | undefined, nomie = false): Value {
   const s = (raw ?? '').trim()
   if (!s) return { kind: 'none' }
+  const short = nomie ? undefined : shorthand(s)
+  if (short) return short
   const between = BETWEEN.exec(s)
   if (between) {
     const [a, b, c, d] = between.slice(1).map(Number)

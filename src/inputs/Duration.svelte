@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { HOUR, MIN, parseLength } from '../core/time'
+  import { HOUR, MIN, readLength } from '../core/time'
   import { cue } from './feedback.svelte'
   import { holdRepeat } from './gestures'
   import type { InputProps } from './shared'
@@ -18,7 +18,7 @@
     const s = text.trim()
     // "8" is hours for a night and minutes for a walk. What it was taken for is shown right away.
     if (/^\d+([.,]\d+)?$/.test(s)) return Number(s.replace(',', '.')) * (Number(s) <= 14 && (near ?? 0) > 2 * HOUR ? HOUR : MIN)
-    return parseLength(s)
+    return readLength(s)
   }
 </script>
 

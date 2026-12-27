@@ -23,7 +23,9 @@ export const withUnit = (t: Tracker, v: Answer): Answer => (typeof v === 'number
 /** What a control shows for something written, in the unit it asks in. */
 export function answerOf(t: Token): Answer {
   const { value: v } = t
-  return v.kind === 'word' ? v.word : v.kind === 'none' || v.kind === 'between' ? null : worth(v, t.raw, store.tracker(t.name))
+  const def = store.tracker(t.name)
+  if (v.kind === 'word' && !['value', 'range', 'yesno', 'tick'].includes(def.type)) return v.word
+  return v.kind === 'none' || v.kind === 'clock' || (v.kind === 'between' && def.type !== 'timer') ? null : worth(v, t.raw, def)
 }
 
 /** Answers as text, which is all that is stored. Words come first, so a note reads like one. */
@@ -53,7 +55,7 @@ export function textToAnswers(text: string): Answers {
         out[t.name] = [...(Array.isArray(have) ? have : []), t.raw]
         continue
       }
-      out[t.name] = v.kind === 'number' ? answerOf(t) : v.kind === 'word' ? v.word : v.kind === 'length' ? v.ms : type === 'text' ? prose(line) : 1
+      out[t.name] = v.kind !== 'none' ? answerOf(t) : type === 'text' ? prose(line) : worth(v, undefined, store.tracker(t.name))
     }
   }
   return out

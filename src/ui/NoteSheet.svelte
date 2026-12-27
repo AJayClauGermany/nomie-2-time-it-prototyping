@@ -5,6 +5,7 @@
   import { forget } from '../state/actions'
   import { tokens } from '../core/text'
   import { asksMore } from '../state/log'
+  import { spelled } from '../state/reading'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -22,7 +23,7 @@
     if (!note) return
     const ms = new Date(at).getTime()
     const moved = Number.isFinite(ms) && Math.abs(ms - note.at) >= MIN
-    const undo = store.step(() => store.put('note', id, { text, ...(moved ? { at: ms, off: offsetAt(ms) } : {}) }))
+    const undo = store.step(() => store.put('note', id, { text: text === note.text ? text : spelled(text), ...(moved ? { at: ms, off: offsetAt(ms) } : {}) }))
     say('Changed', undo)
     ui.close()
   }

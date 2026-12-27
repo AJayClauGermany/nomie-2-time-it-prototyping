@@ -33,6 +33,13 @@ export function wordFor(t: Pick<Tracker, 'type' | 'min' | 'max' | 'step' | 'stop
   return near && Math.abs(near.value - n) <= (t.step || 1) / 2 + 1e-9 ? near.label : undefined
 }
 
+/** The other way round: what "great" is on a scale that ends there. */
+export function valueFor(t: Pick<Tracker, 'type' | 'min' | 'max' | 'stops' | 'minLabel' | 'maxLabel'>, word: string): number | undefined {
+  const { min, max } = ends(t)
+  const all = [...placed(t), ...(t.minLabel ? [{ label: t.minLabel, value: min }] : []), ...(t.maxLabel ? [{ label: t.maxLabel, value: max }] : [])]
+  return all.find((x) => x.label.toLowerCase() === word.trim().toLowerCase())?.value
+}
+
 /** "50%" is a share of the scale, "3" a value on it. */
 export function readStop(at: string, label: string): Stop | undefined {
   const m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(%?)\s*$/.exec(at)

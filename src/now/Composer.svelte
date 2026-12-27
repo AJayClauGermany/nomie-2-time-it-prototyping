@@ -18,7 +18,8 @@
   import { models } from '../platform/models.svelte'
   import { sorter } from '../state/said.svelte'
   import { answerOf, withUnit } from '../state/asks.svelte'
-  import { kindsOf, meaning } from '../state/log'
+  import { kindsOf } from '../state/log'
+  import { reading, writing } from '../state/reading'
   import { editNoun, faceOf, nounOf, nouns } from '../state/nouns'
   import { setUp } from '../state/trackers'
   import { clock } from '../state/clock.svelte'
@@ -84,6 +85,12 @@
     const tr = t && store.ix.def(t.name)
     // Under one tag there is one answer. For another, the tag can be written again.
     return t && tr ? { token: t, tracker: tr.many ? { ...tr, many: false } : tr } : undefined
+  })
+  /** What the bracket at the caret is taken for, also for what has no control here. */
+  const says = $derived.by(() => {
+    const t = writing(text, caret)
+    const r = t && reading(t, store.tracker(t.name))
+    return r && { ...r, text: `${store.tracker(t.name).label}: ${t.raw} ${r.text}` }
   })
   const options = $derived.by(() => {
     if (!typing) return []
@@ -231,14 +238,14 @@
 </script>
 
 <div class="composer">
+  {#if says && !under && !options.length}<p class={['small', 'under', { warn: !says.ok }]} role="status">{says.text}</p>{/if}
   {#if options.length}
     <div class="scroll opts" role="listbox" aria-label="Suggestions">
       {#each options as o, i (o.key)}<button type="button" class={['chip', { on: i === Math.min(pick, options.length - 1) && !!typing?.[2] }]} role="option" aria-selected={i === pick} onpointerdown={(e) => e.preventDefault()} onclick={() => put(o)}>{o.name}</button>{/each}
     </div>
   {:else if under}
     {const View = $derived(controlFor(under.tracker).view)}
-    {const says = $derived(meaning(under.token.raw ?? '', under.tracker))}
-    <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{under.tracker.label}: {under.token.raw} {says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
+    <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
   {:else if found.length}
     <div class="scroll opts" aria-label="Found in your words">
       {#each found as s (s.tag)}
