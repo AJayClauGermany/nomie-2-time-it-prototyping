@@ -16,7 +16,7 @@ import { parseLength, readLength } from './time'
  *   #chips.lays        a kind of chips, see `tree.ts`
  *   #tea(200ml #honey(1tsp))   what it was made of, as deep as it goes
  *   @sam, @office      someone, somewhere or something
- *   +holiday           a context, optionally with days: +holiday(3)
+ *   +holiday           what is going on, also for days: +holiday(3), (until friday), (start), see `contexts.ts`
  */
 export type Token = {
   type: 'tracker' | 'person' | 'context'

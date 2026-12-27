@@ -10,7 +10,8 @@ import { token } from './text'
  * - planted: more sleep lifts mood; walking lifts mood
  * - planted: workouts slow down over their sets; energy rises during a workout
  * - planted: weekends mean longer nights
- * - nothing: `vitamin` is a coin toss and must never show up as connected
+ * - planted: a week of holiday lowers stress by about 3
+ * - nothing: `vitamin` is a coin toss and must never show up as connected. Neither should the days with visitors
  */
 export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, 'id'>[]; spans: (Omit<Span, 'id'> & { notes: Omit<Note, 'id' | 'span'>[] })[] } {
   const random = seeded(seed)
@@ -32,6 +33,9 @@ export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, '
     const wd = weekday(day)
     const weekend = wd === 0 || wd === 6
     const rest = wd === 6 || wd === 0
+    const holiday = i % 42 >= 14 && i % 42 <= 20
+    if (i % 42 === 20) say(start + 9 * HOUR, 'Finally +holiday(7 days)')
+    if (i % 30 === 2) say(start + 17 * HOUR, 'The house is full +visitors(3 days)')
 
     // The night that ends on this day.
     const hours = 7.4 + (rest ? 0.9 : 0) - (lateCoffee ? 0.85 : 0) + gauss() * 0.55
@@ -89,7 +93,7 @@ export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, '
 
     if (random() < 0.5) say(start + 9.2 * HOUR, '#vitamin')
     const mood = Math.max(1, Math.min(5, Math.round(3 + (hours - 7.4) * 0.65 + (walked ? 0.75 : -0.3) + gauss() * 0.6)))
-    const stress = Math.max(0, Math.min(10, Math.round((weekend ? 3 : 5) - (mood - 3) + gauss() * 1.4)))
+    const stress = Math.max(0, Math.min(10, Math.round((weekend ? 3 : 5) - (mood - 3) - (holiday ? 3 : 0) + gauss() * 1.4)))
     say(start + 21.3 * HOUR + random() * 30 * MIN, `#mood(${mood}) #stress(${stress}) #water(${Math.max(1, Math.round(5 + gauss() * 1.6))})`)
     if (random() < 0.12) say(start + 20 * HOUR, pick(['Dinner with @maya and @leo +friends', 'Long call with @mum', 'Read on the balcony until it got dark', 'Finally fixed the bike']))
   }

@@ -1,9 +1,10 @@
-import type { Note, Span, Tracker } from './types'
+import type { Context, Note, Span, Tracker } from './types'
+import { COMMON, covers, daysOf, episodesOf, isOf, type Episode, type Mention } from './contexts'
 import { arithmetic, tokens, type Token } from './text'
 import { Days } from './days'
 import { addDays, HOUR, minuteOf } from './time'
 import { life } from './span'
-import { lineOf, takesAfter } from './tree'
+import { labelOf, lineOf, takesAfter } from './tree'
 import { isMeasure, unitOf } from './units'
 import { worth } from './worth'
 
@@ -38,6 +39,13 @@ export class Index {
   readonly samples = new Map<string, Sample[]>()
   readonly people = new Map<string, Sample[]>()
   readonly contexts = new Map<string, Sample[]>()
+  /** The same, as it was written. */
+  mentions: Mention[] = []
+  readonly #cards: Map<string, Pick<Context, 'name' | 'label' | 'apart'>>
+  #away: Set<string> | undefined
+  #typical = new Map<string, Map<string, number>>()
+  #episodes: Episode[] | undefined
+  #during = new Map<string, Set<string>>()
   /** Days on which something was there, but nobody said how much. They are not days without any. */
   readonly #unknown = new Map<string, Set<string>>()
   /** What was noted, and what ended, on each day. */
@@ -60,9 +68,10 @@ export class Index {
     readonly dayStart = 4,
     readonly bySleep = false,
     /** `before` holds everything that ended before the first of these, already worked out. */
-    more: { calendar?: Days; before?: Index; /** Takes numbers as they stand, whatever their unit, to compare them with another app. */ asWritten?: boolean } = {},
+    more: { calendar?: Days; before?: Index; /** Contexts from before the first of these, which may still go on. */ mentions?: Mention[]; /** The cards behind contexts. */ cards?: Pick<Context, 'name' | 'label' | 'apart'>[]; /** Takes numbers as they stand, whatever their unit, to compare them with another app. */ asWritten?: boolean } = {},
   ) {
     this.#asWritten = !!more.asWritten
+    this.#cards = new Map(more.cards?.map((c) => [c.name, c]))
     this.calendar = more.calendar ?? new Days(dayStart, bySleep ? spans.filter((s) => s.tag === 'sleep') : undefined, now)
     const { before } = more
     this.#units = new Map(before ? before.#units : [])
@@ -95,7 +104,9 @@ export class Index {
       for (const tag of lineOf(span.tag)) push(this.samples, { tag, at: end, off: span.endOff ?? span.off, day, value: l.active, span })
     }
     for (const list of this.samples.values()) list.sort((a, b) => a.at - b.at)
+    if (more.mentions) this.mentions = more.mentions
     if (before) {
+      this.mentions = [...before.mentions, ...this.mentions]
       this.notes = [...before.notes, ...this.notes]
       this.spans = [...before.spans, ...this.spans].sort((a, b) => a.start - b.start)
       for (const kind of ['samples', 'people', 'contexts'] as const) {
@@ -120,6 +131,7 @@ export class Index {
       const line = lineOf(t.name)
       if (t.type !== 'tracker') {
         const map = t.type === 'person' ? this.people : this.contexts
+        if (t.type === 'context' && base.note) this.mentions.push({ name: t.name, ...(t.raw ? { raw: t.raw } : {}), note: base.note })
         for (const tag of line) push(map, { ...base, tag, value: t.type === 'context' && v.kind === 'number' ? v.n : 1 })
         if (t.parts) this.#read(t.parts, base, push, goesOn, hidden)
         continue
@@ -229,6 +241,36 @@ export class Index {
       const unknown = this.#unknown.get(tag)
       for (const d of this.days) if (d >= first && !out.has(d) && !unknown?.has(d)) out.set(d, 0)
     }
+    return out
+  }
+
+  /** What was going on, and for how long, in order. */
+  get episodes(): Episode[] {
+    return (this.#episodes ??= episodesOf(this.mentions, this.calendar))
+  }
+  /** What a day was in. */
+  contextsOn(day: string): Episode[] {
+    return this.episodes.filter((e) => covers(e, day))
+  }
+  /** The days with it, or with any kind of it, so far. */
+  during(name: string): Set<string> {
+    let days = this.#during.get(name)
+    if (!days) this.#during.set(name, (days = daysOf(this.episodes.filter((e) => isOf(e, name)), this.today)))
+    return days
+  }
+
+  /** Days that say nothing about the others, such as those spent ill in bed, if someone said so. */
+  get away(): Set<string> {
+    return (this.#away ??= new Set([...this.#cards.values()].filter((c) => c.apart).flatMap((c) => [...this.during(c.name)])))
+  }
+  contextName(name: string): string {
+    return this.#cards.get(name)?.label ?? COMMON.find((c) => c.name === name)?.label ?? labelOf(name)
+  }
+  /** `daily`, without the days that are left out. */
+  typical(tag: string): Map<string, number> {
+    if (!this.away.size) return this.daily(tag)
+    let out = this.#typical.get(tag)
+    if (!out) this.#typical.set(tag, (out = new Map([...this.daily(tag)].filter(([d]) => !this.away.has(d)))))
     return out
   }
 

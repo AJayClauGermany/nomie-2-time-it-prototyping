@@ -2,6 +2,8 @@
   import { show } from '../core/insights'
   import { median } from '../core/stats'
   import { HOUR } from '../core/time'
+  import { covers } from '../core/contexts'
+  import { titleOf } from '../state/contexts'
   import { store } from '../state/store.svelte'
   import { barPath, dayName, dayTick } from './charts'
   import Plot, { hourTicks, niceTicks, type Col } from './Plot.svelte'
@@ -17,10 +19,12 @@
   const min = $derived(dots ? (t.min ?? 1) : Math.min(0, ...values.map((v) => v ?? 0)))
   const max = $derived(dots ? (t.max ?? 5) : Math.max(...values.map((v) => v ?? 0), isTime ? HOUR / 4 : 1) * 1.05)
   const ticks = $derived((isTime ? hourTicks(min, max, HOUR) : niceTicks(min, max)).map((v) => ({ v, text: isTime ? (v % HOUR ? `${Math.round(v / (HOUR / 60))}m` : `${v / HOUR}h`) : String(v) })))
+  const lasting = $derived(store.past.episodes.filter((e) => !e.brief))
+  const shade = $derived(list.map((d) => [...new Set(lasting.filter((e) => covers(e, d)).map((e) => titleOf(e.name)))].join(', ') || undefined))
   const cols = $derived<Col[]>(list.map((d, i) => ({ key: d, title: dayName(d), tick: dayTick(d), cells: [{ name: t.label, text: values[i] === undefined ? '–' : show(store.past, tag, values[i]) }] })))
 </script>
 
-<Plot {cols} domain={[min, max]} {ticks} label="{t.label} a day, last {days} days" note={mid === undefined ? '' : `┄ usual ${show(store.past, tag, mid)}`}>
+<Plot {cols} {shade} domain={[min, max]} {ticks} label="{t.label} a day, last {days} days" note={mid === undefined ? '' : `┄ usual ${show(store.past, tag, mid)}`}>
   {#snippet marks({ x, bar, y, w, on })}
     {#each values as v, i (list[i])}
       {#if v !== undefined}

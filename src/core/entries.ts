@@ -126,4 +126,4 @@ export function entriesOf(text: string, sorted: Sorted, world: World): Entry[] {
 }
 
 /** Whether someone has already sorted it. With trackers, lists or headings written out, there is nothing to guess, and a list cut into pieces is no list. */
-export const isWritten = (text: string) => /^[ \t]*(?:#{1,6} |[-*+>] |\d+[.)] |```)/m.test(text) || /\]\(|https?:\/\//.test(text) || tokens(text).some((t) => t.type === 'tracker')
+export const isWritten = (text: string) => /^[ \t]*(?:#{1,6} |[-*+>] |\d+[.)] |```)/m.test(text) || /\]\(|https?:\/\//.test(text) || tokens(text).some((t) => t.type === 'tracker' || (t.type === 'context' && !!t.raw))

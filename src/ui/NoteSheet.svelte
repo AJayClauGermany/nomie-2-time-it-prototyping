@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { settleContexts } from '../core/contexts'
   import { clock as clockText, MIN, minuteOf, offsetAt } from '../core/time'
   import Media from '../now/Media.svelte'
   import { forget } from '../state/actions'
@@ -23,7 +24,7 @@
     if (!note) return
     const ms = new Date(at).getTime()
     const moved = Number.isFinite(ms) && Math.abs(ms - note.at) >= MIN
-    const undo = store.step(() => store.put('note', id, { text: text === note.text ? text : spelled(text), ...(moved ? { at: ms, off: offsetAt(ms) } : {}) }))
+    const undo = store.step(() => store.put('note', id, { text: text === note.text ? text : settleContexts(spelled(text), store.ix.dayOf(moved ? ms : note.at)), ...(moved ? { at: ms, off: offsetAt(ms) } : {}) }))
     say('Changed', undo)
     ui.close()
   }

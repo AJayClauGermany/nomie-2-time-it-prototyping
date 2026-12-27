@@ -24,11 +24,11 @@ export const whenText = (ms: number) => {
 
 /** The token someone is writing at the caret, even before its bracket is closed. */
 export function writing(text: string, caret: number): Token | undefined {
-  const at = tokens(text).findLast((t) => t.type === 'tracker' && caret > t.from && caret <= t.to && t.raw !== undefined)
+  const at = tokens(text).findLast((t) => t.type !== 'person' && caret > t.from && caret <= t.to && t.raw !== undefined)
   if (at) return at
   const line = text.slice(text.lastIndexOf('\n', caret - 1) + 1, caret)
   const last = tokens(`${line})`).at(-1)
-  return last?.type === 'tracker' && last.to > line.length && last.raw !== undefined ? last : undefined
+  return last && last.type !== 'person' && last.to > line.length && last.raw !== undefined ? last : undefined
 }
 
 /** One value in words, if it means more than what stands there. */

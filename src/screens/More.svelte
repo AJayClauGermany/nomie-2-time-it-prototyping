@@ -3,6 +3,7 @@
   import Devices from '../more/Devices.svelte'
   import Alerts from '../more/Alerts.svelte'
   import Assistants from '../more/Assistants.svelte'
+  import Contexts from '../more/Contexts.svelte'
   import Data from '../more/Data.svelte'
   import Nomie from '../more/Nomie.svelte'
   import Nouns from '../more/Nouns.svelte'
@@ -17,6 +18,7 @@
     { id: 'alerts', name: 'Alerts', about: 'When a countdown is up or something runs too long', icon: 'bell', view: Alerts },
     { id: 'sorting', name: 'Just talk', about: 'Speak freely, and it is sorted on this device', icon: 'mic', view: Sorting },
     { id: 'nouns', name: 'People, places, things', about: 'A card for each @ in your notes', icon: 'people', view: Nouns },
+    { id: 'contexts', name: 'What is going on', about: 'Travelling, ill, exams: days that belong together', icon: 'days', view: Contexts },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
     { id: 'nomie', name: 'From Nomie', about: 'Bring your years with you, and try it first', icon: 'clock', view: Nomie },
     { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },

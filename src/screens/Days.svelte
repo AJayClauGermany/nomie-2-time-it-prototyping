@@ -11,6 +11,7 @@
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from '../ui/Icon.svelte'
+  import ContextStrip from '../ui/ContextStrip.svelte'
   import Stream from '../ui/Stream.svelte'
 
   const today = $derived(store.today)
@@ -47,6 +48,7 @@
   </div>
 </header>
 
+<ContextStrip {day} />
 {#if how === 'ribbon'}
   <Ribbon {day} />
 {:else if how === 'column'}

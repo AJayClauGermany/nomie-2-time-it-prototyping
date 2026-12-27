@@ -6,6 +6,8 @@
   import { lineOf } from '../core/tree'
   import { amount, neat, unitOf } from '../core/units'
   import { lengthOf, worth, yesNo } from '../core/worth'
+  import { COMMON } from '../core/contexts'
+  import { titleOf, whenWords } from '../state/contexts'
   import { faceOf } from '../state/nouns'
   import { store } from '../state/store.svelte'
   import { ui } from './ui.svelte'
@@ -53,9 +55,15 @@
   {#if links}<button type="button" class="tok person" onclick={() => ui.show({ kind: 'noun', name: t.name })}>{card ? `${faceOf(card)} ${card.label}` : text}</button>{:else}<span class="tok person">{text}</span>{/if}
 {/snippet}
 
+{#snippet context(t: Token)}
+  {const plain = $derived(!store.get('context', t.name) && !COMMON.some((c) => c.name === t.name))}
+  {const says = $derived(`${plain ? `+${t.name}` : titleOf(t.name)}${t.raw ? ` · ${whenWords(t.raw)}` : ''}`)}
+  {#if links}<button type="button" class="tok context" onclick={() => ui.show({ kind: 'context', name: t.name })}>{says}</button>{:else}<span class="tok context">{says}</span>{/if}
+{/snippet}
+
 {#snippet token(t: Token, text: string)}
   {#if t.type === 'person'}{@render noun(t, text)}
-  {:else if t.type === 'context'}<span class="tok context">{text}</span>
+  {:else if t.type === 'context'}{@render context(t)}
   {:else}
     {const s = $derived(shown(t))}
     <span class={['tok', { made: t.parts, odd: s.odd }]} style:--c="var(--{store.ix.def(t.name)?.colour ?? 'blue'})" title={s.odd ? 'Cannot be read as an amount, so it is not added up' : undefined}>{s.text}{#if s.also}{' '}<span class="also">({s.also})</span>{/if}{#if s.odd}{' '}<span aria-hidden="true">⚠</span><span class="sr">, not added up</span>{/if}{#if t.parts}<span class="in">{#each t.parts as p}{@render token(p, `${p.type === 'person' ? '@' : '+'}${p.name}`)}{/each}</span>{/if}</span>
@@ -77,6 +85,7 @@
     padding: 0;
     font-weight: 600;
   }
+  button.context,
   button.person {
     text-decoration: underline dotted;
     text-underline-offset: 3px;

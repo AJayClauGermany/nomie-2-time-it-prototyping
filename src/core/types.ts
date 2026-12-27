@@ -10,7 +10,7 @@ import type { Size } from './units'
  *
  * Values live in the text (`#mood(4)`), as they did in Nomie, so the data stays readable without the app.
  */
-export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun' | 'said'
+export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun' | 'said' | 'context'
 
 /** What a note does to its span. Without a mark it is simply something that happened during it. */
 export type Mark = 'start' | 'lap' | 'pause' | 'resume' | 'end'
@@ -206,6 +206,21 @@ export interface Noun {
   place?: Place
 }
 
+/** The card behind a +. When it was going on stands in the notes, see `contexts.ts`. */
+export interface Context {
+  id: string
+  /** Without the +. */
+  name: string
+  label: string
+  emoji?: string
+  /** Whatever is worth knowing, in Markdown. */
+  about?: string
+  /** Its days are no days like others, and are left out when looking for patterns. */
+  apart?: boolean
+  /** When someone last said that it still goes on, `YYYY-MM-DD`. */
+  still?: string
+}
+
 /** A direction for a season, after the Theme System: not a goal that can be failed. */
 export interface Theme {
   id: string
@@ -281,4 +296,5 @@ export interface Rows {
   setting: Setting
   noun: Noun
   said: Said
+  context: Context
 }

@@ -1,5 +1,6 @@
 import { newId } from '../core/id'
 import { lastAt, spellOut, whenOf } from '../core/brackets'
+import { settleContexts } from '../core/contexts'
 import { insideOf, token, tokens } from '../core/text'
 import { lengthOf } from '../core/worth'
 import { followerId, lengthOf as aimOf, life, reaches } from '../core/span'
@@ -109,9 +110,9 @@ export function togglePause(id: string) {
 export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | 'media' | 'place' | 'by' | 'more'>> & { at?: number; quiet?: boolean; /** Offers to say more about it afterwards. */ details?: (note: string) => void } = {}): string {
   const { at: given, quiet, details, ...fields } = more
   // A plugin may write only what it was allowed to by name, so nothing is added to what it wrote.
-  let rest = fields.by ? text.trim() : spellOut(text.trim(), world)
-  let first = ''
   let at = given ?? clock.now()
+  let rest = fields.by ? text.trim() : settleContexts(spellOut(text.trim(), world), store.ix.dayOf(at))
+  let first = ''
   let moved = false
   const undo = store.step(() => {
     const made: string[] = []

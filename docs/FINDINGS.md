@@ -125,7 +125,30 @@ Whatever people write should do. What it is taken for is shown while they write 
 - **A backup from Nomie is still read as Nomie reads it**, and every value accounted for. Only what Nomie could not read, such as `1,5`, or took for a sum, such as `3-5`, is read better, and listed as such
 - **What a plugin writes is not taken apart**, since it may only write to the trackers it was allowed to
 
-Not done: contexts that last for days, and other ways to add up, such as the latest weight or the pages since last time. A time of day is not moved when an old note is edited, only shown. Saying “the meeting ran from two to three” is still taken for a run by whoever tracks runs, so the ready-made set has a jog instead.
+Not done: other ways to add up, such as the latest weight or the pages since last time. A time of day is not moved when an old note is edited, only shown. Saying “the meeting ran from two to three” is still taken for a run by whoever tracks runs, so the ready-made set has a jog instead.
+
+## What is going on
+
+A tracker says what happened. A context, with a `+`, says what it happened in, and lasts for days. It is said once, and then belongs to everything logged on those days, without a word in any of those notes.
+
+| Written                                          | Means                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `+sick`                                          | That day                                                      |
+| `+travel(5 days)`, `+travel(2 weeks)`            | So many days, beginning with that one                         |
+| `+travel(until friday)`, `+travel(until 3 jan)`  | Until then                                                    |
+| `+travel(24 dec - 3 jan)`, `+travel(since monday)` | From when to when, whenever it is written                   |
+| `+travel(start)`, `+travel(end)`                 | Until further notice, and that it is over                     |
+| `+fair(9:00-17:00)`, `+travel(5h)`               | Hours of a day                                                |
+
+- **It stays in the notes, like values.** The stretches are worked out from them, so nothing new has to be kept in step, and `+holiday(3)` from Nomie means what it says. Dates in words are saved as dates, since “until Friday” means another day next week
+- **What was said last counts.** A week of holiday, and two days later “until Friday”, is until Friday. An end closes what goes on, and every kind of it: `+travel(end)` also ends `+travel.work`
+- **A mention is not a beginning.** `+friends` at dinner is about that day. It does not go on, and is not shown as if it did. Over before noon: that day is no longer one of them
+- **Nobody has to remember to end it.** After a week, or longer than it usually lasts, Now asks once. Each “still going on” makes it wait twice as long
+- **It is compared with all other days**, each tracker by itself: “On days with ‘Holiday’, stress averages 1 rather than 4.5.” This is corrected for how many were tried, for weekends, and for days in a row being alike. Once is called a first impression, however clear it looks. Things only ever logged together with it are left out
+- **Days like no others** can be left out of everything typical, such as those spent ill in bed. Only if someone says so, for each context. They stay in the charts and totals, with a grey band behind them, and are still compared
+- **Changing the days changes the notes.** The first one says from when to when, and the others no longer contradict it
+
+Not done: reminders and questions that keep quiet on holiday, contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
 
 ## Coming from Nomie
 

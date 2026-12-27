@@ -24,6 +24,7 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | Now → **Arrange**     | Tabs, each with its time of day if you like. Groups, sizes, order                 |
 | A running timer → the corners | Zen: only the time. The gear in it chooses what else is there              |
 | `@office` in a note   | A card for people, places and things. All of them are under **More**               |
+| Now → **+** under the date | What is going on for days: `+travel(until friday)`, `+sick(start)`. It shows in charts, and what was different then |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |

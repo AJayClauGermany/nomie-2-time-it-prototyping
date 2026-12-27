@@ -18,6 +18,8 @@
   import { models } from '../platform/models.svelte'
   import { sorter } from '../state/said.svelte'
   import { answerOf, withUnit } from '../state/asks.svelte'
+  import { contexts, contextOf, lengths, readingOf, signOf } from '../state/contexts'
+  import { contextToken } from '../core/contexts'
   import { kindsOf } from '../state/log'
   import { reading, writing } from '../state/reading'
   import { editNoun, faceOf, nounOf, nouns } from '../state/nouns'
@@ -86,9 +88,24 @@
     // Under one tag there is one answer. For another, the tag can be written again.
     return t && tr ? { token: t, tracker: tr.many ? { ...tr, many: false } : tr } : undefined
   })
+  /** The caret is in or right behind a context: for how long? */
+  let named = $state<string[]>([])
+  const lasting = $derived.by(() => {
+    const t = flat(tokens(text)).findLast((t) => t.type === 'context' && caret > t.from && caret <= t.to && !t.parts)
+    return t && (t.raw || named.includes(t.name) || contexts().some((c) => c.name === t.name)) ? t : undefined
+  })
+  function setLength(raw: string) {
+    if (!lasting) return
+    ours = true
+    const next = contextToken(lasting.name, raw)
+    const { from, to } = lasting
+    text = text.slice(0, from) + next + text.slice(to)
+    caret = from + next.length
+  }
   /** What the bracket at the caret is taken for, also for what has no control here. */
   const says = $derived.by(() => {
     const t = writing(text, caret)
+    if (t?.type === 'context') return readingOf(t)
     const r = t && reading(t, store.tracker(t.name))
     return r && { ...r, text: `${store.tracker(t.name).label}: ${t.raw} ${r.text}` }
   })
@@ -114,8 +131,11 @@
       if (fresh && !list.some((x) => x.noun.name === clean)) out.push({ key: `+${clean}`, name: `New: ${faceOf(nounOf(clean))} ${clean}`, put: clean, make: true })
       return out
     }
-    const known = store.ix.contexts
-    return [...known.keys()].filter((n) => n.includes(w)).sort((a, b) => known.get(b)!.length - known.get(a)!.length).slice(0, 6).map((n) => ({ key: n, name: n, put: n, make: false }))
+    if (lasting?.name === w) return []
+    const list = contexts().filter((c) => c.name.includes(w) || contextOf(c.name).label.toLowerCase().includes(w))
+    const out = list.slice(0, 7).map(({ name }) => ({ key: name, name: `${signOf(contextOf(name))} ${name.includes('.') ? `${contextOf(name.split('.')[0]).label} › ` : ''}${contextOf(name).label}`, put: name, make: false }))
+    if (fresh && !list.some((c) => c.name === clean)) out.push({ key: `+${clean}`, name: `New: ${clean}`, put: clean, make: true })
+    return out
   })
   /** Save first, sort later. In the diary of a stopwatch, everything belongs to that one already. */
   const later = $derived(lab.pick('said') === 'after' && !target)
@@ -125,6 +145,7 @@
     if (!typing) return
     const from = caret - typing[2].length
     if (o.make && typing[1] === '@') editNoun(o.put, {})
+    else if (typing[1] === '+') named.push(o.put)
     else if (o.make && store.ix.def(o.put)) setUp(o.put)
     else if (o.make) store.put('tracker', o.put, { tag: o.put, label: labelOf(o.put), emoji: '•', colour: 'blue', type: 'tick' })
     const rest = text.slice(caret)
@@ -243,6 +264,11 @@
     <div class="scroll opts" role="listbox" aria-label="Suggestions">
       {#each options as o, i (o.key)}<button type="button" class={['chip', { on: i === Math.min(pick, options.length - 1) && !!typing?.[2] }]} role="option" aria-selected={i === pick} onpointerdown={(e) => e.preventDefault()} onclick={() => put(o)}>{o.name}</button>{/each}
     </div>
+  {:else if lasting}
+    <div class="scroll opts" role="group" aria-label="How long">
+      {#each lengths(lasting.name) as l (l.raw)}<button type="button" class="chip" aria-pressed={(lasting.raw ?? '') === l.raw} onpointerdown={(e) => e.preventDefault()} onclick={() => setLength(l.raw)}>{l.name}</button>{/each}
+      <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength(`until ${e.currentTarget.value}`)} /></label>
+    </div>
   {:else if under}
     {const View = $derived(controlFor(under.tracker).view)}
     <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
@@ -348,6 +374,17 @@
   }
   .found {
     background: color-mix(in oklab, var(--accent) 14%, var(--card));
+  }
+  .until {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+  }
+  .until input {
+    min-height: 36px;
+    padding: 4px 8px;
+    width: auto;
   }
   .warn {
     color: var(--warn);
