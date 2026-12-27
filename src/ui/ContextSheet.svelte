@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Places from '../charts/Places.svelte'
   import { isOf, whenText } from '../core/contexts'
   import { compare, findDuring, middle, series } from '../core/insights'
   import { daysBetween } from '../core/time'
@@ -93,6 +94,8 @@
       <p class="small dim">A typical day of the last months. {table.some((r) => r.q < 0.1) ? 'Bold: more than chance would explain.' : 'Nothing here is more than chance would explain.'}</p>
     </section>
   {/if}
+
+  <Places ix={store.ix} {name} title />
 
   <ContextNow {c} />
 

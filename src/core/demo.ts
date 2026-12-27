@@ -11,6 +11,7 @@ import { token } from './text'
  * - planted: workouts slow down over their sets; energy rises during a workout
  * - planted: weekends mean longer nights
  * - planted: a week of holiday lowers stress by about 3
+ * - planted: two more coffees a day in Rome
  * - nothing: `vitamin` is a coin toss and must never show up as connected. Neither should the days with visitors
  */
 export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, 'id'>[]; spans: (Omit<Span, 'id'> & { notes: Omit<Note, 'id' | 'span'>[] })[] } {
@@ -34,7 +35,7 @@ export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, '
     const weekend = wd === 0 || wd === 6
     const rest = wd === 6 || wd === 0
     const holiday = i % 42 >= 14 && i % 42 <= 20
-    if (i % 42 === 20) say(start + 9 * HOUR, `Finally +holiday(7 days ${i % 84 === 20 ? 'to @niagara_falls' : 'at @grandma'})`)
+    if (i % 42 === 20) say(start + 9 * HOUR, `Finally +holiday(7 days ${i % 84 === 20 ? 'to @niagara_falls' : 'in @rome with @grandma'})`)
     if (i % 30 === 2) say(start + 17 * HOUR, 'The house is full +visitors(3 days with @mom and @dad)')
 
     // The night that ends on this day.
@@ -57,6 +58,7 @@ export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, '
 
     const cups = Math.max(0, Math.round(1.6 + gauss() * 0.7))
     for (let k = 0; k < cups; k++) say(start + (8 + k * 2 + random()) * HOUR, '#coffee')
+    if (i % 84 >= 56 && i % 84 <= 62) for (const h of [10.4, 13.2]) say(start + h * HOUR, '#coffee')
     lateCoffee = random() < 0.35
     if (lateCoffee) say(start + (14.6 + random() * 2.5) * HOUR, '#coffee(1) #late_coffee')
 

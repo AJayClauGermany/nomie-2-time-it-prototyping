@@ -25,7 +25,7 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | A running timer → the corners | Zen: only the time. The gear in it chooses what else is there              |
 | `@office` in a note   | A card for people, places and things. All of them are under **More**               |
 | Add → **Things you read off** | `#body_weight(71.2)`, where the last one counts. `#odometer(12034)`, where the difference does |
-| Now → **+** under the date | What is going on for days: `+travel(until friday)`, `+travel(to Niagara Falls, 5 days)`. It shows in charts, and what was different then. Tap it for its places and people, and for what it puts away on Now |
+| Now → **+** under the date | What is going on for days: `+travel(until friday)`, `+travel(to Niagara Falls, 5 days)`. It shows in charts, and what was different then. Tap it for its places and people, how one place compares with another, and for what it puts away on Now |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |

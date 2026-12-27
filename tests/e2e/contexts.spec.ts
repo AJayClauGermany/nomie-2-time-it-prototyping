@@ -198,3 +198,21 @@ test('makes room on Now while it goes on', async ({ page }) => {
   await expect(tabs.getByRole('button', { name: 'Now' })).toHaveAttribute('aria-pressed', 'true')
   await expect(water).toBeVisible()
 })
+
+test('places are compared with each other', async ({ page }) => {
+  await atTime(page)
+  await madeUp(page, 120)
+  await open(page, 'more/contexts')
+  await button(page, /^Holiday (?!starts)/).click()
+  const part = sheet(page).locator('section', { hasText: 'Place by place' })
+  await part.getByLabel('Compare').selectOption({ label: 'coffee' })
+  // The most first.
+  await expect(part.getByRole('button').first()).toContainText('Rome')
+  await expect(part.getByRole('button').first()).toContainText('7 days')
+  await expect(part.getByRole('button').nth(1)).toContainText('14 days')
+  await expect(part.getByRole('button').first().locator('circle')).toHaveCount(7)
+  await part.getByRole('button', { name: /Rome/ }).click()
+  await expect(sheet(page).getByRole('heading', { name: 'Place by place' })).toBeVisible()
+  await expect(sheet(page).locator('[aria-current]')).toContainText('Rome')
+  expect(await sheet(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+})

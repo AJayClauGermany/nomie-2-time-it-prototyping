@@ -172,7 +172,18 @@ A tracker says what happened. A context, with a `+`, says what it happened in, a
 - **It can keep reminders quiet.** Those about something that is put away are quiet anyway. Countdowns, and an alarm someone set, still ring
 - **Changing the days changes the notes.** The first one says from when to when, and the others no longer contradict it
 
-Not done: comparing one place with another (“in Rome” against “in Paris”), contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
+### One place against another
+
+“In Rome, coffee averages 3.9 rather than 1.7 in Niagara Falls.” The card of a context, and that of each place, also shows them one below the other: a dot for each day, for whatever is tracked.
+
+- **Places are compared with each other**, not with being at home. Otherwise whatever comes with any journey would be said about each place. What is usual otherwise is drawn as a line
+- **A trip and a holiday are the same here**, so Paris on a trip can be compared with Rome on holiday. Being ill at home is not
+- **A night belongs to where it began.** It counts for the day of waking up, so the night before leaving would otherwise be the first one in Rome
+- **One visit is a first impression**, since it was also one week, with its weather and its company. Both places need two visits before it is called likely
+- **Neighbouring days are taken to be alike**, even if so few days cannot show it. In simulations, treating them as separate evidence found differences that were not there in up to a third of cases. The price is that a real difference is often only seen in the dots until the second visit
+- **The cards look at all years, the sentences at the last six months**, like all others
+
+Not done: comparing people in the same way, places nested in others (`@italy.rome` does not count for `@italy`), contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
 
 ## Coming from Nomie
 

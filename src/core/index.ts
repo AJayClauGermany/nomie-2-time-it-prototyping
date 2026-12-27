@@ -49,7 +49,7 @@ export class Index {
   /** The same, as it was written. */
   mentions: Mention[] = []
   readonly #cards: Map<string, Card>
-  readonly #nouns: Map<string, Noun['what']>
+  readonly #nouns: Map<string, Pick<Noun, 'what'> & Partial<Pick<Noun, 'label'>>>
   readonly #places = new Map<string, boolean>()
   #away: Set<string> | undefined
   #typical = new Map<string, Map<string, number>>()
@@ -78,11 +78,11 @@ export class Index {
     readonly dayStart = 4,
     readonly bySleep = false,
     /** `before` holds everything that ended before the first of these, already worked out. */
-    more: { calendar?: Days; before?: Index; /** Contexts from before the first of these, which may still go on. */ mentions?: Mention[]; /** The cards behind contexts. */ cards?: Card[]; /** What stands behind an @, where someone said so. */ nouns?: Pick<Noun, 'name' | 'what'>[]; /** Takes numbers as they stand, whatever their unit, to compare them with another app. */ asWritten?: boolean } = {},
+    more: { calendar?: Days; before?: Index; /** Contexts from before the first of these, which may still go on. */ mentions?: Mention[]; /** The cards behind contexts. */ cards?: Card[]; /** What stands behind an @, where someone said so. */ nouns?: (Pick<Noun, 'name' | 'what'> & Partial<Pick<Noun, 'label'>>)[]; /** Takes numbers as they stand, whatever their unit, to compare them with another app. */ asWritten?: boolean } = {},
   ) {
     this.#asWritten = !!more.asWritten
     this.#cards = new Map(more.cards?.map((c) => [c.name, c]))
-    this.#nouns = new Map(more.nouns?.map((n) => [n.name, n.what]))
+    this.#nouns = new Map(more.nouns?.map((n) => [n.name, n]))
     this.calendar = more.calendar ?? new Days(dayStart, bySleep ? spans.filter((s) => s.tag === 'sleep') : undefined, now)
     const { before } = more
     this.#units = new Map(before ? before.#units : [])
@@ -274,7 +274,7 @@ export class Index {
   }
   isPlace(name: string): boolean {
     let is = this.#places.get(name)
-    if (is === undefined) this.#places.set(name, (is = (this.#nouns.get(name) ?? guess(name, (this.people.get(name) ?? []).slice(-20).map((s) => s.note!.text))) === 'place'))
+    if (is === undefined) this.#places.set(name, (is = (this.#nouns.get(name)?.what ?? guess(name, (this.people.get(name) ?? []).slice(-20).map((s) => s.note!.text))) === 'place'))
     return is
   }
   /** The cards behind what goes on at a moment. For a kind of something, also those of the more general, after its own. */
@@ -299,6 +299,13 @@ export class Index {
   /** Days that say nothing about the others, such as those spent ill in bed, if someone said so. */
   get away(): Set<string> {
     return (this.#away ??= new Set([...this.#cards.values()].filter((c) => c.apart).flatMap((c) => [...this.during(c.name)])))
+  }
+  /** The same, but for contexts that are left out for another reason than `own`. */
+  awayBut(own: (name: string) => boolean): Set<string> {
+    return new Set([...this.#cards.values()].filter((c) => c.apart && !own(c.name)).flatMap((c) => [...this.during(c.name)]))
+  }
+  nounName(name: string): string {
+    return this.#nouns.get(name)?.label ?? labelOf(name)
   }
   contextName(name: string): string {
     return this.#cards.get(name)?.label ?? COMMON.find((c) => c.name === name)?.label ?? labelOf(name)
