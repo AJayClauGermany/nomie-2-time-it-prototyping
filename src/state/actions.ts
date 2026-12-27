@@ -2,7 +2,7 @@ import { newId } from '../core/id'
 import { tokens } from '../core/text'
 import { followerId, lengthOf, life, reaches } from '../core/span'
 import { DAY, MIN, offsetAt, dayBegins, dayOf } from '../core/time'
-import type { Mark, Note, Span } from '../core/types'
+import type { Kind, Mark, Note, Span } from '../core/types'
 import { clock } from './clock.svelte'
 import { store } from './store.svelte'
 import { say } from './toast.svelte'
@@ -139,10 +139,17 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
   return first
 }
 
+/** `note:abc` as the store wants it. */
+export const rowOf = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as Kind, id: key.slice(key.indexOf(':') + 1) })
+
 export function forget(kind: 'note' | 'span', id: string) {
+  const from = store.get(kind, id)?.said
   const undo = store.step(() => {
     if (kind === 'span') for (const n of store.ix.bySpan.get(id) ?? []) store.remove('note', n.id)
     store.remove(kind, id)
+    // What was said goes with the last thing that was made from it, so nothing deleted stays behind unseen.
+    const said = from && store.get('said', from)
+    if (said && !said.made?.some((k) => store.get(rowOf(k).kind, rowOf(k).id))) store.remove('said', said.id)
   })
   say('Deleted', undo)
 }

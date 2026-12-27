@@ -5,6 +5,7 @@
   import type { Tile as TileRow } from '../core/types'
   import { lab } from '../lab/experiments.svelte'
   import Composer from '../now/Composer.svelte'
+  import Sorted from '../now/Sorted.svelte'
   import Tile from '../now/Tile.svelte'
   import TimerTile from '../now/TimerTile.svelte'
   import { forget, start, stop, write } from '../state/actions'
@@ -133,6 +134,8 @@
     {/each}
   </section>
 {/if}
+
+<Sorted />
 
 {#if layout === 'focus' && focus}
   <TimerTile tracker={store.tracker(focus)} big />

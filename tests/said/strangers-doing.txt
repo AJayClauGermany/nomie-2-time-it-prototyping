@@ -1,0 +1,243 @@
+# 6089185
+I think we had a very good year.
+
+# 2293479
+I ate last night's leftovers for lunch.
+= ate lunch
+
+# 7226149
+I felt that was too good a chance to miss.
+
+# 12769986
+I feel like Tom is getting better.
+
+# 248495
+We had to put off the meeting.
+
+# 266711
+After I had done my homework, I went to bed.
+
+# 10908453
+Here we got black bread and water for the horses, and Seltzer water with wine for ourselves.
+~ water
+~ bread
+
+# 512177
+We had a heavy rainfall last night.
+
+# 6666088
+I had breakfast by myself.
+= ate breakfast
+
+# 11880210
+We spent the night studying.
+
+# 255847
+I had a dream about you last night.
+= dream
+
+# 10458730
+I walked around for ages trying to pick a good restaurant to visit, but in the end I just ended up going home and cooking for myself.
+= walked 1
+~ mood
+
+# 3204045
+You never told me we had a meeting today.
+
+# 244759
+We had a heavy rain last night.
+
+# 324018
+I had a glimpse of a UFO in the night sky.
+
+# 8415677
+I ate more than I should've at last night's party.
+
+# 8031067
+I took my glasses off.
+
+# 263103
+We took lunch at noon.
+= ate lunch @12:00
+
+# 3779917
+Today I had some kipper for breakfast.
+= ate breakfast
+
+# 402403
+After we had finished that, we ate lunch.
+= ate lunch
+
+# 11175771
+I had breakfast on my balcony.
+= ate breakfast
+
+# 8213151
+I feel that this is a good point.
+
+# 256275
+We had to walk all the way to the station.
+= walked 1
+
+# 11593314
+I got ready to sleep.
+
+# 1459075
+Since I had a slight fever, I stayed in bed.
+
+# 3310158
+We've only got an hour.
+
+# 12377020
+I had to wait for over three hours.
+
+# 12318268
+I feel pretty good this morning.
+= mood 4|5
+
+# 257496
+I got terrible grades this term.
+
+# 11795665
+I feel a little better.
+= mood 4|3
+
+# 11926967
+I got up this morning having not slept a wink all night.
+~ sleep
+
+# 7340606
+In the mean time we drank much salt water.
+~ water
+
+# 248680
+We took advantage of the good weather to play tennis.
+
+# 3310105
+We've got thirty minutes.
+
+# 248193
+We had a good time playing chess.
+~ mood
+
+# 11325160
+We took our lunch and sat down on the bank of the river.
+~ ate
+
+# 1830511
+We ate way too much last night.
+
+# 5454851
+We had a good time there.
+~ mood
+
+# 8075286
+We ate lunch at about noon.
+= ate lunch @12:00
+
+# 2086167
+Today I feel much better.
+= mood 4|5
+
+# 11029176
+Today is a beautiful sunny day and I feel great.
+= mood 5
+
+# 1263587
+I woke up three times during the night.
+= woke 3
+
+# 11668762
+I got out of bed with great effort.
+
+# 5752300
+We had a good season.
+
+# 11484161
+I feel a great bond with him.
+
+# 13707268
+When I wake up early, I feel like my studying goes better.
+
+# 2515303
+We ate dinner at a restaurant.
+= ate dinner
+
+# 844678
+Last Friday I ate dinner with my girlfriend in a restaurant.
+~ ate
+
+# 11879194
+We spent the night working.
+
+# 11675061
+I've had a terrible cough for a week now.
+
+# 12526925
+The reason I got a bad mark is that I didn't revise.
+
+# 2643334
+Tom and I ate lunch together.
+= ate lunch
+
+# 6784285
+I just had a cup of coffee.
+= coffee 1
+
+# 666381
+I ate breakfast quickly so I would be in time for the first bus.
+= ate breakfast
+
+# 11134677
+We had an extra hour in bed.
+
+# 257837
+I had a funny dream last night.
+= dream
+
+# 11578038
+I took good care of it, but it died anyway.
+
+# 256562
+I had an awful time at the conference.
+~ mood
+
+# 12282117
+Whenever the burden of life gets heavy, I feel like to sleep in the bosom of art.
+
+# 3041189
+I had a terrible education. I attended a school for emotionally disturbed teachers.
+
+# 10153866
+I feel bad for saying that.
+
+# 13676624
+I slept through the night.
+~ sleep
+~ rested
+
+# 10776938
+I've got to make breakfast for her.
+! make breakfast for her
+
+# 8282126
+I got this car for a good price.
+
+# 5849994
+I only got home half an hour ago.
+
+# 9337333
+I had a hunch something bad was about to happen.
+
+# 9000880
+I had better arrange it myself.
+
+# 6664758
+I told Tom I felt like taking a walk.
+
+# 5680762
+We dreamed of Santa Claus, or if we awoke in the night, we listened for the jingling of his sleigh-bells.
+~ dream
+
+# 3915785
+We just got him to go to sleep.

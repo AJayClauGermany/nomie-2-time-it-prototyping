@@ -1,0 +1,196 @@
+okay so um I slept like seven hours last night woke up feeling pretty rested had two coffees before noon and then I went for a walk with Sam at lunch
+= sleep 7h
+= rested 4|5
+= coffee 2
+= walked 1
+~ ate
+
+Went to bed at eleven thirty and got up at quarter to seven. Really vivid dream about missing a train.
+= sleep 7:15 @23:30
+= dream
+
+stress was through the roof today maybe an eight out of ten I had back to back meetings for three hours and barely got an hour of focus work in
+= stress 8
+= meetings 3h
+= focus 1h
+
+at 08:10
+morning just got up I think I slept around six and a half hours still pretty drained first coffee of the day is happening right now
+= sleep 6:30
+= rested 1|2
+= coffee 1
+
+hit the gym this morning leg day forty five minutes effort was like a nine energy afterwards was great though
+= workout 45m
+= plan legs
+= effort 9
+= energy 5|4
+
+Didn't drink any coffee today which is a first. Had about six glasses of water. Mood is good.
+= water 6
+= mood 4
+
+so Tom had like four espressos and I just had the one and I still feel wired
+= coffee 1
+
+I need to remember to call the dentist tomorrow and also buy milk. Oh and I had a sandwich for lunch.
+! call the dentist
+! buy milk
+= sandwich 1
+= ate lunch
+
+had a cappuccino at nine and another one around three in the afternoon
+= coffee 1 @09:00
+= coffee 1 @15:00
+
+I should really drink more water and I should go to bed earlier
+
+skipped breakfast had a big lunch around one and then just a snack for dinner basically
+= ate lunch @13:00
+~ ate
+
+woke up twice during the night once around two and then again at like five so I'm exhausted
+= woke 2
+= rested 1|2
+~ woke
+
+worked on the report from nine to eleven thirty really focused no interruptions
+= focus 2:30 @09:00
+
+um today was kind of meh honestly not bad not great just average
+= mood 3
+
+email took forever this morning like an hour and twenty minutes of just admin stuff
+= admin 1:20
+
+I did three sets of ten reps on the bench at sixty kilos and it felt pretty easy
+= reps 10|30
+= weight 60
+= effort 2|3|1|4
+
+feeling anxious about the presentation on Thursday stress is maybe a six no wait more like a seven
+= stress 7
+
+drank a bottle of water after my run and two more glasses with dinner
+= water 2|3
+= ate dinner
+~ water
+
+I went to sleep at one a.m. because I was on my phone in bed again and got up at eight
+= sleep 7h @01:00
+= screen 1
+
+This is just a thought but maybe the app could group trackers by time of day, that would be neat
+
+had lunch with mom at the new Thai place she seems a lot better she's off the medication now
+= ate lunch
+
+took a twenty minute break in the afternoon and walked around the block
+= break 20m
+= walked 1
+
+did four pomodoros this morning and they went really well
+= round 4|?
+= went_well 5|4
+
+no walk today because it was raining all day so I stayed in and felt a bit low
+= walked 0
+= mood 2
+
+yesterday I had way too much coffee like five cups and then I couldn't sleep until three
+= coffee 5
+~ sleep
+
+just finished a workout it was fifty minutes mostly push I'm totally wiped energy is at like one
+= workout 50m
+= plan push
+= energy 1
+~ effort
+
+dinner was a grilled cheese sandwich and a bag of cool ranch doritos not my proudest moment
+= ate dinner
+= sandwich 1
+= chips.doritos.cool_ranch 1
+~ cheese
+
+meeting with the design team ran from two to three fifteen and it went badly
+= meetings 1:15 @14:00
+= went_well 1|2
+
+I dreamt that I could fly over the city and then woke up at four in the morning and couldn't fall back asleep
+= dream
+= woke 1 @04:00
+
+Remind me to send Julia the photos. Also mood today four out of five.
+! send Julia the photos
+= mood 4
+
+slept terribly maybe four hours total so I had three coffees and by the afternoon my stress was insane
+= sleep 4h
+= coffee 3
+= stress 9|10|8
+~ rested
+
+feeling really great today got lots of sun walked to work and had a nice long lunch break with friends
+= mood 5
+= walked 1
+= ate lunch
+~ break
+
+I'm thinking about whether I should quit coffee completely what do you think
+
+half an hour of email then two hours deep work on the prototype then half an hour break
+= admin 30m
+= focus 2h
+= break 30m
+
+had some chips while watching TV and a glass of water before bed
+= chips 1
+= water 1
+
+my sister slept nine hours and I only got five so not fair
+= sleep 5h
+
+energy is low today like a two and I'm not really stressed at all just tired
+= energy 2
+= stress 0|1|2
+~ rested
+
+at 13:20
+quick one had an espresso just now after eating a tomato and cheese sandwich
+= coffee 1
+= sandwich 1
+~ tomato
+~ cheese
+~ ate
+
+the workout yesterday wrecked me today I only managed fifteen minutes and quit
+= workout 15m
+~ effort
+
+so I had breakfast at seven thirty got into deep work by eight and kept going until ten and then a meeting for thirty minutes
+= ate breakfast @07:30
+= focus 2h @08:00
+= meetings 30m
+
+I feel fine a little stressed maybe but nothing major drank plenty of water I think five glasses
+= mood 3|4
+= stress 2|3
+= water 5
+
+don't forget to renew the car insurance by Friday and I have to pick up the package from the post office
+! renew the car insurance
+! pick up the package
+
+I was going to go for a walk but then I didn't and I just sat there scrolling
+= walked 0
+
+slept from ten to six which is eight hours felt amazing in the morning
+= sleep 8h @22:00
+= rested 5
+~ mood
+
+milk was a hundred ml in the coffee this morning and the grounds were eighteen grams
+= milk 100
+= grounds 18
+= coffee 1

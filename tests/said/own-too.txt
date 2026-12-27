@@ -1,0 +1,89 @@
+smoked two cigarettes on the balcony
+= smoking 2
+
+weeded the flower beds and watered the tomatoes for an hour
+= gardening 1h
+
+my lower back is really stiff again
+= back_pain
+
+played Zelda for two hours last night oops
+= games 2h
+
+half an hour of Duolingo on the train
+= spanish 30m
+
+ate a whole bar of chocolate
+= sweets
+
+made a curry from scratch
+= cooking
+
+took Rex out twice around the block
+= dog 2
+
+scrolled Instagram for forty minutes
+= social 40m
+
+drove to the office took fifty minutes because of traffic
+= commute 50m
+
+feeling queasy after lunch
+= nausea
+
+I'm grateful for the sun and for my friends
+= gratitude
+
+had a cigarette after dinner
+= smoking 1
+
+planted some basil and trimmed the hedge
+= gardening
+
+two scoops of ice cream
+= sweets
+
+practised verb conjugations with my tutor for forty five minutes
+= spanish 45m
+
+walked the puppy before breakfast
+= dog
+
+pain in my spine from sitting all day
+= back_pain
+
+baked bread this afternoon
+= cooking
+
+stuck on the subway for thirty minutes
+= commute 30m
+
+wasted an hour on TikTok
+= social 1h
+
+stomach was upset and I nearly threw up
+= nausea
+
+an hour of Mario Kart with the kids
+= games 1h
+
+thankful that mom is doing better
+= gratitude
+
+three cookies with my tea
+= sweets 3
+
+put on moisturiser and sunscreen
+= skincare
+
+washed my face and used the serum
+= skincare
+
+roasted some vegetables for dinner
+= cooking
+
+the bus ride home was twenty five minutes
+= commute 25m
+
+had a smoke with Jonas outside
+= smoking

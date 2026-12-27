@@ -1,7 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { offsetAt } from '../core/time'
-  import { MIN } from '../core/time'
+  import { clock as clockText, MIN, minuteOf, offsetAt } from '../core/time'
   import Media from '../now/Media.svelte'
   import { forget } from '../state/actions'
   import { tokens } from '../core/text'
@@ -48,6 +47,7 @@
         <button type="button" class="chip" role="radio" aria-checked={!note.span} onclick={() => store.put('note', id, { span: undefined })}>On its own</button>
       </div>
     {/if}
+    {#if note.said && store.get('said', note.said)}<button type="button" class="button small quiet from" onclick={() => ui.show({ kind: 'said', id: note.said! })}>From what you said at {clockText(minuteOf(store.get('said', note.said)!.at), store.settings.hour12)} <Icon name="right" size={16} /></button>{/if}
     {#if note.place}<p class="small dim">📍 {note.place.name ?? `${note.place.lat}, ${note.place.lng}`} <button type="button" class="button small quiet" onclick={() => store.put('note', id, { place: undefined })}>Remove place</button></p>{/if}
     <div class="row spread">
       <button type="button" class="button danger" onclick={() => (ui.close(), forget('note', id))}><Icon name="trash" size={18} /> Delete</button>
@@ -57,6 +57,9 @@
 {/if}
 
 <style>
+  .from {
+    justify-self: start;
+  }
   .preview {
     padding: 10px 12px;
     border-radius: 10px;

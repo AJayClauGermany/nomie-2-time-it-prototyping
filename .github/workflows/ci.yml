@@ -14,7 +14,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The small models are not in the repository. They are made once, and again only if the script changes.
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - id: made
+        uses: actions/cache@v6
+        with:
+          path: public/models
+          key: models-${{ hashFiles('scripts/models.py', 'scripts/requirements.txt') }}
+      - if: steps.made.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v7
+        with: { python-version: '3.13' }
+      - if: steps.made.outputs.cache-hit != 'true'
+        run: pip install -r scripts/requirements.txt && python scripts/models.py
+
   check:
+    needs: models
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -24,11 +42,17 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - uses: actions/cache/restore@v6
+        with:
+          path: public/models
+          key: models-${{ hashFiles('scripts/models.py', 'scripts/requirements.txt') }}
+          fail-on-cache-miss: true
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
 
   browser:
+    needs: models
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -40,11 +64,17 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - uses: actions/cache/restore@v6
+        with:
+          path: public/models
+          key: models-${{ hashFiles('scripts/models.py', 'scripts/requirements.txt') }}
+          fail-on-cache-miss: true
       - run: npm run build
       - run: npx playwright test --shard ${{ matrix.shard }}/2
 
   # The engine behind Tauri on Linux, and the closest to Safari that runs here.
   webkit:
+    needs: models
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,6 +87,11 @@ jobs:
           driver=$(apt-cache show webkitgtk-webdriver >/dev/null 2>&1 && echo webkitgtk-webdriver || echo webkit2gtk-driver)
           sudo apt-get install -yq "$driver" libwebkit2gtk-4.1-0 xvfb fonts-noto-color-emoji
       - run: npm ci
+      - uses: actions/cache/restore@v6
+        with:
+          path: public/models
+          key: models-${{ hashFiles('scripts/models.py', 'scripts/requirements.txt') }}
+          fail-on-cache-miss: true
       - run: npm run build
       - run: npm run e2e:webkit
 

@@ -18,7 +18,9 @@
 
 <div class="at" role="status" aria-live="polite" popover="manual" bind:this={el}>
   {#if toast.text}
-    <div class="toast row">
+    <!-- Pressing one of its buttons must not take the focus from the note: the toast would move, and the finger miss it. -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="toast row" onmousedown={(e) => e.preventDefault()}>
       <span class="grow">{toast.text}</span>
       {#if toast.more}<button type="button" onclick={act}>{toast.more.name}</button>{/if}
       {#if toast.undo}<button type="button" onclick={() => (toast.undo?.(), toast.hide())}>Undo</button>{/if}
