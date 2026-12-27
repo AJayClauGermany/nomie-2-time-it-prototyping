@@ -85,6 +85,11 @@
     padding: 0;
     font-weight: 600;
   }
+  /* With its dates, it can be longer than a phone is wide. */
+  .context {
+    white-space: normal;
+    text-align: left;
+  }
   button.context,
   button.person {
     text-decoration: underline dotted;

@@ -115,3 +115,17 @@ test('is compared with the other days, which can be told apart in the charts', a
   // Still compared, no longer typical.
   await expect(found).toBeVisible()
 })
+
+test('a long one wraps on a narrow phone instead of making the page wider', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await start(page)
+  const width = () => page.evaluate(() => document.documentElement.scrollWidth)
+  await note(page).fill('+moving_to_another_city(2026-05-10 to 2026-05-20)')
+  expect(await width()).toBe(320)
+  await button(page, 'Save').click()
+  await expect(list(page)).toContainText('Sun 10 May to Wed 20 May')
+  expect(await width()).toBe(320)
+  await strip(page).getByRole('button', { name: /Moving/ }).click()
+  await button(page, 'Close').click()
+  await expect(sheet(page)).toBeHidden()
+})

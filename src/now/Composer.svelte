@@ -317,6 +317,8 @@
 <style>
   .composer {
     display: grid;
+    /* The field grows with its text. A long word, such as an address, must not make the page wider. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     min-width: 0;
   }
@@ -332,6 +334,7 @@
     border-color: var(--accent);
   }
   textarea {
+    min-width: 0;
     border: 0;
     background: none;
     outline: 0;
