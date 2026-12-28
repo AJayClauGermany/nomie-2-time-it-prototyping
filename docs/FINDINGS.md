@@ -103,6 +103,118 @@ Everything still lives in the text of the note, so none of this needed a new kin
 
 Not done: a database of food, recipes with a name of their own, and units inside formulas.
 
+## What goes in the brackets
+
+Whatever people write should do. What it is taken for is shown while they write it, so the reading can be bold.
+
+| Written                                     | Means                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `#pressure(120/80)`                         | Two values, in the order of the card                                           |
+| `#jog(5km 28:00)`, `#jog(28:00 5km)`        | 28 minutes, and a distance of 5 km. The unit says which is which               |
+| `#lift(3x8 40kg)`                           | 3 sets, 24 reps, 40 kg                                                         |
+| `#meds(8am)`, `#meds(2 at 8:15)`            | Put at that time of the day, or of the day before if it is still to come       |
+| `#sleep(10:30pm-6:15am)`                    | From when to when                                                              |
+| `1:02:03.5`, `28:30.5`, `1h30`, `2d 3h`     | Lengths, down to fractions of a second and beyond a day                        |
+| `~30`, `3-5`, `1,5`, `1,500`                | About 30, about 4, one and a half, fifteen hundred                             |
+| `#mood(great)`, `#mood(4/5)`, `#mood(80%)`  | A place on the scale                                                           |
+
+- **Several values are saved the long way**, `#pressure(#systolic(120) #diastolic(80))`. Changing the parts later changes nothing that was logged, and the text can be read without the app. If one value fits nowhere, nothing is taken apart, and the field says so
+- **`28:00` is minutes, `7:45` is hours.** From 24 on, the first number can only be minutes. Below, it is whichever is nearer to how long that stopwatch usually takes, once it was used three times. So 23:00 is a quick run, and hours for anything new
+- **Nothing is made up.** `#coffee` is one coffee, but `#mood` was the worst mood there is and `#water` one millilitre. Now they are there without an amount, and that day is not a day with none. `#water(0)` is
+- **What cannot be read no longer counts as 1.** It is marked in the note. `#walked(no)` counted as a yes, and `#run(90)` as 90 milliseconds. Notes written before are read this way too, so some totals change
+- **A backup from Nomie is still read as Nomie reads it**, and every value accounted for. Only what Nomie could not read, such as `1,5`, or took for a sum, such as `3-5`, is read better, and listed as such
+- **What a plugin writes is not taken apart**, since it may only write to the trackers it was allowed to
+
+Not done: a time of day is not moved when an old note is edited, only shown. Saying “the meeting ran from two to three” is still taken for a run by whoever tracks runs, so the ready-made set has a jog instead.
+
+## What a day comes to
+
+Several values in a day become one. Adding them up is right for water and wrong for body weight.
+
+| What counts          | For                                  | A day without any |
+| -------------------- | ------------------------------------ | ----------------- |
+| All added up         | Glasses of water, money              | 0                 |
+| Their average        | A mood, blood pressure               | Unknown           |
+| The last one         | Body weight, a bank balance          | Unknown           |
+| The highest, the lowest | A lift, a resting pulse           | Unknown           |
+| How far it went up   | An odometer, a power meter, a page   | Shared out        |
+
+- **It is known by the name**, such as `#weight`, `#odometer`, `#page` or anything in °C, also for a tag that was only ever typed. Anything else is chosen in the details, and can be changed at any time, since the notes keep what was read
+- **A meter is logged as it stands.** Nobody has to subtract. While typing, it says “34 km more than last time”. Lower than before means that it was set back to 0, as step counters are at night
+- **What a meter did while nobody looked** is shared out evenly over those days, pale in the chart. The total is right. The days are left out of comparisons, since one reading is one observation
+- **Levels get their own sentence**: “Body weight was around 70.7 kg this past week, 1.5 kg less than in the weeks before”, only if it is more than chance
+
+Not done: how long ago something was, as a number to compare with, and totals over a week or a month.
+
+## What is going on
+
+A tracker says what happened. A context, with a `+`, says what it happened in, and lasts for days. It is said once, and then belongs to everything logged on those days, without a word in any of those notes.
+
+| Written                                          | Means                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| `+sick`                                          | That day                                                      |
+| `+travel(5 days)`, `+travel(2 weeks)`            | So many days, beginning with that one                         |
+| `+travel(until friday)`, `+travel(until 3 jan)`  | Until then                                                    |
+| `+travel(24 dec - 3 jan)`, `+travel(since monday)` | From when to when, whenever it is written                   |
+| `+travel(start)`, `+travel(end)`                 | Until further notice, and that it is over                     |
+| `+fair(9:00-17:00)`, `+travel(5h)`               | Hours of a day                                                |
+| `+travel(to Niagara Falls, 5 days)`, `+travel to @paris` | Where to                                              |
+| `+visitors(with mom until friday)`               | With whom                                                     |
+
+- **It stays in the notes, like values.** The stretches are worked out from them, so nothing new has to be kept in step, and `+holiday(3)` from Nomie means what it says. Dates in words are saved as dates, since “until Friday” means another day next week
+- **What was said last counts.** A week of holiday, and two days later “until Friday”, is until Friday. An end closes what goes on, and every kind of it: `+travel(end)` also ends `+travel.work`
+- **A mention is not a beginning.** `+friends` at dinner is about that day. It does not go on, and is not shown as if it did. Over before noon: that day is no longer one of them
+- **Nobody has to remember to end it.** After a week, or longer than it usually lasts, Now asks once. Each “still going on” makes it wait twice as long
+- **It is compared with all other days**, each tracker by itself: “On days with ‘Holiday’, stress averages 1 rather than 4.5.” This is corrected for how many were tried, for weekends, and for days in a row being alike. Once is called a first impression, however clear it looks. Things only ever logged together with it are left out
+- **Days like no others** can be left out of everything typical, such as those spent ill in bed. Only if someone says so, for each context. They stay in the charts and totals, with a grey band behind them, and are still compared
+- **Where and with whom** are the same @ as everywhere, so a place has its card, with what went on there. Names need no @ after “to”, “at”, “in” or “with”, and are saved with one. Someone is at one place at a time, so Rome takes over from Paris and it stays one trip. People come and go each by themselves: Bob staying two days does not send Mom home
+- **It can change what Now looks like**, for each context: a tab that comes to the front, and trackers or whole tabs that are put away, so that the rest moves up. This ends by itself with the context. What is put away is still offered while writing, is one tap away below the others, and is always in sight while it runs. A tab opened by hand wins
+- **It can keep reminders quiet.** Those about something that is put away are quiet anyway. Countdowns, and an alarm someone set, still ring
+- **Changing the days changes the notes.** The first one says from when to when, and the others no longer contradict it
+
+### One place against another, and one person against others
+
+“In Rome, coffee averages 3.9 rather than 1.7 in Niagara Falls.” The card of a context, and that of each place, also shows them one below the other: a dot for each day, for whatever is tracked.
+
+- **Places are compared with each other**, not with being at home. Otherwise whatever comes with any journey would be said about each place. What is usual otherwise is drawn as a line
+- **A trip and a holiday are the same here**, so Paris on a trip can be compared with Rome on holiday. Being ill at home is not
+- **A night belongs to where it began.** It counts for the day of waking up, so the night before leaving would otherwise be the first one in Rome
+- **One visit is a first impression**, since it was also one week, with its weather and its company. Both places need two visits before it is called likely
+- **Neighbouring days are taken to be alike**, even if so few days cannot show it. In simulations, treating them as separate evidence found differences that were not there in up to a third of cases. The price is that a real difference is often only seen in the dots until the second visit
+- **The cards look at all years, the sentences at the last six months**, like all others
+
+People are compared in the same way, as in “On days with Sam, mood averages 4.2 rather than 3.1 with others”, with some differences:
+
+- **Being mentioned is enough.** “Dinner with @maya” is a day with her. So is “thought about @maya”, which cannot be told apart. The card of a context only shows those who were part of it
+- **They are compared with days with others**, not with days alone. Days without anyone are the line
+- **Those always seen together are one**: “Mom and Dad”
+- **The night after counts**, not the one before: “After a day with Sam, sleep typically comes to …”
+- **A walk with Sam does not mean that one walks more with Sam.** What was mostly logged in the same note is left out, unless it is a rating
+- **If someone was only there on holiday, it says so**, and it stays a first impression, since it may have been the holiday
+- **It takes more to say something about a person.** With made-up people who had nothing to do with anything, something was claimed in 3 of 100 half years. With the limit for places, it was 1 in 10
+- **It stays with the person.** Neither plugins nor assistants can read insights
+
+Not done: places nested in others (`@italy.rome` does not count for `@italy`), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
+
+### Said rather than written
+
+“I'm ill”, “we're off to Rome until Friday” and “Mom is visiting for three days” become the same `+sick(start)` anybody can write, in the entry where it was said. Again only rules, and no model.
+
+| Notes                                                          | Right         | Wrong detail | Missed | Invented |
+| -------------------------------------------------------------- | ------------- | ------------ | ------ | -------- |
+| Written before the rules, never tuned on (41, with 25 to find) | **22 of 25**  | 2            | 1      | 0        |
+| Used to work on the rules (52, with 33 to find)                | 33 of 33      | 0            | 0      | 0        |
+| All the other notes, about anything (380)                      |               |              |        | 4 found, all about being ill, 2 of them with the wrong length |
+
+- **A wrong one is worse than a wrong coffee**, because it colours every day until someone notices. So wishes (“I want to go on holiday”), other people (“my son is sick”), what usually happens and what was cancelled are left alone, and an end only ends what goes on
+- **What was understood is said right away**, with **Undo**: “🤒 Sick, from today”. In the sheet, each has **Not that**
+- **“I'm in Berlin” is a question.** Many people live there. After a No, that place is not asked about again. With a length, or on the way there, it is not asked
+- Whoever already has `+ill` or `+vacation` keeps that name. Contexts of one's own are recognised by their name: “exams are over”
+- “Until Friday”, said on a Friday, is a week from then. Whoever means today says today. Written in brackets, it still is today
+- With **While you type** in the Lab, it is a chip like any other
+
+**Take this with care**, too: the notes and the rules have the same author, and only English is known. Places need a capital letter, unless they were mentioned before.
+
 ## Coming from Nomie
 
 Nomie has no stretches of time and hardly any forms, so people made their own. This is what the import looks for, and what it becomes. Each of these is a proposal that can be changed before anything happens.

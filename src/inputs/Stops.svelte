@@ -54,7 +54,7 @@
   .stops {
     position: relative;
   }
-  span {
+  .stops span {
     position: absolute;
     line-height: 20px;
   }

@@ -8,7 +8,7 @@ import { median, shift } from './stats'
  * days missed. What it reports is whether the thing it was meant to move has moved.
  */
 export function isDue(nudge: Nudge, ix: Index): boolean {
-  if (nudge.off) return false
+  if (nudge.off || ix.quietAt(ix.now, nudge.tag)) return false
   const now = ix.now
   const today = ix.today
   if (nudge.log[today]) return false
@@ -47,11 +47,11 @@ export function effect(nudge: Nudge, ix: Index): Effect {
   if (!nudge.watch) return none
   const { tag, measure } = nudge.watch
   let days: [string, number][]
-  if (measure === 'total') days = [...ix.daily(tag)].map(([d, v]) => [d, ix.isTime(tag) ? v / MIN : v])
+  if (measure === 'total') days = [...ix.typical(tag)].map(([d, v]) => [d, ix.isTime(tag) ? v / MIN : v])
   else {
     const all = ix.clockTimes(tag, measure)
     const mid = medianMinute([...all.values()])
-    days = [...all].map(([d, m]) => [d, turnMinutes(mid, m)])
+    days = [...all].filter(([d]) => !ix.away.has(d)).map(([d, m]) => [d, turnMinutes(mid, m)])
   }
   const today = ix.today
   const before = days.filter(([d]) => d <= start && d > addDays(start, -28)).map(([, v]) => v)

@@ -10,7 +10,7 @@ import type { Size } from './units'
  *
  * Values live in the text (`#mood(4)`), as they did in Nomie, so the data stays readable without the app.
  */
-export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun' | 'said'
+export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun' | 'said' | 'context'
 
 /** What a note does to its span. Without a mark it is simply something that happened during it. */
 export type Mark = 'start' | 'lap' | 'pause' | 'resume' | 'end'
@@ -76,6 +76,8 @@ export interface Said {
   guesses?: { row: string; tag: string; words: string }[]
   /** Common things it was about that are not tracked yet. */
   offers?: string[]
+  /** What goes on for days that was in it, as it stands in the note. With `asked`, it only will after a Yes. */
+  goes?: { token: string; words: string; note?: string; nouns: { name: string; label: string; what: Noun['what'] }[]; asked?: true }[]
   /** Someone looked it over. */
   seen?: boolean
 }
@@ -122,8 +124,8 @@ export interface Tracker {
   emoji: string
   colour: Colour
   type: TrackerType
-  /** How several values in a day become one. */
-  math?: 'sum' | 'mean'
+  /** How several values in a day become one, see `adding.ts`. */
+  math?: 'sum' | 'mean' | 'last' | 'max' | 'min' | 'rise'
   unit?: string
   min?: number
   max?: number
@@ -206,6 +208,29 @@ export interface Noun {
   place?: Place
 }
 
+/** The card behind a +. When it was going on stands in the notes, see `contexts.ts`. */
+export interface Context {
+  id: string
+  /** Without the +. */
+  name: string
+  label: string
+  emoji?: string
+  /** Whatever is worth knowing, in Markdown. */
+  about?: string
+  /** Its days are no days like others, and are left out when looking for patterns. */
+  apart?: boolean
+  /** While it goes on: the tab of Now that comes to the front, by its id. */
+  opens?: string
+  /** What is put away on Now, as tags, so that other things move up. It can still be written, and found under Add. */
+  hides?: string[]
+  /** Whole tabs, by their id. */
+  hidesTabs?: string[]
+  /** Nothing to try and no reminders. */
+  quiet?: boolean
+  /** When someone last said that it still goes on, `YYYY-MM-DD`. */
+  still?: string
+}
+
 /** A direction for a season, after the Theme System: not a goal that can be failed. */
 export interface Theme {
   id: string
@@ -281,4 +306,5 @@ export interface Rows {
   setting: Setting
   noun: Noun
   said: Said
+  context: Context
 }

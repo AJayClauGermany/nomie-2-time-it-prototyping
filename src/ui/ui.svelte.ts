@@ -8,6 +8,7 @@ export type SheetState =
   | { kind: 'tracker'; tag?: string; type?: TrackerType; down?: boolean }
   | { kind: 'log'; tag: string; /** Changes an earlier one instead. */ note?: string; /** Goes on with an earlier one. */ more?: string }
   | { kind: 'noun'; name: string }
+  | { kind: 'context'; name?: string }
   | { kind: 'said'; id: string }
   | { kind: 'tabs' }
   | { kind: 'library' }

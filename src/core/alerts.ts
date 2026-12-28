@@ -77,6 +77,9 @@ export function upcoming(ix: Index, nudges: Nudge[], want: Wanted, now: number, 
       let at = dayBegins(today, 0) + minute * MIN
       if (at <= now) at = dayBegins(dayOf(at + DAY, undefined, 0), 0) + minute * MIN
       else if (n.log[ix.today]) continue
+      // On holiday nobody wants to hear of it. The first day after that is the next.
+      for (let i = 0; i < 60 && ix.quietAt(at, n.tag); i++) at = dayBegins(dayOf(at + DAY, undefined, 0), 0) + minute * MIN
+      if (ix.quietAt(at, n.tag)) continue
       out.push({ id: `nudge.${n.id}.${dayOf(at, undefined, 0)}`, kind: 'nudge', at, title: n.text, body: 'Something you wanted to try.', nudge: n.id })
     }
   }

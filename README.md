@@ -16,13 +16,16 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | A timer               | Start, lap, pause and stop. Questions before, at each lap and after                |
 | **Add**, on Now       | Ready-made sets, or your own: a stopwatch, a countdown, a scale, a choice …        |
 | Add → **Focus and breaks** | Countdowns that go on past zero, stop, or start the next one                  |
-| The field below       | Words, `#mood(4)`, `@sam`, `+home`, Markdown, voice, pictures.                     |
-| **More → Just talk**  | Say everything in one go. It is sorted afterwards, with before and after side by side |
+| The field below       | Words, `#mood(4)`, `#meds(2 at 8:15)`, `@sam`, `+home`, Markdown, voice, pictures.                     |
+| **More → Just talk**  | Say everything in one go. It is sorted afterwards, with before and after side by side. “I'm ill”, “we're off to Rome until Friday” and “Mom is visiting for three days” go on for those days |
+| Add → **Several numbers at once** | `#pressure(120/80)`, `#jog(5km 28:00)`, `#lift(3x8 40kg)`. What it is taken for shows while you type |
 | Add → **Coffee, by the gram** | Parts with amounts in any unit, caffeine worked out, the same cup an hour later |
 | Add → **What is on the plate** | Kinds (`#chips.doritos.cool_ranch`), parts (`#sandwich(#bread(2 slices))`), a group |
 | Now → **Arrange**     | Tabs, each with its time of day if you like. Groups, sizes, order                 |
 | A running timer → the corners | Zen: only the time. The gear in it chooses what else is there              |
 | `@office` in a note   | A card for people, places and things. All of them are under **More**               |
+| Add → **Things you read off** | `#body_weight(71.2)`, where the last one counts. `#odometer(12034)`, where the difference does |
+| Now → **+** under the date | What is going on for days: `+travel(until friday)`, `+travel(to Niagara Falls, 5 days)`. It shows in charts, and what was different then. Tap it for its places and people, how places and people compare, and for what it puts away on Now |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |

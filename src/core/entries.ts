@@ -13,6 +13,8 @@ export interface Entry {
   end?: boolean
   /** Found by a model, so somebody should have a look. */
   guesses: Guess[]
+  /** What goes on that was said here, by its place in `World.going`. */
+  goes: number[]
 }
 export interface Guess {
   tag: string
@@ -26,6 +28,9 @@ interface World {
   names?: { label: string; name: string }[]
   /** What a model found, to be able to ask about just those words. */
   hints?: Hint[]
+  /** What goes on for days: where it was said, what stands in the note for it, and whom it names. To be asked about first without a `token`. */
+  going?: { from: number; token?: string; nouns: string[] }[]
+  dayOf?: (ms: number) => string
 }
 
 const LEAD = /^[\s,.;:!?…–-]*(?:(?:um+|uh+|er+m?|hm+|mm|oh|ugh|okay|ok|well|and|but|so|then|also|because|plus)\b[\s,.;:!?…–-]*)*/i
@@ -99,11 +104,17 @@ export function entriesOf(text: string, sorted: Sorted, world: World): Entry[] {
   })
   // The same moment for several, one after the other, so that they stay in the order they were said.
   let k = drafts.length
-  return drafts.map((d): Entry => {
+  const going = world.going ?? []
+  // What is in brackets is seen from the day of the note, so it cannot stand in one from yesterday.
+  const home = going.map((g) => drafts.findIndex((d) => d.task === undefined && g.from >= d.from && g.from < d.to && (!world.dayOf || world.dayOf(d.at) === world.dayOf(now))))
+  const out = drafts.map((d, i): Entry => {
     const at = d.at === now ? now - --k : (k--, d.at)
-    if (d.task !== undefined) return { at, text: `- [ ] ${withNames(tidy(d.task), world.names)}`, spans: [], guesses: [] }
+    if (d.task !== undefined) return { at, text: `- [ ] ${withNames(tidy(d.task), world.names)}`, spans: [], guesses: [], goes: [] }
     const ends = /^[\s"”]*([?!])/.exec(text.slice(d.to))?.[1] ?? ''
     const words = tidy(text.slice(d.from, d.to))
+    const goes = going.flatMap((_, n) => (home[n] === i ? [n] : []))
+    // They stand in the brackets already.
+    const inside = new Set(goes.flatMap((n) => (going[n].token ? going[n].nouns : [])))
     // What is not tracked yet still says when it was, but gets no value.
     const spans = d.spans.filter((f) => world.tracker(f.tag))
     const values = d.facts.filter((f) => world.tracker(f.tag)).map((f) => {
@@ -114,16 +125,19 @@ export function entriesOf(text: string, sorted: Sorted, world: World): Entry[] {
       return token(f.tag, v === 1 && t?.type === 'tick' ? undefined : v)
     })
     return {
-      at, text: [withNames(words, world.names) + (words ? ends : ''), ...values].filter(Boolean).join(' '),
+      at, text: [withNames(words, world.names?.filter((n) => !inside.has(n.name))) + (words ? ends : ''), ...values, ...goes.map((n) => going[n].token)].filter(Boolean).join(' '),
       spans: spans.map((f) => ({ tag: f.tag, start: f.at, end: f.end! })),
       ...(spans.length === 1 && d.facts.some((f) => world.tracker(spans[0].tag)?.ask?.end?.includes(f.tag)) ? { end: true } : {}),
       guesses: [...d.facts, ...d.spans].filter((f) => f.by === 'model').map((f) => {
         const { from, to } = world.hints?.find((h) => h.tag === f.tag && h.from < f.to && h.to > f.from) ?? f
         return { tag: f.tag, words: text.slice(from, to) }
       }),
+      goes,
     }
   })
+  const alone = going.flatMap((g, n) => (home[n] < 0 && g.token ? [{ at: now, text: g.token, spans: [], guesses: [], goes: [n] }] : []))
+  return [...out, ...alone]
 }
 
 /** Whether someone has already sorted it. With trackers, lists or headings written out, there is nothing to guess, and a list cut into pieces is no list. */
-export const isWritten = (text: string) => /^[ \t]*(?:#{1,6} |[-*+>] |\d+[.)] |```)/m.test(text) || /\]\(|https?:\/\//.test(text) || tokens(text).some((t) => t.type === 'tracker')
+export const isWritten = (text: string) => /^[ \t]*(?:#{1,6} |[-*+>] |\d+[.)] |```)/m.test(text) || /\]\(|https?:\/\//.test(text) || tokens(text).some((t) => t.type === 'tracker' || (t.type === 'context' && !!t.raw))

@@ -1,0 +1,144 @@
+I'm sick
++ sick start
+
+I am ill and my head hurts
++ sick start
+
+feeling sick since yesterday
++ sick 14..
+
+I've had a cold for three days now
++ sick 12..|13..
+
+I have covid
++ sick start
+
+on holiday from today until the 28th
++ holiday 15..28
+
+we're on vacation in Italy for two weeks
++ holiday 15..28 italy
+
+our holiday starts on Friday
++ holiday 19..19
+
+travelling to Rome tomorrow
++ travel 16..16 rome
+
+just arrived in New York for five days
++ travel 15..19 new_york
+
+I'm in Berlin
+? travel berlin
+
+on a business trip to Zurich until Wednesday
++ travel.work|travel 15..17 zurich
+
+my parents are visiting until Sunday
++ visitors 15..21 parents
+
+we have visitors for three days
++ visitors 15..17
+
+Anna is staying with me until Friday
++ visitors 15..19 anna
+
+my period started
++ period start
+
+I'm on my period and exhausted
++ period start
+
+sick and tired of all of this
+
+I hope I don't get sick
+
+my son is sick
+
+Tom told me he is ill
+
+she said I'm sick of you
+
+if I get sick again I'm quitting
+
+I almost got sick
+
+I want to go on holiday
+
+when I was sick as a child I got ice cream
+
+we went to the store and then to the park
+
+I'm in a meeting until three
+
+I'm in bed until noon
+
+I'm in love
+
+drove to work and back
+
+watched a film about a trip to Mars
+
+usually I'm sick in winter
+
+everyone at work is sick
+
+was sick on Saturday and Sunday
++ sick 13..14
+
+I had the flu last week
++ sick 8..14
+
+was in Paris from Thursday to Saturday
++ travel 11..13 paris
+
+going sick
+I feel better, no longer sick
++ sick end
+
+going sick
+finally over my cold
++ sick end
+
+going sick
+I am much better today
++ sick end
+
+going holiday
+last day of our holiday
++ holiday 15..15|end
+
+going travel rome
+back home from Rome
++ travel end
+
+going travel rome
+staying in Rome until Friday
++ travel 15..19 rome
+
+going visitors mum
+Mum went home today
++ visitors end mum
+
+going period
+my period is over
++ period end
+
+I feel better today than yesterday
+
+came back home at six
+
+this week is crazy busy
++ busy 15..21
+
+it's crunch time at work until the end of the month
++ busy 15..30
+
+on leave until next Monday
++ holiday 15..22
+
+we're off to the lake for the weekend with Sam
++ travel 20..21 lake,sam
+
+I have the week off
++ holiday 15..21

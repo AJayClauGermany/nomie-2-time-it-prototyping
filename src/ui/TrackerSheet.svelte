@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
+  import { wayOf, type Way } from '../core/adding'
   import { show } from '../core/insights'
   import { toTag } from '../core/text'
   import { arithmetic } from '../core/text'
@@ -7,6 +8,7 @@
   import type { Aim, Colour, Tracker, TrackerType } from '../core/types'
   import { controlFor, fitting } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
+  import { contextOf, editContext, going, titleOf } from '../state/contexts'
   import { store } from '../state/store.svelte'
   import { changeUnit, place, removeTracker } from '../state/trackers'
   import { setUp } from '../state/trackers'
@@ -29,6 +31,14 @@
   const edit = (f: Partial<Tracker>) => made && store.put('tracker', made, f)
 
   const SIZES: [0 | 1 | 2, string, string][] = [[0, 'Not shown', 'Still there in notes and under Add'], [1, 'Small', 'One column. Tap to log, hold for details'], [2, 'Wide', 'Two columns, set it without opening anything']]
+  const WAYS: [Way, string, string][] = [
+    ['sum', 'All of them added up', 'Glasses of water, money spent. A day without any is a 0'],
+    ['mean', 'Their average', 'A mood, blood pressure'],
+    ['last', 'The last one', 'Body weight, a balance'],
+    ['max', 'The highest', 'The heaviest lift, a fever'],
+    ['min', 'The lowest', 'A resting pulse'],
+    ['rise', 'How far it went up since last time', 'An odometer, a power meter, a page number. Log what it shows'],
+  ]
   const START: Record<TrackerType, Partial<Tracker>> = {
     timer: { ask: {} }, tick: {}, range: { min: 1, max: 5, step: 1 }, value: { min: 0, max: 100, step: 1 }, choice: { picks: ['one', 'two'] }, yesno: {}, text: {}, form: { items: [] },
   }
@@ -111,8 +121,9 @@
       {#if t.type === 'range'}<ScaleWords {t} />{/if}
     {/if}
     {#if t.type === 'value' || t.type === 'range'}
-      <label class="small dim">Several in a day
-        <select value={t.math ?? (t.type === 'range' ? 'mean' : 'sum')} onchange={(e) => edit({ math: e.currentTarget.value as 'sum' | 'mean' })}><option value="sum">are added up</option><option value="mean">are averaged</option></select>
+      <label class="small dim">What counts for a day
+        <select value={wayOf(t)} onchange={(e) => edit({ math: e.currentTarget.value as Way })}>{#each WAYS as [id, title] (id)}{#if id !== 'rise' || t.type === 'value'}<option value={id}>{title}</option>{/if}{/each}</select>
+        <span>{WAYS.find(([id]) => id === wayOf(t))![2]}</span>
       </label>
     {/if}
     {#if t.type === 'choice'}
@@ -195,6 +206,9 @@
         </div>
       {/each}
     </section>
+    {#each new Set(going().map((e) => e.name)) as name (name)}
+      <label class="row"><input type="checkbox" checked={contextOf(name).hides?.includes(t.tag) ?? false} onchange={() => { const now = contextOf(name).hides ?? []; const next = toggle(now, t.tag); editContext(name, { hides: next.length ? next : undefined }) }} /> Put away while this goes on: {titleOf(name)}</label>
+    {/each}
     <div class="row spread">
       <button type="button" class="button small danger" onclick={() => (ui.close(), removeTracker(t))}><Icon name="trash" size={16} /> Remove</button>
       <span class="small dim">Written as <code>#{t.tag}</code></span>
@@ -225,6 +239,11 @@
   .colours [aria-checked='true'] {
     outline: 3px solid var(--ink);
     outline-offset: 2px;
+  }
+  .gallery,
+  .opt {
+    /* A ruler from 0 to 300 kg is longer than a phone is wide, and scrolls by itself. */
+    grid-template-columns: minmax(0, 1fr);
   }
   .gallery {
     display: grid;

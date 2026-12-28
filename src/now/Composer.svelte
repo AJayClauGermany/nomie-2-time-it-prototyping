@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import { suggest, type Suggestion } from '../core/suggest'
-  import { flat, insideOf, token, tokens, toTag } from '../core/text'
+  import { flat, insideOf, prose, token, tokens, toTag } from '../core/text'
   import { clock as clockText, human, minuteOf, offsetAt } from '../core/time'
   import { controlFor } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
@@ -12,14 +12,19 @@
   import { why } from '../platform/permissions.svelte'
   import { here } from '../platform/place'
   import { canListen, listen } from '../platform/speech'
+  import { FACES, guess } from '../core/nouns'
   import { labelOf } from '../core/tree'
   import { write } from '../state/actions'
   import { isWritten } from '../core/entries'
   import { models } from '../platform/models.svelte'
   import { sorter } from '../state/said.svelte'
   import { answerOf, withUnit } from '../state/asks.svelte'
-  import { kindsOf, meaning } from '../state/log'
-  import { editNoun, faceOf, nounOf, nouns } from '../state/nouns'
+  import { contexts, contextOf, heard, lengths, meetAll, readingOf, signOf, understood } from '../state/contexts'
+  import { goingToken, type Going } from '../core/going'
+  import { isWhere, mapContexts, timeIn } from '../core/contexts'
+  import { kindsOf } from '../state/log'
+  import { reading, writing } from '../state/reading'
+  import { editNoun, faceOf, nouns } from '../state/nouns'
   import { setUp } from '../state/trackers'
   import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
@@ -85,6 +90,37 @@
     // Under one tag there is one answer. For another, the tag can be written again.
     return t && tr ? { token: t, tracker: tr.many ? { ...tr, many: false } : tr } : undefined
   })
+  /** The caret is in or right behind a context: for how long? */
+  let named = $state<string[]>([])
+  const lasting = $derived.by(() => {
+    const t = flat(tokens(text)).findLast((t) => t.type === 'context' && caret > t.from && caret <= t.to && !t.parts?.some((p) => p.type !== 'person' || caret <= p.to))
+    return t && (t.raw || named.includes(t.name) || contexts().some((c) => c.name === t.name)) ? t : undefined
+  })
+  /** Where to, or with whom? Behind it, as in a sentence. */
+  function askWho() {
+    if (!lasting) return
+    ours = true
+    const { to } = lasting
+    text = `${text.slice(0, to)} @${text.slice(to)}`
+    place(to + 2)
+  }
+  function setLength(raw: string) {
+    if (!lasting) return
+    ours = true
+    const next = mapContexts(text.slice(lasting.from, lasting.to), () => raw)
+    const { from, to } = lasting
+    text = text.slice(0, from) + next + text.slice(to)
+    caret = from + next.length
+  }
+  /** What the bracket at the caret is taken for, also for what has no control here. */
+  const says = $derived.by(() => {
+    const t = writing(text, caret)
+    if (t?.type === 'context') return readingOf(t)
+    const r = t && reading(t, store.tracker(t.name))
+    return r && { ...r, text: `${store.tracker(t.name).label}: ${t.raw} ${r.text}` }
+  })
+  /** Of someone or somewhere new, going by the sentence it is in. */
+  const whatNow = (name: string) => guess(name, [`${text.slice(0, caret - (typing?.[2].length ?? 0))}${name}`])
   const options = $derived.by(() => {
     if (!typing) return []
     const [, sign, word] = typing
@@ -104,20 +140,30 @@
     if (sign === '@') {
       const list = nouns().filter((x) => x.noun.name.includes(w) || x.noun.label.toLowerCase().includes(w)).sort((a, b) => b.times - a.times)
       const out = list.slice(0, 6).map((x) => ({ key: x.noun.name, name: `${faceOf(x.noun)} ${x.noun.label}`, put: x.noun.name, make: false }))
-      if (fresh && !list.some((x) => x.noun.name === clean)) out.push({ key: `+${clean}`, name: `New: ${faceOf(nounOf(clean))} ${clean}`, put: clean, make: true })
+      if (fresh && !list.some((x) => x.noun.name === clean)) out.push({ key: `+${clean}`, name: `New: ${FACES[whatNow(clean)]} ${clean}`, put: clean, make: true })
       return out
     }
-    const known = store.ix.contexts
-    return [...known.keys()].filter((n) => n.includes(w)).sort((a, b) => known.get(b)!.length - known.get(a)!.length).slice(0, 6).map((n) => ({ key: n, name: n, put: n, make: false }))
+    if (lasting?.name === w) return []
+    const list = contexts().filter((c) => c.name.includes(w) || contextOf(c.name).label.toLowerCase().includes(w))
+    const out = list.slice(0, 7).map(({ name }) => ({ key: name, name: `${signOf(contextOf(name))} ${name.includes('.') ? `${contextOf(name.split('.')[0]).label} › ` : ''}${contextOf(name).label}`, put: name, make: false }))
+    if (fresh && !list.some((c) => c.name === clean)) out.push({ key: `+${clean}`, name: `New: ${clean}`, put: clean, make: true })
+    return out
   })
   /** Save first, sort later. In the diary of a stopwatch, everything belongs to that one already. */
   const later = $derived(lab.pick('said') === 'after' && !target)
   const found = $derived(!later && text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
 
+  const goes = $derived(!later && text.length > 3 ? heard(prose(text), clock.now()) : [])
+  function goOn(g: Going) {
+    meetAll(g.nouns)
+    text = `${text.trimEnd()} ${goingToken(g, store.today)}`
+  }
+
   function put(o: (typeof options)[number]) {
     if (!typing) return
     const from = caret - typing[2].length
-    if (o.make && typing[1] === '@') editNoun(o.put, {})
+    if (o.make && typing[1] === '@') editNoun(o.put, { what: whatNow(o.put) })
+    else if (typing[1] === '+') named.push(o.put)
     else if (o.make && store.ix.def(o.put)) setUp(o.put)
     else if (o.make) store.put('tracker', o.put, { tag: o.put, label: labelOf(o.put), emoji: '•', colour: 'blue', type: 'tick' })
     const rest = text.slice(caret)
@@ -158,8 +204,8 @@
     const body = { text, media: $state.snapshot(media) }
     const place = store.settings.places ? await here() : null
     for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), from: store.me.id, on: [store.me.id] })
-    const heard = !body.text.trim() && models.has('speech') && body.media.some((m) => m.type.startsWith('audio/'))
-    if (later && (heard || body.text.trim()) && !isWritten(body.text)) sorter.take(body.text, { ...(when ? { at: when } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
+    const spoken = !body.text.trim() && models.has('speech') && body.media.some((m) => m.type.startsWith('audio/'))
+    if (later && (spoken || body.text.trim()) && !isWritten(body.text)) sorter.take(body.text, { ...(when ? { at: when } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
     else write(body.text, { ...(when ? { at: when } : {}), ...(target ? { span: target } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
     text = ''
     media = []
@@ -192,7 +238,7 @@
       const r = await record()
       rec = r
       const before = text
-      if (store.settings.listen && canListen()) unlisten = await listen((heard) => (text = `${before} ${heard}`.trim()))
+      if (store.settings.listen && canListen()) unlisten = await listen((words) => (text = `${before} ${words}`.trim()))
       const tick = () => {
         if (rec !== r) return
         level = r.level()
@@ -231,16 +277,23 @@
 </script>
 
 <div class="composer">
+  {#if says && !under && !options.length}<p class={['small', 'under', { warn: !says.ok }]} role="status">{says.text}</p>{/if}
   {#if options.length}
     <div class="scroll opts" role="listbox" aria-label="Suggestions">
       {#each options as o, i (o.key)}<button type="button" class={['chip', { on: i === Math.min(pick, options.length - 1) && !!typing?.[2] }]} role="option" aria-selected={i === pick} onpointerdown={(e) => e.preventDefault()} onclick={() => put(o)}>{o.name}</button>{/each}
     </div>
+  {:else if lasting}
+    <div class="scroll opts" role="group" aria-label="How long">
+      {#each lengths(lasting.name) as l (l.raw)}<button type="button" class="chip" aria-pressed={(timeIn(lasting) ?? '') === l.raw} onpointerdown={(e) => e.preventDefault()} onclick={() => setLength(l.raw)}>{l.name}</button>{/each}
+      <button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={askWho}>{isWhere(lasting.name) ? '📍 Where?' : '👤 With whom?'}</button>
+      <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength(`until ${e.currentTarget.value}`)} /></label>
+    </div>
   {:else if under}
     {const View = $derived(controlFor(under.tracker).view)}
-    {const says = $derived(meaning(under.token.raw ?? '', under.tracker))}
-    <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{under.tracker.label}: {under.token.raw} {says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
-  {:else if found.length}
+    <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
+  {:else if found.length || goes.length}
     <div class="scroll opts" aria-label="Found in your words">
+      {#each goes as g (g.name)}<button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => goOn(g)}><Icon name="plus" size={14} /> {understood(goingToken(g, store.today), g.nouns).what}</button>{/each}
       {#each found as s (s.tag)}
         {const t = $derived(store.tracker(s.tag))}
         <button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => accept(s)}><Icon name="plus" size={14} /> {t.emoji} {t.label} {s.ms ? human(s.ms) : t.type === 'yesno' ? (s.value ? 'yes' : 'no') : (t.type === 'text' ? '' : (s.value ?? ''))}</button>
@@ -284,6 +337,8 @@
 <style>
   .composer {
     display: grid;
+    /* The field grows with its text. A long word, such as an address, must not make the page wider. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
     min-width: 0;
   }
@@ -299,6 +354,7 @@
     border-color: var(--accent);
   }
   textarea {
+    min-width: 0;
     border: 0;
     background: none;
     outline: 0;
@@ -341,6 +397,17 @@
   }
   .found {
     background: color-mix(in oklab, var(--accent) 14%, var(--card));
+  }
+  .until {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+  }
+  .until input {
+    min-height: 36px;
+    padding: 4px 8px;
+    width: auto;
   }
   .warn {
     color: var(--warn);

@@ -232,11 +232,11 @@ const parts = {
       return read
     })
     const began = Date.now()
-    /** Until the page was loaded again and shows this. */
+    /** Until the page was loaded again and shows this. The one before may show it too for a moment, but that one still has the helpers. */
     const shows = async (text) => {
       for (let i = 0; i < 80; i++) {
         await new Promise((r) => setTimeout(r, 100))
-        if (await s.run((t) => document.body.innerText.includes(t), text).catch(() => false)) return s.ready()
+        if (await s.run((t) => !window.T && document.body.innerText.includes(t), text).catch(() => false)) return s.ready()
       }
       throw new Error(`waited for ${text}`)
     }

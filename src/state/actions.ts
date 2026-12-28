@@ -1,10 +1,15 @@
 import { newId } from '../core/id'
-import { tokens } from '../core/text'
-import { followerId, lengthOf, life, reaches } from '../core/span'
+import { lastAt, spellOut, whenOf } from '../core/brackets'
+import { settleContexts } from '../core/contexts'
+import { insideOf, token, tokens } from '../core/text'
+import { lengthOf } from '../core/worth'
+import { followerId, lengthOf as aimOf, life, reaches } from '../core/span'
 import { DAY, MIN, offsetAt, dayBegins, dayOf } from '../core/time'
 import type { Kind, Mark, Note, Span } from '../core/types'
 import { clock } from './clock.svelte'
+import { knownNoun, meet } from './nouns'
 import { store } from './store.svelte'
+import { whenText, world } from './reading'
 import { say } from './toast.svelte'
 
 /** Everything a person can do to their data. Each is one step that can be undone. */
@@ -16,7 +21,7 @@ export function runningOf(tag: string): Span | undefined {
 }
 
 /** How long the next one is, if this timer counts down. */
-export const usualAim = (tag: string) => lengthOf(store.ix.def(tag)?.aim, store.ix.of(tag).filter((s) => s.span && s.day === store.today).length)
+export const usualAim = (tag: string) => aimOf(store.ix.def(tag)?.aim, store.ix.of(tag).filter((s) => s.span && s.day === store.today).length)
 
 export function start(tag: string, options: { at?: number; by?: string; quiet?: boolean; aim?: number; id?: string } = {}): string {
   const already = runningOf(tag)
@@ -101,22 +106,48 @@ export function togglePause(id: string) {
 
 /**
  * Saves what someone wrote. A length for a stopwatch, `#run(35m)` or `#run(7:10-7:45)`, becomes a real stretch of
- * time; the rest of the text stays with it.
+ * time; the rest of the text stays with it. `#meds(8am)` is put where it belongs in the day.
  */
 export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | 'media' | 'place' | 'by' | 'more'>> & { at?: number; quiet?: boolean; /** Offers to say more about it afterwards. */ details?: (note: string) => void } = {}): string {
-  const { at = clock.now(), quiet, details, ...fields } = more
-  let rest = text.trim()
+  const { at: given, quiet, details, ...fields } = more
+  // A plugin may write only what it was allowed to by name, so nothing is added to what it wrote.
+  let at = given ?? clock.now()
+  let rest = fields.by ? text.trim() : settleContexts(spellOut(text.trim(), world), store.ix.dayOf(at), knownNoun)
   let first = ''
+  let moved = false
   const undo = store.step(() => {
+    if (!fields.by) meet(text, store.ix.dayOf(at))
     const made: string[] = []
+    const apart: string[] = []
+    if (!fields.mark && !fields.more) {
+      const all = tokens(rest).filter((t) => t.type === 'tracker')
+      const timed = all.flatMap((t) => {
+        const when = t.raw === undefined ? undefined : whenOf(t.raw, store.tracker(t.name))
+        const ms = when && lastAt(when.minute, at, (x) => dayBegins(dayOf(x, undefined, 0), 0))
+        // In the diary of a stopwatch, only what happened while it ran can be put somewhere else.
+        return ms === undefined || (fields.span && ms < (store.get('span', fields.span)?.start ?? 0)) ? [] : [{ t, ms, text: token(t.name, when!.rest, insideOf(rest, t)) }]
+      })
+      const together = timed.length === all.length && new Set(timed.map((x) => x.ms)).size === 1
+      if (together) [at, moved] = [timed[0].ms, true]
+      for (const x of timed.toReversed()) {
+        rest = rest.slice(0, x.t.from) + (together ? x.text : '') + rest.slice(x.t.to)
+        if (together) continue
+        const id = newId(x.ms)
+        store.put('note', id, { ...here(x.ms), text: x.text, ...(fields.span ? { span: fields.span } : {}), ...(fields.by ? { by: fields.by } : {}) })
+        apart.push(id)
+      }
+      if (apart.length) rest = rest.replace(/[ \t]{2,}/g, ' ').trim()
+    }
+    let answers = false
     if (!fields.span) {
       for (const t of tokens(rest).toReversed()) {
-        // One with something in its brackets stays in the note, or that would be lost.
-        if (t.type !== 'tracker' || t.parts || store.ix.def(t.name)?.type !== 'timer') continue
+        const def = t.type === 'tracker' ? store.ix.def(t.name) : undefined
+        if (def?.type !== 'timer') continue
         const v = t.value
         let from: number
         let to = at
-        if (v.kind === 'length') from = at - v.ms
+        const ms = v.kind === 'between' ? null : lengthOf(v)
+        if (ms && ms > 0) from = at - ms
         else if (v.kind === 'between') {
           const day = dayBegins(dayOf(at, undefined, 0), 0)
           to = day + v.to * MIN
@@ -127,15 +158,21 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
         const id = newId(from)
         store.put('span', id, { tag: t.name, start: from, off: offsetAt(from), end: to, endOff: offsetAt(to), ...(fields.by ? { by: fields.by } : {}) })
         made.push(id)
-        rest = (rest.slice(0, t.from) + rest.slice(t.to)).replace(/[ \t]{2,}/g, ' ').trim()
+        // What else was in its brackets, such as how far, is said about this one.
+        const inside = insideOf(rest, t)
+        answers ||= !!t.parts?.some((p) => def.ask?.end?.includes(p.name))
+        rest = (rest.slice(0, t.from) + inside + rest.slice(t.to)).replace(/[ \t]{2,}/g, ' ').trim()
       }
     }
-    if (rest || fields.media?.length || fields.place || !made.length) {
-      first = newId(at)
-      store.put('note', first, { ...here(at), text: rest, ...fields, ...(made.length === 1 ? { span: made[0] } : {}) })
-    } else first = made[0]
+    if (rest || fields.media?.length || fields.place || !(made.length || apart.length)) {
+      const span = made.length === 1 ? store.get('span', made[0]) : undefined
+      // With the answers in it, nobody has to be asked again.
+      const end = answers && span?.end
+      first = newId(end || at)
+      store.put('note', first, { ...here(end || at), text: rest, ...fields, ...(span ? { span: span.id, ...(end ? { mark: 'end' as const } : {}) } : {}) })
+    } else first = made[0] ?? apart[0]
   })
-  if (!quiet) say('Saved', undo, details && { name: 'Add details', run: () => details(first) })
+  if (!quiet) say(moved ? `Saved ${whenText(at)}` : 'Saved', undo, details && { name: 'Add details', run: () => details(first) })
   return first
 }
 

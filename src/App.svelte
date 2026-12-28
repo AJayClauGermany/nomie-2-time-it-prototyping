@@ -18,7 +18,10 @@
   import { store } from './state/store.svelte'
   import { say } from './state/toast.svelte'
   import Icon, { type IconName } from './ui/Icon.svelte'
+  import { titleOf } from './state/contexts'
+  import Contexts from './more/Contexts.svelte'
   import AskSheet from './ui/AskSheet.svelte'
+  import ContextSheet from './ui/ContextSheet.svelte'
   import Library from './ui/Library.svelte'
   import LogSheet from './ui/LogSheet.svelte'
   import NoteSheet from './ui/NoteSheet.svelte'
@@ -60,6 +63,7 @@
     if (s.kind === 'tracker') return s.tag ? store.tracker(s.tag).label : s.down ? 'New countdown' : 'New'
     if (s.kind === 'log') return `${store.tracker(s.tag).emoji} ${store.tracker(s.tag).label}`
     if (s.kind === 'noun') return `@${s.name}`
+    if (s.kind === 'context') return s.name ? titleOf(s.name) : 'What is going on'
     return { note: 'Note', library: 'Add', nudge: 'Something to try', tabs: 'Arrange', said: 'What you said' }[s.kind]
   })
   shared()
@@ -142,6 +146,7 @@
       {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
       {:else if s.kind === 'log'}<LogSheet log={s} />
       {:else if s.kind === 'noun'}<NounSheet name={s.name} />
+      {:else if s.kind === 'context'}{#if s.name}<ContextSheet name={s.name} />{:else}<Contexts />{/if}
       {:else if s.kind === 'said'}<SaidSheet id={s.id} />
       {:else if s.kind === 'tabs'}<TabsSheet />
       {:else}<TrackerSheet tag={s.tag} type={s.type} down={s.down} />{/if}

@@ -24,9 +24,9 @@
   <input
     class="num" type="text" inputmode="decimal" aria-label={tracker.label} placeholder={usual === undefined ? '–' : String(round(usual))} value={value ?? ''}
     onchange={(e) => {
-      const typed = e.currentTarget.value.trim().replace(/(\d),(\d)/, '$1.$2')
+      const typed = e.currentTarget.value.trim()
       const v = readValue(typed)
-      const n = typed && v.kind !== 'word' && v.kind !== 'between' ? worth(v, typed, tracker) : null
+      const n = v.kind !== 'none' && v.kind !== 'between' && v.kind !== 'clock' && !(v.kind === 'word' && tracker.type === 'tick') ? worth(v, typed, tracker) : null
       said = meaning(typed, tracker) && { ...meaning(typed, tracker)!, typed }
       set(n === null ? null : round(neat(n)))
       // The same number again would leave what was typed standing.

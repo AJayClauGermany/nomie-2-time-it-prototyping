@@ -28,7 +28,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
   /** The frame all column charts share: grid, axis labels, a tooltip that follows, and the same data as a table. */
-  let { cols, domain, ticks, height = 180, flip = false, label, note = '', marks }: {
+  let { cols, domain, ticks, height = 180, flip = false, label, note = '', shade = [], marks }: {
     cols: Col[]
     domain: [number, number]
     ticks: { v: number; text: string }[]
@@ -38,6 +38,8 @@
     label: string
     /** What the dashed line is. */
     note?: string
+    /** What was going on in a column, to set it apart from the others. */
+    shade?: (string | undefined)[]
     marks: Snippet<[{ x: (i: number) => number; band: number; bar: number; y: (v: number) => number; w: number; h: number; on: number }]>
   } = $props()
   let width = $state(320)
@@ -54,6 +56,16 @@
     const p = (v - domain[0]) / (domain[1] - domain[0] || 1)
     return 6 + (flip ? p : 1 - p) * (h - 6)
   }
+  const bands = $derived.by(() => {
+    const out: { from: number; to: number }[] = []
+    shade.forEach((s, i) => {
+      if (!s) return
+      if (out.at(-1)?.to === i - 1) out.at(-1)!.to = i
+      else out.push({ from: i, to: i })
+    })
+    return out
+  })
+  const shown = $derived([...new Set(shade.flatMap((s) => (s ? s.split(', ') : [])))].join(', '))
   const every = $derived(Math.max(1, Math.ceil(34 / band)))
   const point = (e: PointerEvent) => {
     const r = (e.currentTarget as Element).getBoundingClientRect()
@@ -66,8 +78,8 @@
   {#if table}
     <div class="table">
       <table>
-        <thead><tr><th></th>{#each cols[0]?.cells ?? [] as c (c.name)}<th>{c.name}</th>{/each}</tr></thead>
-        <tbody>{#each cols as c (c.key)}<tr><th>{c.title}</th>{#each c.cells as x (x.name)}<td class="num">{x.text}</td>{/each}</tr>{/each}</tbody>
+        <thead><tr><th></th>{#each cols[0]?.cells ?? [] as c (c.name)}<th>{c.name}</th>{/each}{#if shown}<th>Going on</th>{/if}</tr></thead>
+        <tbody>{#each cols as c, i (c.key)}<tr><th>{c.title}</th>{#each c.cells as x (x.name)}<td class="num">{x.text}</td>{/each}{#if shown}<td>{shade[i] ?? ''}</td>{/if}</tr>{/each}</tbody>
       </table>
     </div>
   {:else}
@@ -82,6 +94,7 @@
         on = Math.min(cols.length - 1, Math.max(0, on < 0 ? (by > 0 ? 0 : cols.length - 1) : on + by))
       }}
     >
+      {#each bands as b (b.from)}<rect x={x(b.from) - band / 2} y="0" width={band * (b.to - b.from + 1)} height={h} class="shade" />{/each}
       {#each ticks as t (t.v)}
         <line x1={left} x2={width} y1={y(t.v)} y2={y(t.v)} class="grid" />
         <text x={left - 6} y={y(t.v) + 4} text-anchor="end">{t.text}</text>
@@ -94,10 +107,11 @@
       <div class="tip" style:left="{Math.min(width - 90, Math.max(90, x(on)))}px">
         <b>{cols[on].title}</b>
         {#each cols[on].cells as c (c.name)}<span class="num">{c.text}{cols[on].cells.length > 1 ? ` ${c.name.toLowerCase()}` : ''}</span>{/each}
+        {#if shade[on]}<span>{shade[on]}</span>{/if}
       </div>
     {/if}
   {/if}
-  <div class="row spread small dim"><span class="num">{note}</span><button type="button" class="switch" onclick={() => (table = !table)}>{table ? 'Chart' : 'Table'}</button></div>
+  <div class="row spread small dim"><span class="num">{note}{#if shown}{note ? ' ' : ''}<span class="key"><i></i>{shown}</span>{/if}</span><button type="button" class="switch" onclick={() => (table = !table)}>{table ? 'Chart' : 'Table'}</button></div>
 </div>
 
 <style>
@@ -120,6 +134,24 @@
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
+  .shade,
+  .key i {
+    fill: var(--ink);
+    background: var(--ink);
+    opacity: 0.09;
+  }
+  .key {
+    margin-left: 6px;
+  }
+  .key i {
+    display: inline-block;
+    width: 14px;
+    height: 12px;
+    margin-right: 5px;
+    border-radius: 3px;
+    opacity: 0.18;
+    vertical-align: -1px;
+  }
   .over {
     fill: var(--ink);
     opacity: 0.06;
@@ -139,6 +171,7 @@
     pointer-events: none;
   }
   .switch {
+    flex: none;
     min-height: 32px;
     padding: 0 4px;
     text-decoration: underline;

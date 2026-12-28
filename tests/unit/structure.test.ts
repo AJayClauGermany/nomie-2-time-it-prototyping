@@ -145,8 +145,13 @@ describe('tabs with a time', () => {
     expect(at(hand('night', 100), 700)).toBe('night')
     expect(at(hand('gone', 100), 700)).toBe('main')
   })
+  it('give way to the one for what goes on, until someone opens another', () => {
+    const at = (since: number, picked?: number) => shownTab(all, picked === undefined ? null : { id: 'main', at: picked * 60_000 }, 430, 1, 1870 * 60_000, { id: 'night', since: since * 60_000 })?.id
+    expect([at(500), at(500, 400), at(500, 600)]).toEqual(['night', 'night', 'main'])
+  })
 })
 
 it('guesses whether an @ is someone or somewhere', () => {
   expect([guess('mom'), guess('office'), guess('home.kitchen'), guess('sam', ['Lunch with @sam']), guess('arcaplanet', ['Went to @arcaplanet'])]).toEqual(['person', 'place', 'place', 'person', 'place'])
+  expect([guess('niagara_falls'), guess('rome', ['+travel(5 days @rome)']), guess('rome', ['+travel(5 days) @rome']), guess('sam', ['+travel(with @sam)']), guess('sam', ['+travel(5 days) with @sam'])]).toEqual(['place', 'place', 'place', 'person', 'person'])
 })

@@ -97,7 +97,7 @@ const STOP = new Set(['stop', 'stopped', 'end', 'ended', 'finish', 'finished', '
 const BED = /^((went_|go_|going_)?to_(bed|sleep)|(in_)?bed(time)?|goodnight|good_night|asleep|fell_asleep|lights_out|sleep_(start|begin))$/
 const UP = /^(wake|waking|woke|wake_?up|woke_?up|awake|up|(got|get|getting)_up|good_?morning|out_of_bed|wake_?up_time|sleep_(end|stop))$/
 const clockLike = (t: NomieToken) => {
-  const v = readValue(t.raw)
+  const v = readValue(t.raw, true)
   return v.kind === 'length' && v.ms < DAY && t.raw!.includes(':') ? v.ms : undefined
 }
 /** `work_start` and `start_work` both begin `work`. */
@@ -197,7 +197,7 @@ export function study(backup: Backup): Study {
       }
       // A 1 in a survey is mostly Nomie's, and would make every night look short.
       if (Number.isFinite(t.value) && !(asked && t.value === 1)) values.get(t.name)!.push(t.value)
-      const v = readValue(t.raw)
+      const v = readValue(t.raw, true)
       if (v.kind === 'between') s.units.between++
       else if (v.kind === 'length') s.units[t.raw.includes(':') ? 'clock' : /h/i.test(t.raw) ? 'h' : /m/i.test(t.raw) ? 'm' : 's']++
       if ((v.kind === 'length' ? v.ms / 1000 : v.kind === 'number' && s.type === 'timer' ? v.n : 0) % 60) s.measured++
@@ -510,7 +510,7 @@ export function migrate(s: Study, plan: Plan): Result {
         return replace(t.from, word ? word.to : end, '')
       }
       const untouched = combo && t.name !== combo.tag && t.value === 1
-      const v = readValue(raw)
+      const v = readValue(raw, true)
       if (role.as === 'time') {
         x.time = true
         const ms = v.kind === 'length' ? v.ms : v.kind === 'number' && !v.unit ? v.n * unit : 0
@@ -572,14 +572,16 @@ export function migrate(s: Study, plan: Plan): Result {
         return replace(t.from, end, '')
       }
 
-      const value = plain(v, t, raw)
+      // What is a number here after all, such as `1,5` and `3x8`, stays as it was written. So does a date.
+      const now = readValue(raw)
+      const value = now.kind === 'number' ? now.n : now.kind === 'word' && v.kind === 'number' ? now.word : now.kind === 'length' && v.kind === 'word' ? now.ms / 1000 : plain(v, t, raw)
       x.here.n++
       const counts = typeof value === 'number' && !choices
       x.here.sum += counts ? value : 1
       if (choices && t.value !== 1) because(x, 'read', 0, log.text.slice(t.from, end))
       if (!choices && value !== undefined && value !== t.value) because(x, 'read', 0, log.text.slice(t.from, end))
       // Left as it is wherever Time It reads the same from it.
-      const same = own?.name === tag && (v.kind === 'none' || v.kind === 'word' ? value === undefined || value === (v.kind === 'word' ? v.word : undefined) : v.kind === 'number' && v.n === value)
+      const same = own?.name === tag && (now.kind === 'none' || now.kind === 'word' ? value === undefined || value === (now.kind === 'word' ? now.word : undefined) : now.kind === 'number' && now.n === value)
       if (!same) replace(t.from, end, token(tag, value))
     })
     out += log.text.slice(at)

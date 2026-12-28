@@ -53,7 +53,7 @@ export function hours(ix: Index, tag: string, weeks = 8): number[][] {
 
 export const byWeekday = (ix: Index, tag: string) =>
   [1, 2, 3, 4, 5, 6, 0].map((d) => {
-    const v = [...ix.daily(tag)].slice(-84).filter(([x]) => weekday(x) === d).map(([, y]) => y)
+    const v = [...ix.typical(tag)].slice(-84).filter(([x]) => weekday(x) === d).map(([, y]) => y)
     return { d, n: v.length, v: v.length ? median(v) : 0 }
   })
 
