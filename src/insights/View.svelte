@@ -6,7 +6,7 @@
   import Length from '../charts/Length.svelte'
   import Nights from '../charts/Nights.svelte'
   import Pair from '../charts/Pair.svelte'
-  import Places from '../charts/Places.svelte'
+  import Among from '../charts/Among.svelte'
   import Weekday from '../charts/Weekday.svelte'
   import type { Insight } from '../core/insights'
   import { newId } from '../core/id'
@@ -41,7 +41,7 @@
     {:else if i.chart === 'laps'}<Laps tag={i.tags[0]} />
     {:else if i.chart === 'hours'}<Hours tag={i.tags[0]} />
     {:else if i.chart === 'during'}<During id={i.id.split(':').slice(2).join(':')} context={i.context!} />
-    {:else if i.chart === 'places'}<Places ix={store.past} here={i.id.split(':')[1]} id={i.id.split(':').slice(2).join(':')} />
+    {:else if i.chart === 'among'}<Among kind={i.id.startsWith('place:') ? 'place' : 'person'} ix={store.past} here={i.id.split(':')[1]} id={i.id.split(':').slice(2).join(':')} />
     {:else if i.chart === 'around'}<Around tag={i.tags[0]} rating={i.tags[1]} />
     {:else}<Pair {a} {b} {lag} />{/if}
   {/if}

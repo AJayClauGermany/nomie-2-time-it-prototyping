@@ -5,7 +5,7 @@ import { life } from './span'
 import { leafOf, related } from './tree'
 import { amount } from './units'
 import { runs } from './contexts'
-import { findPlaces } from './places'
+import { among, differing, LIMIT, staysOf, type Differs, type Kind, type One } from './among'
 import { adjust, mean, median, quantile, relation, shift } from './stats'
 
 /**
@@ -22,7 +22,7 @@ export interface Insight {
   basis: string
   sure: 'early' | 'likely' | 'clear'
   tags: string[]
-  chart?: 'nights' | 'length' | 'pair' | 'weekday' | 'laps' | 'hours' | 'around' | 'during' | 'places'
+  chart?: 'nights' | 'length' | 'pair' | 'weekday' | 'laps' | 'hours' | 'around' | 'during' | 'among'
   /** What went on, for sentences about a context. */
   context?: string
   /** For pairs: B is taken this many days after A. */
@@ -66,7 +66,7 @@ export function insights(ix: Index, hour12 = false): Insight[] {
   const timers = [...ix.samples.keys()].filter((tag) => isTimerWithSpans(ix, tag))
   for (const tag of timers) out.push(...rhythm(ix, tag, hour12), ...recently(ix, tag), ...weekends(ix, tag), ...laps(ix, tag))
   for (const tag of ix.samples.keys()) if (ix.wayOf(tag) === 'last') out.push(...lately(ix, tag))
-  out.push(...around(ix), ...during(ix, hour12), ...places(ix, hour12), ...pairs(ix, hour12))
+  out.push(...around(ix), ...during(ix, hour12), ...whereAndWhom(ix, hour12, 'place'), ...whereAndWhom(ix, hour12, 'person'), ...pairs(ix, hour12))
   const order = { clear: 0, likely: 1, early: 2 }
   return out.sort((a, b) => order[a.sure] - order[b.sure])
 }
@@ -436,24 +436,41 @@ function during(ix: Index, hour12: boolean): Insight[] {
   return out
 }
 
-/** How one place differs from the others someone went to. */
-function places(ix: Index, hour12: boolean): Insight[] {
+/** What went on whenever someone was there, but not with the others. It may as well have been that. */
+const alwaysIn = (ix: Index, x: Differs) =>
+  [...ix.contexts.keys()].filter((c) => !c.includes('.')).find((c) => {
+    const days = ix.during(c)
+    const share = (list: string[]) => list.filter((d) => days.has(d)).length / list.length
+    return share(x.one.days.map(([d]) => d)) >= 0.8 && share(x.others.flatMap((o) => o.days.map(([d]) => d))) < 0.5
+  })
+
+/** How it is at one place compared with the others, and with one person compared with others. */
+function whereAndWhom(ix: Index, hour12: boolean, kind: Kind): Insight[] {
   const out: Insight[] = []
+  const stays = staysOf(ix, kind)
+  if (stays.at.length < 2) return out
   const seen = new Set<string>()
-  if (!ix.episodes.some((e) => e.with)) return out
-  for (const x of findPlaces(ix, series(ix, hour12, true)).filter((x) => x.q < 0.1)) {
-    const { series: s, place } = x
+  const names = (o: One) => o.names.map((n) => ix.nounName(n)).join(' and ')
+  for (const x of differing(ix, series(ix, hour12, true).map((s) => among(ix, s, stays))).filter((x) => x.q < LIMIT[kind])) {
+    const { series: s, one } = x
     if (seen.has(s.tag)) continue
-    const [a, b] = [place.days.map((d) => d[1]), x.rest].map((v) => s.show(middle(ix, s, v)))
+    const [a, b] = [one.days.map((d) => d[1]), x.rest].map((v) => s.show(middle(ix, s, v)))
     if (a === b) continue
     seen.add(s.tag)
     const does = s.time ? 'is at' : ix.isTime(s.tag) ? 'typically comes to' : 'averages'
-    const others = x.others.reduce((n, p) => n + p.times, 0)
+    const others = x.others.reduce((n, o) => n + o.times, 0)
+    const [when, than] = kind === 'place'
+      ? [`In ${names(one)}`, x.others.length === 1 ? `in ${names(x.others[0])}` : 'in other places']
+      : [`${x.night ? 'After a day' : 'On days'} with ${names(one)}`, `with ${x.others.length === 1 ? names(x.others[0]) : 'others'}`]
+    const often = kind === 'place'
+      ? `${one.days.length} days there${one.times > 1 ? ` in ${one.times} visits` : ', so far only one visit'}`
+      : `${one.days.length} days${one.times > 1 ? '' : ' in a row, so far only once'}`
+    const within = kind === 'person' ? alwaysIn(ix, x) : undefined
     out.push({
       // One visit was also one week, with its weather and its company.
-      id: `place:${place.name}:${s.id}`, tags: [s.tag], chart: 'places', sure: place.times < 2 || others < 2 ? 'early' : x.q < 0.01 && place.times > 2 ? 'clear' : 'likely',
-      text: `In ${ix.nounName(place.name)}, ${s.name} ${does} ${a} rather than ${b} in ${x.others.length === 1 ? ix.nounName(x.others[0].name) : 'other places'}.`,
-      basis: `${place.days.length} days there${place.times > 1 ? ` in ${place.times} visits` : ', so far only one visit'}, against ${x.rest.length}. That does not say why`,
+      id: `${kind}:${one.name}:${s.id}`, tags: [s.tag], chart: 'among', sure: one.times < 2 || others < 2 || within ? 'early' : x.q < 0.01 && one.times > 2 ? 'clear' : 'likely',
+      text: `${when}, ${s.name} ${does} ${a} rather than ${b} ${than}.`,
+      basis: `${often}${within ? `, nearly all with “${ix.contextName(within)}”` : ''}, against ${x.rest.length}. That does not say why`,
     })
     if (out.length >= 4) break
   }

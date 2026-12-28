@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Places from '../charts/Places.svelte'
+  import Among from '../charts/Among.svelte'
   import { isWhere } from '../core/contexts'
   import { ago } from '../core/time'
   import { below, isUnder } from '../core/tree'
@@ -65,7 +65,8 @@
     </section>
   {/if}
   <!-- Being away is one thing, whether it was called a trip or a holiday. -->
-  {#if n.what === 'place' && during.length}<Places ix={store.ix} name={during.some((x) => isWhere(x.e.name)) ? undefined : during[0].e.name} here={name} title />{/if}
+  {#if n.what === 'place' && during.length}<Among kind="place" ix={store.ix} name={during.some((x) => isWhere(x.e.name)) ? undefined : during[0].e.name} here={name} title />
+  {:else if n.what === 'person' && list.length}<Among kind="person" ix={store.ix} here={name} title />{/if}
   <section class="stack tight">
     <h3>{list.length ? `Mentioned ${list.length === 1 ? 'once' : `${list.length} times`}, last ${ago(list.at(-1)!.at, clock.now())}` : 'Not mentioned yet'}</h3>
     {#each latest as x (x.id)}<div><span class="small dim">{dayName(x.at)}</span><NoteLine note={x} time={false} /></div>{/each}

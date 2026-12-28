@@ -172,7 +172,7 @@ A tracker says what happened. A context, with a `+`, says what it happened in, a
 - **It can keep reminders quiet.** Those about something that is put away are quiet anyway. Countdowns, and an alarm someone set, still ring
 - **Changing the days changes the notes.** The first one says from when to when, and the others no longer contradict it
 
-### One place against another
+### One place against another, and one person against others
 
 “In Rome, coffee averages 3.9 rather than 1.7 in Niagara Falls.” The card of a context, and that of each place, also shows them one below the other: a dot for each day, for whatever is tracked.
 
@@ -183,7 +183,18 @@ A tracker says what happened. A context, with a `+`, says what it happened in, a
 - **Neighbouring days are taken to be alike**, even if so few days cannot show it. In simulations, treating them as separate evidence found differences that were not there in up to a third of cases. The price is that a real difference is often only seen in the dots until the second visit
 - **The cards look at all years, the sentences at the last six months**, like all others
 
-Not done: comparing people in the same way, places nested in others (`@italy.rome` does not count for `@italy`), contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
+People are compared in the same way, as in “On days with Sam, mood averages 4.2 rather than 3.1 with others”, with some differences:
+
+- **Being mentioned is enough.** “Dinner with @maya” is a day with her. So is “thought about @maya”, which cannot be told apart. The card of a context only shows those who were part of it
+- **They are compared with days with others**, not with days alone. Days without anyone are the line
+- **Those always seen together are one**: “Mom and Dad”
+- **The night after counts**, not the one before: “After a day with Sam, sleep typically comes to …”
+- **A walk with Sam does not mean that one walks more with Sam.** What was mostly logged in the same note is left out, unless it is a rating
+- **If someone was only there on holiday, it says so**, and it stays a first impression, since it may have been the holiday
+- **It takes more to say something about a person.** With made-up people who had nothing to do with anything, something was claimed in 3 of 100 half years. With the limit for places, it was 1 in 10
+- **It stays with the person.** Neither plugins nor assistants can read insights
+
+Not done: places nested in others (`@italy.rome` does not count for `@italy`), contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
 
 ## Coming from Nomie
 

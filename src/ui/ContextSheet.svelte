@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Places from '../charts/Places.svelte'
+  import Among from '../charts/Among.svelte'
   import { isOf, whenText } from '../core/contexts'
   import { compare, findDuring, middle, series } from '../core/insights'
   import { daysBetween } from '../core/time'
@@ -95,7 +95,8 @@
     </section>
   {/if}
 
-  <Places ix={store.ix} {name} title />
+  <Among kind="place" ix={store.ix} {name} title />
+  <Among kind="person" ix={store.ix} {name} title />
 
   <ContextNow {c} />
 

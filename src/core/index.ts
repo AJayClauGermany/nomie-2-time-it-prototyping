@@ -50,7 +50,7 @@ export class Index {
   mentions: Mention[] = []
   readonly #cards: Map<string, Card>
   readonly #nouns: Map<string, Pick<Noun, 'what'> & Partial<Pick<Noun, 'label'>>>
-  readonly #places = new Map<string, boolean>()
+  readonly #kinds = new Map<string, Noun['what']>()
   #away: Set<string> | undefined
   #typical = new Map<string, Map<string, number>>()
   #episodes: Episode[] | undefined
@@ -270,11 +270,12 @@ export class Index {
 
   /** What was going on, and for how long, in order. */
   get episodes(): Episode[] {
-    return (this.#episodes ??= episodesOf(this.mentions, this.calendar, (name) => this.isPlace(name)))
+    return (this.#episodes ??= episodesOf(this.mentions, this.calendar, (name) => this.nounIs(name) === 'place'))
   }
-  isPlace(name: string): boolean {
-    let is = this.#places.get(name)
-    if (is === undefined) this.#places.set(name, (is = (this.#nouns.get(name)?.what ?? guess(name, (this.people.get(name) ?? []).slice(-20).map((s) => s.note!.text))) === 'place'))
+  /** Someone, somewhere or something. */
+  nounIs(name: string): Noun['what'] {
+    let is = this.#kinds.get(name)
+    if (!is) this.#kinds.set(name, (is = this.#nouns.get(name)?.what ?? guess(name, (this.people.get(name) ?? []).slice(-20).map((s) => s.note!.text))))
     return is
   }
   /** The cards behind what goes on at a moment. For a kind of something, also those of the more general, after its own. */

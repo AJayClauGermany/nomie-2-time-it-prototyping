@@ -99,22 +99,22 @@ export function relation(x: number[], y: number[], group?: number[]): { r: numbe
 const ALIKE = 0.45
 export function differs(there: boolean[], y: number[], group: number[]): number {
   const n = y.length
-  const less = (v: number[], by: (i: number) => string) => {
-    const sums = new Map<string, [total: number, count: number]>()
+  const less = (v: number[], by: (i: number) => number) => {
+    const sums = new Map<number, [total: number, count: number]>()
     v.forEach((q, i) => {
       const s = sums.get(by(i)) ?? [0, 0]
       sums.set(by(i), [s[0] + q, s[1] + 1])
     })
     return v.map((q, i) => q - sums.get(by(i))![0] / sums.get(by(i))![1])
   }
-  const x = less(there.map(Number), (i) => String(group[i]))
-  const r = less(ranks(y), (i) => String(group[i]))
+  const x = less(there.map(Number), (i) => group[i])
+  const r = less(ranks(y), (i) => group[i])
   const alike = (v: number[], lag: number) => {
     const all = v.reduce((a, q) => a + q * q, 0)
     return all ? v.reduce((a, q, i) => a + (i + lag < n ? q * v[i + lag] : 0), 0) / all : 0
   }
   // Taking out averages makes neighbours look less alike than they are, which the second part makes up for.
-  const next = Math.max(ALIKE, Math.min(0.9, alike(less(r, (i) => String(there[i])), 1) + 3 / n))
+  const next = Math.max(ALIKE, Math.min(0.9, alike(less(r, (i) => Number(there[i])), 1) + 3 / n))
   let shared = 0
   for (let k = 1; k <= Math.min(7, Math.floor(n / 3)); k++) shared += (1 - k / n) * alike(x, k) * next ** k
   const worth = Math.max(3.5, Math.min(n, n / Math.max(0.2, 1 + 2 * shared)))

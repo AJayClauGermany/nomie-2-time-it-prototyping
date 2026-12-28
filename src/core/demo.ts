@@ -36,7 +36,7 @@ export function demo(days: number, now: number, seed = 7): { notes: Omit<Note, '
     const rest = wd === 6 || wd === 0
     const holiday = i % 42 >= 14 && i % 42 <= 20
     if (i % 42 === 20) say(start + 9 * HOUR, `Finally +holiday(7 days ${i % 84 === 20 ? 'to @niagara_falls' : 'in @rome with @grandma'})`)
-    if (i % 30 === 2) say(start + 17 * HOUR, 'The house is full +visitors(3 days with @mom and @dad)')
+    if (i % 30 === 2) say(start + 17 * HOUR, 'The house is full +visitors(3 days with @mum and @dad)')
 
     // The night that ends on this day.
     const hours = 7.4 + (rest ? 0.9 : 0) - (lateCoffee ? 0.85 : 0) + gauss() * 0.55

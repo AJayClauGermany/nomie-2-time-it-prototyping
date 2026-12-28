@@ -216,3 +216,23 @@ test('places are compared with each other', async ({ page }) => {
   await expect(sheet(page).locator('[aria-current]')).toContainText('Rome')
   expect(await sheet(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
 })
+
+test('people are compared with each other, on their cards and where they were together', async ({ page }) => {
+  await atTime(page)
+  await madeUp(page, 120)
+  await open(page, 'more/contexts')
+  // Mum and Dad were always there together, so there is nobody to compare them with.
+  await button(page, /^Visitors (?!starts)/).click()
+  await expect(sheet(page).getByRole('heading', { name: 'When' })).toBeVisible()
+  await expect(sheet(page)).not.toContainText('Person by person')
+  await sheet(page).getByRole('button', { name: '👤 Mum', exact: true }).first().click()
+  const part = sheet(page).locator('section', { hasText: 'Person by person' })
+  await part.getByLabel('Compare').selectOption({ label: 'mood' })
+  await expect(part.locator('[aria-current]')).toContainText('Mum')
+  // Never one without the other.
+  await expect(part.getByRole('button', { name: /Maya 👤 Leo/ })).toBeVisible()
+  await part.getByRole('button', { name: /Sam/ }).click()
+  await expect(sheet(page).locator('[aria-current]')).toContainText('Sam')
+  await expect(sheet(page).locator('section', { hasText: 'Person by person' })).toContainText('without any of them')
+  expect(await sheet(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0)
+})
