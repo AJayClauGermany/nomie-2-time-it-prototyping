@@ -1,12 +1,14 @@
 import { dayName } from '../charts/charts'
 import { changeNoun, COMMON, contextToken, inWords, isOf, isOn, isWhere, newIn, readWhen, rewrite, rhythmOf, timeIn, withOn, type Episode, type When } from '../core/contexts'
+import { goingOn, type Going } from '../core/going'
 import { FACES, surely } from '../core/nouns'
-import { toTag, type Token } from '../core/text'
+import { toTag, tokens, type Token } from '../core/text'
 import { addDays, clock as clockText, daysBetween, human, minuteOf } from '../core/time'
 import { labelOf } from '../core/tree'
 import type { Context, Noun } from '../core/types'
+import { load, save } from '../platform/local'
 import { write } from './actions'
-import { editNoun, knownNoun, nounOf, nounText } from './nouns'
+import { editNoun, knownNoun, nounOf, nouns, nounText } from './nouns'
 import { store } from './store.svelte'
 import { say } from './toast.svelte'
 
@@ -87,6 +89,38 @@ function lasting(w: When, label: string): { text: string; ok: boolean } | undefi
   if (w.kind === 'hours') return { text: `${label} ${w.from === undefined ? 'until' : `from ${minute(w.from)} to`} ${minute(w.to)}`, ok: true }
   if (w.last === undefined) return { text: `${label} ${w.first === store.today ? 'from today' : `since ${day(w.first)}`}, until you say it is over`, ok: true }
   return { text: `${label}: ${rangeText(w.first, w.last)}, ${daysText(daysBetween(w.first, w.last) + 1)}`, ok: true }
+}
+
+const keyOf = (token: string) => { const [t] = tokens(token); return [t.name, ...(t.parts ?? []).map((p) => p.name)].join(' ') }
+/** What goes on for days, found in someone's own words. What was refused before is not asked about again: they may just live there. */
+export function heard(text: string, at: number): Going[] {
+  const written = new Set(tokens(text).filter((t) => t.type === 'context').map((t) => t.name))
+  const no = new Set(load<string[]>('not going', []))
+  const day = store.ix.dayOf(at)
+  return goingOn(text, {
+    today: day,
+    on: store.ix.episodes.filter((e) => isOn(e, at)).map((e) => ({ name: e.name, with: withOn(e, day) })),
+    names: nouns().map(({ noun }) => ({ label: noun.label, name: noun.name, what: noun.what })),
+    own: contexts(false).map(({ name }) => ({ name, label: contextOf(name).label })),
+  }).filter((g) => !written.has(g.name) && (g.sure || !no.has([g.name, ...g.nouns.map((n) => n.name)].join(' '))) &&
+    // Whoever has a tracker of that name counts it there.
+    (!store.byTag.has(g.name) || store.ix.contexts.has(g.name)))
+}
+export const refuse = (token: string) => save('not going', [...new Set([...load<string[]>('not going', []), keyOf(token)])].slice(-300))
+/** A card for everyone and everywhere new, as they were called. */
+export function meetAll(list: { name: string; label: string; what: Noun['what'] }[]) {
+  for (const { name, label, what } of list) if (!store.get('noun', name) && !store.ix.people.has(name)) editNoun(name, { label: label.replace(/^./, (c) => c.toUpperCase()), what })
+}
+type Named = { name: string; label: string; what: Noun['what'] }
+const calling = (n: Named) => (store.get('noun', n.name) || store.ix.people.has(n.name) ? nounOf(n.name).label : n.label.replace(/^./, (c) => c.toUpperCase()))
+/** What was understood: "✈️ Travelling to Rome", and from when to when. */
+export function understood(token: string, nouns: Named[]): { what: string; when: string } {
+  const [t] = tokens(token)
+  const c = contextOf(t.name)
+  const some = (what: Noun['what'], lead: string) => { const list = nouns.filter((n) => n.what === what).map(calling); return list.length ? `${lead}${list.join(' and ')}` : '' }
+  const w = readWhen(timeIn(t), store.today)
+  const when = w.kind === 'end' ? 'over' : w.kind !== 'days' ? 'today' : w.last === undefined ? `${w.first === store.today ? 'from today' : `since ${day(w.first)}`}, until you say it is over` : w.first === store.today ? `until ${day(w.last)}` : rangeText(w.first, w.last)
+  return { what: `${signOf(c)} ${c.label}${some('place', c.name.startsWith('travel') ? ' to ' : ' in ')}${some('person', nouns.some((n) => n.what === 'place') || isWhere(c.name) ? ' with ' : ': ')}`, when }
 }
 
 /** What can be said about how long with one tap. */

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import { suggest, type Suggestion } from '../core/suggest'
-  import { flat, insideOf, token, tokens, toTag } from '../core/text'
+  import { flat, insideOf, prose, token, tokens, toTag } from '../core/text'
   import { clock as clockText, human, minuteOf, offsetAt } from '../core/time'
   import { controlFor } from '../inputs/registry'
   import type { Answer } from '../inputs/shared'
@@ -19,7 +19,8 @@
   import { models } from '../platform/models.svelte'
   import { sorter } from '../state/said.svelte'
   import { answerOf, withUnit } from '../state/asks.svelte'
-  import { contexts, contextOf, lengths, readingOf, signOf } from '../state/contexts'
+  import { contexts, contextOf, heard, lengths, meetAll, readingOf, signOf, understood } from '../state/contexts'
+  import { goingToken, type Going } from '../core/going'
   import { isWhere, mapContexts, timeIn } from '../core/contexts'
   import { kindsOf } from '../state/log'
   import { reading, writing } from '../state/reading'
@@ -152,6 +153,12 @@
   const later = $derived(lab.pick('said') === 'after' && !target)
   const found = $derived(!later && text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
 
+  const goes = $derived(!later && text.length > 3 ? heard(prose(text), clock.now()) : [])
+  function goOn(g: Going) {
+    meetAll(g.nouns)
+    text = `${text.trimEnd()} ${goingToken(g, store.today)}`
+  }
+
   function put(o: (typeof options)[number]) {
     if (!typing) return
     const from = caret - typing[2].length
@@ -197,8 +204,8 @@
     const body = { text, media: $state.snapshot(media) }
     const place = store.settings.places ? await here() : null
     for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), from: store.me.id, on: [store.me.id] })
-    const heard = !body.text.trim() && models.has('speech') && body.media.some((m) => m.type.startsWith('audio/'))
-    if (later && (heard || body.text.trim()) && !isWritten(body.text)) sorter.take(body.text, { ...(when ? { at: when } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
+    const spoken = !body.text.trim() && models.has('speech') && body.media.some((m) => m.type.startsWith('audio/'))
+    if (later && (spoken || body.text.trim()) && !isWritten(body.text)) sorter.take(body.text, { ...(when ? { at: when } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
     else write(body.text, { ...(when ? { at: when } : {}), ...(target ? { span: target } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
     text = ''
     media = []
@@ -231,7 +238,7 @@
       const r = await record()
       rec = r
       const before = text
-      if (store.settings.listen && canListen()) unlisten = await listen((heard) => (text = `${before} ${heard}`.trim()))
+      if (store.settings.listen && canListen()) unlisten = await listen((words) => (text = `${before} ${words}`.trim()))
       const tick = () => {
         if (rec !== r) return
         level = r.level()
@@ -284,8 +291,9 @@
   {:else if under}
     {const View = $derived(controlFor(under.tracker).view)}
     <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
-  {:else if found.length}
+  {:else if found.length || goes.length}
     <div class="scroll opts" aria-label="Found in your words">
+      {#each goes as g (g.name)}<button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => goOn(g)}><Icon name="plus" size={14} /> {understood(goingToken(g, store.today), g.nouns).what}</button>{/each}
       {#each found as s (s.tag)}
         {const t = $derived(store.tracker(s.tag))}
         <button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => accept(s)}><Icon name="plus" size={14} /> {t.emoji} {t.label} {s.ms ? human(s.ms) : t.type === 'yesno' ? (s.value ? 'yes' : 'no') : (t.type === 'text' ? '' : (s.value ?? ''))}</button>

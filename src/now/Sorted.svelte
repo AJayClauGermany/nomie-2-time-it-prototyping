@@ -18,7 +18,7 @@
   <section class="card" aria-label="Sorted for you">
     <div class="row spread"><h2>Sorted for you</h2>{#if done.length > 1}<button type="button" class="button small quiet" onclick={() => done.forEach((s) => sorter.done(s.id))}>All fine</button>{/if}</div>
     {#each list.slice(0, 4) as s (s.id)}
-      {const asks = $derived(sorter.guesses(s).length)}
+      {const asks = $derived(sorter.guesses(s).length + sorter.goes(s).filter((g) => g.asked).length)}
       <div class="row line">
         <button type="button" class="grow" onclick={() => ui.show({ kind: 'said', id: s.id })}>
           <span class="cut said">{s.text ? `“${s.text}”` : '🎙️ A recording'}</span>

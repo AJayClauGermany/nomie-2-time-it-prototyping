@@ -194,7 +194,26 @@ People are compared in the same way, as in “On days with Sam, mood averages 4.
 - **It takes more to say something about a person.** With made-up people who had nothing to do with anything, something was claimed in 3 of 100 half years. With the limit for places, it was 1 in 10
 - **It stays with the person.** Neither plugins nor assistants can read insights
 
-Not done: places nested in others (`@italy.rome` does not count for `@italy`), contexts found in what was said (“I'm ill”), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
+Not done: places nested in others (`@italy.rome` does not count for `@italy`), and showing them in a calendar. Plugins cannot see them. An assistant that may read notes sees them in the text, as before.
+
+### Said rather than written
+
+“I'm ill”, “we're off to Rome until Friday” and “Mom is visiting for three days” become the same `+sick(start)` anybody can write, in the entry where it was said. Again only rules, and no model.
+
+| Notes                                                          | Right         | Wrong detail | Missed | Invented |
+| -------------------------------------------------------------- | ------------- | ------------ | ------ | -------- |
+| Written before the rules, never tuned on (41, with 25 to find) | **22 of 25**  | 2            | 1      | 0        |
+| Used to work on the rules (52, with 33 to find)                | 33 of 33      | 0            | 0      | 0        |
+| All the other notes, about anything (380)                      |               |              |        | 4 found, all about being ill, 2 of them with the wrong length |
+
+- **A wrong one is worse than a wrong coffee**, because it colours every day until someone notices. So wishes (“I want to go on holiday”), other people (“my son is sick”), what usually happens and what was cancelled are left alone, and an end only ends what goes on
+- **What was understood is said right away**, with **Undo**: “🤒 Sick, from today”. In the sheet, each has **Not that**
+- **“I'm in Berlin” is a question.** Many people live there. After a No, that place is not asked about again. With a length, or on the way there, it is not asked
+- Whoever already has `+ill` or `+vacation` keeps that name. Contexts of one's own are recognised by their name: “exams are over”
+- “Until Friday”, said on a Friday, is a week from then. Whoever means today says today. Written in brackets, it still is today
+- With **While you type** in the Lab, it is a chip like any other
+
+**Take this with care**, too: the notes and the rules have the same author, and only English is known. Places need a capital letter, unless they were mentioned before.
 
 ## Coming from Nomie
 

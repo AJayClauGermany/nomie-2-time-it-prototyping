@@ -76,6 +76,8 @@ export interface Said {
   guesses?: { row: string; tag: string; words: string }[]
   /** Common things it was about that are not tracked yet. */
   offers?: string[]
+  /** What goes on for days that was in it, as it stands in the note. With `asked`, it only will after a Yes. */
+  goes?: { token: string; words: string; note?: string; nouns: { name: string; label: string; what: Noun['what'] }[]; asked?: true }[]
   /** Someone looked it over. */
   seen?: boolean
 }

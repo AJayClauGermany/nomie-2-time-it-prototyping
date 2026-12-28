@@ -1,4 +1,5 @@
 import { entriesOf, isWritten } from '../core/entries'
+import { goingToken } from '../core/going'
 import { untracked } from '../core/library'
 import { newId } from '../core/id'
 import { sort, type Hint } from '../core/sort'
@@ -11,6 +12,7 @@ import { soundOf } from '../platform/sound'
 import { ui } from '../ui/ui.svelte'
 import { rowOf as split, write } from './actions'
 import { clock } from './clock.svelte'
+import { heard, meetAll, refuse, understood } from './contexts'
 import { nouns } from './nouns'
 import { store } from './store.svelte'
 import { tabs } from './tabs.svelte'
@@ -31,6 +33,9 @@ class Sorter {
     return (s.made ?? []).map(split).filter((r) => store.get(r.kind, r.id))
   }
   guesses = (s: Said) => (s.guesses ?? []).filter((g) => { const r = split(g.row); return !!store.get(r.kind, r.id) })
+
+  /** What goes on that was in it: what stands in a note already, and what is still to be asked. */
+  goes = (s: Said) => (s.goes ?? []).filter((g) => g.asked || (!!g.note && !!store.get('note', g.note)?.text.includes(g.token)))
 
   /** Takes it as it is and lets the person go on. */
   take(text: string, more: { at?: number; media?: string[]; place?: Place } = {}) {
@@ -96,15 +101,20 @@ class Sorter {
     const sorted = sort(s.text, [...store.trackers, ...untracked(store.trackers)], { now: s.at, hints, wakes: this.#wakes() })
     const refused = new Set(load<string[]>('unwanted', []))
     const offers = [...new Set(sorted.facts.map((f) => f.tag))].filter((t) => !store.byTag.has(t) && !refused.has(t))
-    if (isWritten(s.text) || (!sorted.facts.some((f) => store.byTag.has(f.tag)) && !sorted.tasks.length && !offers.length)) {
+    const today = store.ix.dayOf(s.at)
+    const goes = isWritten(s.text) ? [] : heard(s.text, s.at).map((g) => ({ ...g, token: goingToken(g, today) }))
+    const some = sorted.facts.some((f) => store.byTag.has(f.tag)) || sorted.tasks.length > 0 || offers.length > 0
+    if (isWritten(s.text) || (!some && !goes.length)) {
       // Nothing in it to take apart. It is a note, like any other.
       const undo = this.#plain(id)
       return say(again ? 'Found nothing to track in it' : 'Saved', undo)
     }
-    const list = entriesOf(s.text, sorted, { now: s.at, hints, tracker: (t) => store.byTag.get(t), names: nouns().map(({ noun }) => ({ name: noun.name, label: noun.label })) })
+    const list = entriesOf(s.text, sorted, { now: s.at, hints, tracker: (t) => store.byTag.get(t), dayOf: (ms) => store.ix.dayOf(ms), going: goes.map((g) => ({ from: g.from, nouns: g.nouns.map((n) => n.name), ...(g.sure ? { token: g.token } : {}) })), names: nouns().map(({ noun }) => ({ name: noun.name, label: noun.label })) })
     const made: string[] = []
     const guesses: NonNullable<Said['guesses']> = []
+    const kept: NonNullable<Said['goes']> = goes.map((g) => ({ token: g.token, words: s.text.slice(g.from, g.to), nouns: g.nouns.map(({ name, label, what }) => ({ name, label, what })), ...(g.sure ? {} : { asked: true as const }) }))
     const undo = store.step(() => {
+      for (const g of goes) if (g.sure) meetAll(g.nouns)
       for (const e of list) {
         const where = { at: e.at, off: offsetAt(e.at) }
         const spans = e.spans.map((x) => {
@@ -119,15 +129,23 @@ class Sorter {
         const note = newId(e.at)
         store.put('note', note, { ...where, text: e.text, said: id, ...(spans.length === 1 ? { span: spans[0] } : {}), ...(e.end && spans.length === 1 ? { mark: 'end' as const } : {}), ...(s.place && Math.abs(e.at - s.at) < 60_000 ? { place: s.place } : {}) })
         made.push(`note:${note}`)
+        for (const n of e.goes) kept[n].note = note
         for (const g of e.guesses) {
           const i = e.spans.findIndex((x) => x.tag === g.tag)
           guesses.push({ row: i >= 0 ? `span:${spans[i]}` : `note:${note}`, ...g })
         }
       }
-      store.put('said', id, { made, guesses: guesses.length ? guesses : undefined, offers: offers.length ? offers : undefined, seen: undefined })
+      store.put('said', id, { made, guesses: guesses.length ? guesses : undefined, offers: offers.length ? offers : undefined, goes: kept.length ? kept : undefined, seen: undefined })
     })
     const n = list.length
-    say(`Sorted into ${n} ${n === 1 ? 'entry' : 'entries'}`, () => { undo(); this.leave(id, true) }, { name: 'Look over', run: () => ui.show({ kind: 'said', id }) })
+    const back = () => { undo(); this.leave(id, true) }
+    const look = { name: 'Look over', run: () => ui.show({ kind: 'said', id }) }
+    const [ask] = kept
+    const sure = kept.filter((g) => !g.asked).map((g) => understood(g.token, g.nouns))
+    // It is about many days, so it is said what was understood, and a single question is answered right there.
+    if (!some && kept.length === 1 && ask.asked) say(`${understood(ask.token, ask.nouns).what}?`, back, { name: 'Yes', run: () => this.goOn(id, ask.token, true) })
+    else if (sure.length) say(sure.length > 1 ? `Sorted. ${sure.map((u) => u.what).join(' · ')}` : `${sure[0].what}, ${sure[0].when.split(',')[0]}`, back, look)
+    else say(`Sorted into ${n} ${n === 1 ? 'entry' : 'entries'}`, back, look)
   }
 
   #clear(id: string) {
@@ -152,15 +170,15 @@ class Sorter {
     if (!store.get('said', id)) return
     store.step(() => {
       this.#clear(id)
-      store.put('said', id, { made: undefined, guesses: undefined, offers: undefined, seen: undefined, ...(text !== undefined ? { text } : {}) })
+      store.put('said', id, { made: undefined, guesses: undefined, offers: undefined, goes: undefined, seen: undefined, ...(text !== undefined ? { text } : {}) })
     })
     return this.work(id)
   }
   /** Looked over. What was offered and not taken is not offered again. */
   done(id: string) {
-    const offers = store.get('said', id)?.offers
+    const { offers, goes } = store.get('said', id) ?? {}
     if (offers) save('unwanted', [...new Set([...load<string[]>('unwanted', []), ...offers])])
-    store.put('said', id, { seen: true, offers: undefined })
+    store.put('said', id, { seen: true, offers: undefined, ...(goes ? { goes: goes.filter((g) => !g.asked) } : {}) })
   }
   /** Starts tracking something that was only talked about, from this one on. */
   track(id: string, t: Tracker) {
@@ -171,6 +189,35 @@ class Sorter {
       if (!b.tiles.some((x) => x.tag === t.tag)) store.put('board', b.id, { tiles: [...b.tiles, { tag: t.tag, size: t.type === 'timer' ? 2 : 1 }] })
     })
     return this.again(id)
+  }
+
+  /** Whether that really goes on. Without a Yes, the words stay as they are. */
+  goOn(id: string, token: string, right: boolean) {
+    const s = store.get('said', id)
+    const g = s?.goes?.find((x) => x.token === token)
+    if (!s || !g || (right && !g.asked)) return
+    const undo = store.step(() => {
+      const { asked, ...rest } = g
+      const n = g.note ? store.get('note', g.note) : undefined
+      let { note } = g
+      if (right) {
+        meetAll(g.nouns)
+        if (n) store.put('note', n.id, { text: `${n.text} ${token}` })
+        else {
+          note = newId(s.at)
+          store.put('note', note, { at: s.at, off: s.off, text: token, said: id })
+        }
+      } else if (n && !asked) {
+        const text = n.text.replace(token, '').replace(/ {2,}/g, ' ').trim()
+        // It had nothing but that.
+        if (text) store.put('note', n.id, { text })
+        else store.remove('note', n.id)
+      }
+      store.put('said', id, { goes: (s.goes ?? []).flatMap((x) => (x !== g && x.token !== token ? [x] : right ? [{ ...rest, note }] : [])), ...(right && !n ? { made: [...(s.made ?? []), `note:${note}`] } : {}) })
+    })
+    if (!right && g.asked) refuse(token)
+    const { what, when } = understood(token, g.nouns)
+    say(right ? `${what}, ${when.split(',')[0]}` : g.asked ? 'Not asked about again' : 'Taken out', undo)
   }
 
   /** From now on these words mean this, and no model has to be asked. */

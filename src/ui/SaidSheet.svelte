@@ -4,6 +4,7 @@
   import { sort } from '../core/sort'
   import Media from '../now/Media.svelte'
   import { forget } from '../state/actions'
+  import { understood } from '../state/contexts'
   import { peers } from '../state/peers.svelte'
   import { sorter } from '../state/said.svelte'
   import { store } from '../state/store.svelte'
@@ -18,6 +19,7 @@
   const made = $derived(said ? sorter.made(said) : [])
   const offers = $derived(said?.offers?.length ? untracked(store.trackers).filter((t) => said.offers!.includes(t.tag)) : [])
   const guesses = $derived(said ? sorter.guesses(said) : [])
+  const goes = $derived(said ? sorter.goes(said) : [])
   const h12 = $derived(store.settings.hour12)
   const time = (at: number, off?: number) => clockText(minuteOf(at, off), h12)
   /** Stretches of time and the words that go with them, as one. */
@@ -31,7 +33,7 @@
   // Words can be tapped, to say what they mean.
   const words = $derived(Array.from(said?.text.matchAll(/\S+\s*/g) ?? [], (m) => ({ from: m.index, to: m.index + m[0].trimEnd().length, text: m[0] })))
   const found = $derived(said && sort(said.text, [...store.trackers, ...offers], { now: said.at }))
-  const used = $derived(said && found ? [...found.facts, ...found.tasks, ...guesses.flatMap((g) => { const from = said.text.indexOf(g.words); return from < 0 ? [] : [{ from, to: from + g.words.length }] })] : [])
+  const used = $derived(said && found ? [...found.facts, ...found.tasks, ...[...guesses, ...goes].flatMap((g) => { const from = said.text.indexOf(g.words); return from < 0 ? [] : [{ from, to: from + g.words.length }] })] : [])
   let pick = $state<{ from: number; to: number } | undefined>()
   const chosen = $derived(pick && words.length ? words.slice(pick.from, pick.to + 1).map((w) => w.text).join('').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') : '')
   function tap(i: number) {
@@ -55,6 +57,10 @@
     if (!text || text === said?.text) return
     pick = undefined
     await sorter.again(id, text)
+    if (!store.get('said', id)) ui.close()
+  }
+  function takeOut(token: string) {
+    sorter.goOn(id, token, false)
     if (!store.get('said', id)) ui.close()
   }
   function remove(l: (typeof lines)[number]) {
@@ -94,6 +100,19 @@
           <span class="grow">Is “{g.words}” {t.emoji} <b>{t.label}</b>?</span>
           <button type="button" class="button small main" onclick={() => sorter.settle(id, g, true)}>Yes</button>
           <button type="button" class="button small" onclick={() => sorter.settle(id, g, false)}>No</button>
+        </div>
+      {/each}
+      {#each goes as g (g.token)}
+        {const u = $derived(understood(g.token, g.nouns))}
+        <div class={['row wrap', g.asked ? 'guess' : 'goes']} role="group" aria-label="Goes on: {u.what}, {u.when}">
+          {#if g.asked}
+            <span class="grow">“{g.words}”: is that <b>{u.what}</b>, {u.when}?</span>
+            <button type="button" class="button small main" onclick={() => sorter.goOn(id, g.token, true)}>Yes</button>
+            <button type="button" class="button small" onclick={() => sorter.goOn(id, g.token, false)}>No</button>
+          {:else}
+            <span class="grow"><b>{u.what}</b><br /><span class="small dim">{u.when}</span></span>
+            <button type="button" class="button small quiet" onclick={() => takeOut(g.token)}>Not that</button>
+          {/if}
         </div>
       {/each}
       {#if offers.length}
@@ -164,6 +183,11 @@
     padding: 8px 12px;
     border-radius: 10px;
     background: color-mix(in oklab, var(--accent) 12%, var(--card));
+  }
+  .goes {
+    padding: 4px 4px 4px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
   }
   ul {
     display: grid;
