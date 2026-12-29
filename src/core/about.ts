@@ -35,6 +35,21 @@ export function through(work: (value: (name: string) => number | null) => number
   }))
 }
 
+/**
+ * How much a day is worth as evidence, next to an exact one that counts as 1. What matters is not how far off it may be,
+ * but how that compares with what is usual from day to day: half an hour either way says little about a night if all of
+ * them are alike, and hardly matters if they differ by hours. `by` is taken as a standard deviation. That is more than a
+ * range would be if it were always right, but people's ranges are too narrow. Only days worth less are in it.
+ */
+export function trust(days: ReadonlyMap<string, number>, by: ReadonlyMap<string, number>): Map<string, number> | undefined {
+  const loose = [...by].filter(([d]) => days.has(d))
+  if (!loose.length) return
+  const all = [...days.values()]
+  const mean = all.reduce((a, b) => a + b, 0) / all.length
+  const usual = all.reduce((a, b) => a + (b - mean) ** 2, 0) / all.length
+  return new Map(usual ? loose.map(([d, x]) => [d, usual / (usual + x * x)]) : [])
+}
+
 /** "about 300 g", "200 to 300 g" or, if it is exact, "300 g". */
 export function loosely(say: (n: number) => string, n: number, by: true | number | undefined): string {
   if (!by) return say(n)

@@ -134,7 +134,7 @@ An estimate used to be a habit: minutes without seconds. Nobody else could know,
 
 - **Two steps, one button.** **≈ Not exact** under a value makes it “about”, `#calories(~500)`. Moving an end of the slider that appears makes it a range, `#calories(400-600)`. Both ends can also be typed, and any control works with it
 - **Stretches of time have it too.** `#run(30-40min)` ends now and is 35 minutes long, give or take 5. For one that is there already, both ends move together, since when it was does not change
-- **It is a middle, and how far off that may be.** Totals, comparisons and insights count with the middle, as before. Which value in between is likelier is neither asked nor assumed
+- **It is a middle, and how far off that may be.** Totals and comparisons count with the middle, as before. Which value in between is likelier is neither asked nor assumed
 - **A day is less unsure than all of its parts.** Three meals of 400 to 600 are 1500, give or take 170 and not 300, since they are hardly ever all wrong in the same direction. That is not true for someone who always guesses too low
 - **“About” without a range** is taken for 20 % either way when it is added up. That number is a guess of mine, and stands in one place, `ROUGHLY`
 - **Said is as good as written.** “About seven hours”, “seven or so”, “sevenish”, “like seven”, “almost seven” and “at least seven” are about 7. “Six or seven hours”, “between six and seven”, “an hour or two” and “seven, give or take one” are ranges. Before, “six or seven hours” became 7. Rules only, and in the notes of `tests/said` they find exactly as much as before
@@ -142,7 +142,11 @@ An estimate used to be a habit: minutes without seconds. Nobody else could know,
 - **It is carried on**: to what is worked out from it (caffeine, formulas), to the chart as a thin line, to CSV as `_low` and `_high`, to Markdown and back, and to assistants
 - **What was habit in Nomie** can be brought along: one box when importing marks every length without seconds as “about”
 
-Not done: insights do not trust days with estimates any less. A meter that was only read roughly counts as exact for what it rose. “Almost seven” and “more than seven” are about seven, without knowing on which side. A time that was only roughly so, “from about eleven to seven”, is still taken as it was said.
+- **Insights trust days with estimates less.** What counts is how far off a day may be compared with how much days usually differ. If your nights differ by an hour, one of “six to seven hours” is worth 0.8 of an exact one, and one of “about seven” a third. It takes more of them before something is said, or called clear, and it says how many there were
+- **The numbers in the sentence stay the plain ones.** A meal out is guessed more often than one from a packet, and is a bigger one. If it counted less in the average too, the average would be too low
+- **Checked with made-up histories**, 3000 of each kind. With exact days only, nothing changes. If all days are rough guesses, something that is not there is found in 1 of 100 instead of 4, and something that is there in 10 instead of 30. With decent ranges it is 55 instead of 64. That is the price for being more careful
+
+Not done: a meter that was only read roughly counts as exact for what it rose. “Almost seven” and “more than seven” are about seven, without knowing on which side. A time that was only roughly so, “from about eleven to seven”, is still taken as it was said.
 
 ## When it was written down
 

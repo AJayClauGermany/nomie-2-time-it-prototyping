@@ -46,6 +46,19 @@ function correlation(x: number[], y: number[], fromX: number, fromY: number, n: 
   return xx && yy ? xy / Math.sqrt(xx * yy) : 0
 }
 export const pearson = (x: number[], y: number[]) => correlation(x, y, 0, 0, x.length)
+/** The same, with some pairs counting less. */
+function weighed(x: number[], y: number[], w: number[]): number {
+  const all = sum(w)
+  const [mx, my] = [x, y].map((v) => v.reduce((a, q, i) => a + q * w[i], 0) / all)
+  let [xy, xx, yy] = [0, 0, 0]
+  for (let i = 0; i < x.length; i++) {
+    const [dx, dy] = [x[i] - mx, y[i] - my]
+    xy += w[i] * dx * dy
+    xx += w[i] * dx * dx
+    yy += w[i] * dy * dy
+  }
+  return xx && yy ? xy / Math.sqrt(xx * yy) : 0
+}
 
 /** How much a series resembles itself `lag` steps later. */
 export const echo = (x: number[], lag = 1) => (x.length > lag + 3 ? correlation(x, x, 0, lag, x.length - lag) : 0)
@@ -64,8 +77,11 @@ export function twoSided(z: number): number {
  *
  * With `group` (small whole numbers), only differences inside each group count. Weekends change almost everything, so without it most
  * things would seem connected through them.
+ *
+ * With `trust` (up to 1 for each), some days count less. They are worth less in the comparison, and all of them together
+ * are only as many days as their trust adds up to. So estimates alone can still show something, but it takes more of them.
  */
-export function relation(x: number[], y: number[], group?: number[]): { r: number; p: number; n: number; worth: number } {
+export function relation(x: number[], y: number[], group?: number[], trust?: number[]): { r: number; p: number; n: number; worth: number } {
   const n = x.length
   const within = (v: number[]) => {
     const r = ranks(v)
@@ -73,17 +89,18 @@ export function relation(x: number[], y: number[], group?: number[]): { r: numbe
     const total: number[] = []
     const count: number[] = []
     group.forEach((g, i) => {
-      total[g] = (total[g] ?? 0) + r[i]
-      count[g] = (count[g] ?? 0) + 1
+      const w = trust ? trust[i] : 1
+      total[g] = (total[g] ?? 0) + r[i] * w
+      count[g] = (count[g] ?? 0) + w
     })
     return r.map((q, i) => q - total[group[i]] / count[group[i]])
   }
   const rx = within(x)
   const ry = within(y)
-  const r = pearson(rx, ry)
+  const r = trust ? weighed(rx, ry, trust) : pearson(rx, ry)
   let shared = 0
   for (let k = 1; k <= Math.min(7, Math.floor(n / 4)); k++) shared += (1 - k / n) * echo(rx, k) * echo(ry, k)
-  const worth = Math.max(3.5, Math.min(n, n / Math.max(0.2, 1 + 2 * shared)))
+  const worth = Math.max(3.5, Math.min(n, n / Math.max(0.2, 1 + 2 * shared)) * (trust ? sum(trust) / n : 1))
   const z = Math.atanh(Math.max(-0.999999, Math.min(0.999999, r))) * Math.sqrt((worth - 3) / 1.06)
   return { r, p: twoSided(z), n, worth }
 }
@@ -95,15 +112,18 @@ export function relation(x: number[], y: number[], group?: number[]): { r: numbe
  *
  * In simulations with two stretches of a week on each side, nothing there was called something at p < 0.005 in up to 0.4%
  * of cases, and in 3% if days were very much alike. One and a half standard deviations were found in 4 out of 10.
+ *
+ * `trust` is the same as for `relation`.
  */
 const ALIKE = 0.45
-export function differs(there: boolean[], y: number[], group: number[]): number {
+export function differs(there: boolean[], y: number[], group: number[], trust?: number[]): number {
   const n = y.length
   const less = (v: number[], by: (i: number) => number) => {
     const sums = new Map<number, [total: number, count: number]>()
     v.forEach((q, i) => {
       const s = sums.get(by(i)) ?? [0, 0]
-      sums.set(by(i), [s[0] + q, s[1] + 1])
+      const w = trust ? trust[i] : 1
+      sums.set(by(i), [s[0] + q * w, s[1] + w])
     })
     return v.map((q, i) => q - sums.get(by(i))![0] / sums.get(by(i))![1])
   }
@@ -117,8 +137,8 @@ export function differs(there: boolean[], y: number[], group: number[]): number 
   const next = Math.max(ALIKE, Math.min(0.9, alike(less(r, (i) => Number(there[i])), 1) + 3 / n))
   let shared = 0
   for (let k = 1; k <= Math.min(7, Math.floor(n / 3)); k++) shared += (1 - k / n) * alike(x, k) * next ** k
-  const worth = Math.max(3.5, Math.min(n, n / Math.max(0.2, 1 + 2 * shared)))
-  return twoSided(Math.atanh(Math.max(-0.999999, Math.min(0.999999, pearson(x, r)))) * Math.sqrt((worth - 3) / 1.06))
+  const worth = Math.max(3.5, Math.min(n, n / Math.max(0.2, 1 + 2 * shared)) * (trust ? sum(trust) / n : 1))
+  return twoSided(Math.atanh(Math.max(-0.999999, Math.min(0.999999, trust ? weighed(x, r, trust) : pearson(x, r)))) * Math.sqrt((worth - 3) / 1.06))
 }
 
 /**
@@ -148,12 +168,24 @@ export function seeded(seed: number): () => number {
   }
 }
 
-/** Difference between two medians, with the range it plausibly lies in (90 %, by resampling). */
-export function shift(before: number[], after: number[], seed = 1): { by: number; low: number; high: number } {
+/**
+ * Difference between two medians, with the range it plausibly lies in (90 %, by resampling). With `trust` for each side,
+ * days that count less are drawn less often, and only as many are drawn as all of them are worth, so the range is wider.
+ */
+export function shift(before: number[], after: number[], trust?: [before: number[], after: number[]], seed = 1): { by: number; low: number; high: number } {
   const by = median(after) - median(before)
   if (before.length < 4 || after.length < 4) return { by, low: -Infinity, high: Infinity }
   const random = seeded(seed)
   const pick = (x: number[]) => x.map(() => x[Math.floor(random() * x.length)])
-  const all = Array.from({ length: 400 }, () => median(pick(after)) - median(pick(before)))
+  const some = (x: number[], w: number[]) => {
+    let all = 0
+    const upTo = w.map((q) => (all += q))
+    return () => Array.from({ length: Math.max(3, Math.round(all)) }, () => {
+      const at = random() * all
+      return x[Math.max(0, upTo.findIndex((u) => u > at))]
+    })
+  }
+  const [b, a] = trust ? [some(before, trust[0]), some(after, trust[1])] : [() => pick(before), () => pick(after)]
+  const all = Array.from({ length: 400 }, () => median(a()) - median(b()))
   return { by, low: quantile(all, 0.05), high: quantile(all, 0.95) }
 }

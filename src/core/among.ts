@@ -134,7 +134,7 @@ export function differing(ix: Index, each: Among[], only?: string): Differs[] {
       if (own.size < 5 || rest.size < 5 || inOneGo(ix, s, one)) continue
       const both = [...own, ...rest].sort(([a], [b]) => (a < b ? -1 : 1))
       if (new Set(both.map(([, v]) => v)).size < 2) continue
-      const p = differs(both.map(([d]) => own.has(d)), both.map(([, v]) => v), both.map(([d]) => (weekday(d) % 6 ? 0 : 1)))
+      const p = differs(both.map(([d]) => own.has(d)), both.map(([, v]) => v), both.map(([d]) => (weekday(d) % 6 ? 0 : 1)), s.worth && both.map(([d]) => s.worth!.get(d) ?? 1))
       tried.push({ series: s, one, others, rest: [...rest.values()], night, p })
     }
   }

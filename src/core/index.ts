@@ -5,7 +5,7 @@ import { oneOf, rises, wayOf, type Way } from './adding'
 import { arithmetic, tokens, type Token } from './text'
 import { Days } from './days'
 import { guess } from './nouns'
-import { addDays, HOUR, minuteOf } from './time'
+import { addDays, HOUR, minuteOf, MIN } from './time'
 import { giveOfSpan, life } from './span'
 import { labelOf, lineOf, takesAfter } from './tree'
 import { isMeasure, unitOf } from './units'
@@ -391,6 +391,21 @@ export class Index {
       const day = this.dayOf(s.end!, s.endOff ?? s.off)
       if (which === 'end') out.set(day, minuteOf(s.end!, s.endOff ?? s.off))
       else if (!out.has(day)) out.set(day, minuteOf(s.start, s.off))
+    }
+    return out
+  }
+
+  /** How far off, in minutes, the start may be on days it was worked out from a length nobody measured. */
+  startsGive(tag: string): Map<string, number> {
+    const out = new Map<string, number>()
+    const seen = new Set<string>()
+    for (const s of this.finished(tag)) {
+      const day = this.dayOf(s.end!, s.endOff ?? s.off)
+      if (seen.has(day)) continue
+      seen.add(day)
+      const long = s.end! - s.start
+      const by = giveOfSpan(s, long)
+      if (by) out.set(day, (by === true ? long * ROUGHLY : by) / MIN)
     }
     return out
   }
