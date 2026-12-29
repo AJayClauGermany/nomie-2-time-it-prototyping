@@ -1,6 +1,7 @@
 <script lang="ts">
   import { newId } from '../core/id'
-  import { life } from '../core/span'
+  import { loosely } from '../core/about'
+  import { giveOfSpan, life } from '../core/span'
   import { clamp, clock as clockText, HOUR, human, MIN, minuteOf, offsetAt } from '../core/time'
   import type { Span } from '../core/types'
   import { drag } from '../inputs/gestures'
@@ -96,8 +97,8 @@
     {const high = $derived(Math.max(3, y(end(s)) - y(s.start)))}
     {const l = $derived(life(s, store.ix.bySpan.get(s.id) ?? [], clock.minute))}
     <div class="block" style:--c="var(--{t.colour})" style:top="{y(s.start)}px" style:height="{high}px" style:left="calc(52px + (100% - 56px) * {lane / blocks.lanes})" style:width="calc((100% - 56px) / {blocks.lanes} - 3px)">
-      <button type="button" onclick={() => ui.show({ kind: 'span', id: s.id })} aria-label="{t.label}, {human(l.active)}">
-        {#if high > 17}<b class="cut">{t.emoji} {t.label}</b>{/if}{#if high > 38}<span class="num small">{human(l.active)}</span>{/if}
+      <button type="button" onclick={() => ui.show({ kind: 'span', id: s.id })} aria-label="{t.label}, {loosely(human, l.active, giveOfSpan(s, l.active))}">
+        {#if high > 17}<b class="cut">{t.emoji} {t.label}</b>{/if}{#if high > 38}<span class="num small">{loosely(human, l.active, giveOfSpan(s, l.active))}</span>{/if}
       </button>
       {#each l.laps as lap (lap.to)}<s style:top="{y(lap.to) - y(s.start)}px"></s>{/each}
       {#if high > 26 && s.start >= from}<i {@attach edge(s, 'start')}></i>{/if}

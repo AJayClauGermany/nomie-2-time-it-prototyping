@@ -10,6 +10,9 @@ import type { Kind } from './types'
  * Deleting wins over anything done elsewhere at the same time, and empties the row. What remains is the fact that it
  * is gone, so nothing deleted lingers in storage, in a file, or on its way to another device. Taking a deletion back
  * starts the row again with `life`, and a newer life replaces an older one whole.
+ *
+ * `made` is when the row was first written down, by the clock of the device. It is no field, so nothing that changes
+ * fields can change it: not an edit, not a plugin, not another device. Should two devices disagree, the earlier counts.
  */
 export interface Row {
   id: string
@@ -22,6 +25,8 @@ export interface Row {
   del?: string
   /** When it was last brought back. */
   life?: string
+  /** When it was first written down, in milliseconds. Missing in rows from before this was kept. */
+  made?: number
 }
 
 /** Wall-clock time that never runs backwards and never repeats. Stamps sort as text. */
@@ -62,6 +67,13 @@ export function latest(row: Row): string {
   return max
 }
 
+/** When a row was first written down. Without `made`, its oldest field says that it was then or before, so `sure` is false. */
+export function madeOf(row: Row): { at: number; sure: boolean } | undefined {
+  if (row.made !== undefined) return { at: row.made, sure: true }
+  const [first] = Object.values(row.t).sort()
+  return first === undefined ? undefined : { at: stampMs(first), sure: false }
+}
+
 export const alive = (row: Row): boolean => !row.del
 
 export const gone = (row: Row, stamp: string): Row => ({ id: row.id, kind: row.kind, f: {}, t: {}, del: stamp, ...(row.life ? { life: row.life } : {}) })
@@ -69,7 +81,7 @@ export const gone = (row: Row, stamp: string): Row => ({ id: row.id, kind: row.k
 /** The newest of each field. Returns `a` itself when `b` adds nothing, so callers can tell. */
 export function merge(a: Row | undefined, b: Row): Row {
   // Written by a version, or a person, that left something in a deleted row.
-  if (b.del && Object.keys(b.t).length) b = gone(b, b.del)
+  if (b.del && (Object.keys(b.t).length || b.made !== undefined)) b = gone(b, b.del)
   if (!a) return b
   if ((a.life ?? '') !== (b.life ?? '')) return (a.life ?? '') > (b.life ?? '') ? a : b
   if (a.del || b.del) return (a.del ?? '') >= (b.del ?? '') ? a : b
@@ -83,12 +95,17 @@ export function merge(a: Row | undefined, b: Row): Row {
       else o.f[k] = b.f[k]
     }
   }
+  if (b.made !== undefined && !(a.made !== undefined && a.made <= b.made)) own().made = b.made
   return out
 }
 
-/** Set fields. `undefined` clears one. Writing to a deleted row starts a new life, with only what is given here. */
-export function write(row: Row | undefined, kind: Kind, id: string, fields: Record<string, unknown>, stamp: string): Row {
-  const next: Row = !row ? { id, kind, f: {}, t: {} } : row.del ? { id, kind, f: {}, t: {}, life: stamp } : { ...row, f: { ...row.f }, t: { ...row.t } }
+/**
+ * Set fields. `undefined` clears one. Writing to a deleted row starts a new life, with only what is given here.
+ * `made` counts only for a row that begins here. One that is there already keeps its own, or its lack of one.
+ */
+export function write(row: Row | undefined, kind: Kind, id: string, fields: Record<string, unknown>, stamp: string, made?: number): Row {
+  const born = made === undefined ? {} : { made }
+  const next: Row = !row ? { id, kind, f: {}, t: {}, ...born } : row.del ? { id, kind, f: {}, t: {}, life: stamp, ...born } : { ...row, f: { ...row.f }, t: { ...row.t } }
   for (const [k, v] of Object.entries(fields)) {
     if (k === 'id') continue
     if (v === undefined) delete next.f[k]
@@ -106,7 +123,8 @@ export function isRow(x: unknown): x is Row {
     typeof r.id === 'string' && r.id.length > 0 && r.id.length < 200 && KINDS.has(r.kind) &&
     typeof r.f === 'object' && r.f !== null && typeof r.t === 'object' && r.t !== null &&
     Object.values(r.t).every((s) => typeof s === 'string' && STAMP.test(s)) &&
-    Object.keys(r.f).every((k) => k in r.t) && [r.del, r.life].every((s) => s === undefined || (typeof s === 'string' && STAMP.test(s)))
+    Object.keys(r.f).every((k) => k in r.t) && [r.del, r.life].every((s) => s === undefined || (typeof s === 'string' && STAMP.test(s))) &&
+    (r.made === undefined || (typeof r.made === 'number' && Number.isFinite(r.made) && r.made > 0))
   )
 }
 const STAMP = /^[0-9a-z]{9}\.[0-9a-z]{4,}\.[\w-]{1,40}$/

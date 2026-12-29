@@ -6,7 +6,7 @@ import { DAY } from '../core/time'
 import { newId } from '../core/id'
 import { labelOf, takesAfter } from '../core/tree'
 import { RESTED, SLEEP } from '../core/library'
-import { alive, gone, Hlc, latest, merge, write, type Row } from '../core/rows'
+import { alive, gone, Hlc, latest, madeOf, merge, stampMs, write, type Row } from '../core/rows'
 import type { Board, Kind, Rows, Setting, Tracker } from '../core/types'
 import * as db from '../platform/db'
 import { load, save } from '../platform/local'
@@ -154,7 +154,7 @@ class Store {
     const old = this.#rows.get(key)?.row
     if (this.#before && !this.#before.has(key)) this.#before.set(key, old)
     this.#keep([// Components hand in reactive objects, which can be neither stored nor sent.
-      write(old, kind, key, $state.snapshot(fields) as Record<string, unknown>, this.#hlc.stamp())])
+      write(old, kind, key, $state.snapshot(fields) as Record<string, unknown>, this.#hlc.stamp(), Date.now())])
     return id
   }
   /** Many at once, as one change and one transaction. Returns how to take it back. */
@@ -201,7 +201,8 @@ class Store {
         if (!old || !alive(old)) rows.push(gone(now, this.#hlc.stamp()))
         else {
           const fields = Object.fromEntries([...new Set([...Object.keys(now.f), ...Object.keys(old.f)])].map((k) => [k, old.f[k]]))
-          rows.push(write(now, now.kind, key, fields, this.#hlc.stamp()))
+          // Taking a deletion back does not make it younger.
+          rows.push(write(now, now.kind, key, fields, this.#hlc.stamp(), old.made))
         }
       }
       this.#keep(rows)
@@ -285,6 +286,21 @@ class Store {
     return { rows: rows.map((s) => s.row).filter((r) => latest(r) !== SEED), rev: this.#rev }
   }
   raw = (id: string) => this.#rows.get(id)
+  /**
+   * When something was really written down, whatever time it says it was, and when it was last changed. By the clock of
+   * the device, which the time machine in the Lab does not move.
+   */
+  trace(kind: 'note' | 'span', id: string): { made: number; sure: boolean; changed: number } | undefined {
+    void this.#changed[kind]
+    const row = this.#rows.get(`${kind}:${id}`)?.row
+    const own = row && alive(row) ? madeOf(row) : undefined
+    if (!row || !own) return
+    // What was said is older than what was sorted out of it, which may have been done again since.
+    const said = typeof row.f.said === 'string' ? this.#rows.get(`said:${row.f.said}`)?.row : undefined
+    const before = said && alive(said) ? madeOf(said) : undefined
+    const first = before && before.at < own.at ? before : own
+    return { made: first.at, sure: first.sure, changed: stampMs(latest(row)) }
+  }
   /** Removes files whose entry was deleted, and leftovers that never became part of one. */
   async sweep() {
     for (const id of await db.blobIds()) {

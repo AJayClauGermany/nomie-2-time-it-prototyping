@@ -7,7 +7,7 @@
   import { DAY, HOUR, human, MIN, offsetAt } from '../core/time'
   import type { Kind, Note, Span, Tracker } from '../core/types'
   import { controls } from '../inputs/registry'
-  import type { Answer } from '../inputs/shared'
+  import type { Exact } from '../inputs/shared'
   import { experiments, lab } from '../lab/experiments.svelte'
   import Judge from '../lab/Judge.svelte'
   import { groups, type Result } from '../lab/probes'
@@ -95,7 +95,7 @@
   }
 
   // Controls
-  let values = $state<Record<string, Answer>>({})
+  let values = $state<Record<string, Exact>>({})
   const sample: Record<string, Tracker> = {
     range: { id: 'x', tag: 'x', label: 'Energy', emoji: '⚡', colour: 'yellow', type: 'range', min: 1, max: 5, step: 1, minLabel: 'Flat', maxLabel: 'Buzzing' },
     value: { id: 'x', tag: 'x', label: 'Weight', emoji: '🪨', colour: 'blue', type: 'value', min: 0, max: 200, step: 2.5, unit: 'kg' },

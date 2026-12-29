@@ -54,6 +54,8 @@ export interface Plan {
   cards: Card[]
   /** The tag that is their night's sleep, by its name in Nomie. */
   sleep: string
+  /** Lengths without seconds were estimates, as some people write them. */
+  rough?: boolean
 }
 
 /** What is known about one tag in Nomie. */
@@ -536,14 +538,16 @@ export function migrate(s: Study, plan: Plan): Result {
         const exact = ((role.unit === 's' && ms % MIN !== 0) || role.ended) && from >= (newest.get(tag) ?? 0) - MIN && ms <= DAY
         if (exact) {
           newest.set(tag, log.at)
-          mine.push({ span: stretch(`${log.id}-${tag}-${t.from}`, tag, from, log.at, log.off), mark: 'end' })
+          const span = stretch(`${log.id}-${tag}-${t.from}`, tag, from, log.at, log.off)
+          if (plan.rough && ms % MIN === 0) span.about = true
+          mine.push({ span, mark: 'end' })
           return replace(t.from, end, '')
         }
         // Someone wrote down in the evening that they slept 7:45. That says how long, not when, so it stays in the note.
         lengths++
         x.here.n++
         x.here.sum += Math.round(ms / 1000) * 1000
-        return replace(t.from, end, token(tag, hms(ms, true)))
+        return replace(t.from, end, token(tag, (plan.rough && ms % MIN === 0 ? '~' : '') + hms(ms, true)))
       }
 
       const choices = role.as === 'keep' ? picks.get(t.name) : undefined

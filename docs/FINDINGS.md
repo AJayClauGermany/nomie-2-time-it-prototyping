@@ -115,7 +115,8 @@ Whatever people write should do. What it is taken for is shown while they write 
 | `#meds(8am)`, `#meds(2 at 8:15)`            | Put at that time of the day, or of the day before if it is still to come       |
 | `#sleep(10:30pm-6:15am)`                    | From when to when                                                              |
 | `1:02:03.5`, `28:30.5`, `1h30`, `2d 3h`     | Lengths, down to fractions of a second and beyond a day                        |
-| `~30`, `3-5`, `1,5`, `1,500`                | About 30, about 4, one and a half, fifteen hundred                             |
+| `~30`, `3-5`, `4±1`, `-2 to 3`              | Not exact, see [below](#what-is-not-exact)                                     |
+| `1,5`, `1,500`                              | One and a half, fifteen hundred                                                |
 | `#mood(great)`, `#mood(4/5)`, `#mood(80%)`  | A place on the scale                                                           |
 
 - **Several values are saved the long way**, `#pressure(#systolic(120) #diastolic(80))`. Changing the parts later changes nothing that was logged, and the text can be read without the app. If one value fits nowhere, nothing is taken apart, and the field says so
@@ -126,6 +127,29 @@ Whatever people write should do. What it is taken for is shown while they write 
 - **What a plugin writes is not taken apart**, since it may only write to the trackers it was allowed to
 
 Not done: a time of day is not moved when an old note is edited, only shown. Saying “the meeting ran from two to three” is still taken for a run by whoever tracks runs, so the ready-made set has a jog instead.
+
+## What is not exact
+
+An estimate used to be a habit: minutes without seconds. Nobody else could know, nor could the app, and a lunch of “500 kcal” looked as sure as one from a packet. Now it is said.
+
+- **Two steps, one button.** **≈ Not exact** under a value makes it “about”, `#calories(~500)`. Moving an end of the slider that appears makes it a range, `#calories(400-600)`. Both ends can also be typed, and any control works with it
+- **Stretches of time have it too.** `#run(30-40min)` ends now and is 35 minutes long, give or take 5. For one that is there already, both ends move together, since when it was does not change
+- **It is a middle, and how far off that may be.** Totals, comparisons and insights count with the middle, as before. Which value in between is likelier is neither asked nor assumed
+- **A day is less unsure than all of its parts.** Three meals of 400 to 600 are 1500, give or take 170 and not 300, since they are hardly ever all wrong in the same direction. That is not true for someone who always guesses too low
+- **“About” without a range** is taken for 20 % either way when it is added up. That number is a guess of mine, and stands in one place, `ROUGHLY`
+- **It is carried on**: to what is worked out from it (caffeine, formulas), to the chart as a thin line, to CSV as `_low` and `_high`, to Markdown and back, and to assistants
+- **What was habit in Nomie** can be brought along: one box when importing marks every length without seconds as “about”
+
+Not done: insights do not trust days with estimates any less. A meter that was only read roughly counts as exact for what it rose. “Slept about 7 hours”, said rather than written, is still taken for 7 hours.
+
+## When it was written down
+
+What is filled in later says when it happened, and nothing said that it was filled in later. Now everything also has the moment it was first written down, by the clock of the device.
+
+- **It cannot be changed**, not by an edit, a plugin, another device, or taking a deletion back. It is not a field of the row but stands beside the fields, so there is no way to write to it. If two devices disagree, the earlier one counts
+- **It is out of the way**: closed, at the bottom of a note or a stretch of time, as “5 h 45 min after it was”. Plugins, assistants, CSV and Markdown do not get it. It does go to your other devices and into the encrypted file, as `made`
+- **What was there before** has no such moment. Its oldest field says “by then at the latest”, and it is shown like that
+- **It is as right as the clock of the device.** Someone who sets that wrong gets a wrong moment. Without a server, nobody else can vouch for it
 
 ## What a day comes to
 
@@ -354,6 +378,7 @@ A second device gets all of it in 1.3 s over a relay and in 5 s directly. Openin
 - “Zen” is a working title. Others: Bare, Just the time, Big clock.
 - Tap logs, hold asks for more, and a timer starts and stops when held. Does it ever stop by accident?
 - Does a day that ends with sleep feel right after a late night, and after one without sleep?
+- Is 20 % right for “about”? And should the end of a night, or a meal, start as “not exact” by itself?
 - With your own Nomie backup: which patterns are not right, and is something you did for time or surveys not recognised at all?
 - Is it fine that insights only look at the last 170 days?
 - Should deleting win even if the same note was edited later on another device? It does now.

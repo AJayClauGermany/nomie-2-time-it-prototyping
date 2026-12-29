@@ -10,7 +10,8 @@ import { parseLength, readLength } from './time'
  *                      first of two parts is minutes. (In Nomie, 35:00 is 35 hours. See `readValue`.)
  *   #run(7:10-7:45)    from when to when, also as 10pm-6am
  *   #meds(8am)         when it was, also as `at 8:15`
- *   #pages(~30), (3-5) roughly. #pushups(3x8) is 24 of them
+ *   #pages(~30)        roughly. (3-5), (4±1) and (-2 to 3) are somewhere in between, see `about.ts`
+ *   #pushups(3x8)      24 of them
  *   #run(5km 28:00)    several at once, which become parts when it is saved, see `brackets.ts`
  *   #mood(good)        a word, for choices
  *   #chips.lays        a kind of chips, see `tree.ts`
@@ -32,9 +33,9 @@ export type Token = {
 }
 export type Value =
   | { kind: 'none' }
-  /** `about`: only roughly. `times`: it was written as so many times something. */
-  | { kind: 'number'; n: number; unit?: string; about?: true; times?: number }
-  | { kind: 'length'; ms: number; about?: true; times?: number }
+  /** `about`: only roughly, or by so much either way if it says `by`. `times`: it was written as so many times something. */
+  | { kind: 'number'; n: number; unit?: string; about?: true; by?: number; times?: number }
+  | { kind: 'length'; ms: number; about?: true; by?: number; times?: number }
   | { kind: 'between'; from: number; to: number }
   /** A time of day, in minutes. */
   | { kind: 'clock'; minute: number }
@@ -49,6 +50,9 @@ const BETWEEN = /^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$/
 const N = String.raw`(?:\d[\d.,]*\d|\d|\.\d+)`
 const UNIT = String.raw`(?:fl\.? ?oz|fluid ounces?|[\p{L}%°µ$€£¥][\p{L}%°µ/\d]*)`
 const RANGE = new RegExp(String.raw`^([$€£¥])?\s*(${N})\s*(${UNIT})?\s*(?:-|–|to)\s*[$€£¥]?(${N})\s*(${UNIT})?$`, 'iu')
+/** Below zero, a dash cannot say it. */
+const FROM_TO = new RegExp(String.raw`^([$€£¥])?\s*([-−]?${N})\s*(${UNIT})?\s+to\s+[$€£¥]?([-−]?${N})\s*(${UNIT})?$`, 'iu')
+const GIVE = /^(.+?)\s*(?:±|\+\/[-−])\s*(.+)$/
 const ONE = new RegExp(String.raw`^([$€£¥])?\s*([-−]?${N})\s*(${UNIT})?$`, 'iu')
 const SPAN = /^(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?\s*[-–]\s*(\d{1,2})(?::(\d{2}))?\s*([ap])?\.?m?\.?$/i
 
@@ -59,6 +63,9 @@ export function readNumber(text: string): number {
   return /^-?(\d+([.,]\d*)?|[.,]\d+)$/.test(s) ? Number(s.replace(',', '.')) : NaN
 }
 const minuteAt = (h: string, m: string | undefined, half: string) => ((Number(h) % 12) + (half.toLowerCase() === 'p' ? 12 : 0)) * 60 + Number(m ?? 0)
+
+/** Without the noise that calculating with fractions leaves behind. */
+const clean = (n: number) => Number(n.toPrecision(12))
 
 /** What people write that Nomie does not know. Undefined if it is none of that. */
 function shorthand(s: string): Value | undefined {
@@ -78,6 +85,15 @@ function shorthand(s: string): Value | undefined {
   if (at && Number(at[1]) < 24 && Number(at[2] ?? 0) < 60) return { kind: 'clock', minute: Number(at[1]) * 60 + Number(at[2] ?? 0) }
 
   // `3 days` and `450ms` may count something, and stay numbers with a unit.
+  const give = GIVE.exec(s)
+  if (give) {
+    const [u, w] = [give[1], give[2]].map((x) => (/[\p{L}%°$€£¥:]/u.test(x) ? (ONE.exec(x)?.[3] ?? '') : undefined))
+    // "300 ± 50 g" and "300 g ± 50" say the unit once for both.
+    const v = readValue(give[1] + (u === undefined ? (w ?? '') : ''))
+    const by = readValue(give[2] + (w === undefined ? (u ?? '') : ''))
+    if (v.kind === 'number' && by.kind === 'number' && by.n > 0 && (!by.unit || by.unit === v.unit)) return { ...v, about: true, by: by.n }
+    if (v.kind === 'length' && by.kind === 'length' && by.ms > 0) return { ...v, about: true, by: by.ms }
+  }
   if (/\d/.test(s) && /[:hms]/i.test(s) && !/^[\d.]+\s*(d|days?|ms)$/i.test(s)) {
     const ms = readLength(s)
     if (ms !== null) return { kind: 'length', ms }
@@ -87,20 +103,24 @@ function shorthand(s: string): Value | undefined {
     const v = readValue(about)
     if (v.kind === 'number' || v.kind === 'length') return { ...v, about: true }
   }
-  const range = RANGE.exec(s)
+  const range = RANGE.exec(s) ?? FROM_TO.exec(s)
   if (range) {
     const [a, b] = [readNumber(range[2]), readNumber(range[4])]
     const [u, w] = [range[3], range[5]]
-    if (a < b && (!u || !w || u.toLowerCase() === w.toLowerCase())) {
-      const v = readValue(`${range[1] ?? ''}${(a + b) / 2}${w ?? u ?? ''}`)
-      if (v.kind === 'number' || v.kind === 'length') return { ...v, about: true }
+    // "3x2-4" is three times something, and not from 3 to 4.
+    if (a < b && !/^[x×]\d/i.test(u ?? '') && (!u || !w || u.toLowerCase() === w.toLowerCase())) {
+      const at = (n: number) => readValue(`${range[1] ?? ''}${clean(n)}${w ?? u ?? ''}`)
+      const [v, top] = [at((a + b) / 2), at(b)]
+      if (v.kind === 'number' && top.kind === 'number') return { ...v, about: true, by: clean(top.n - v.n) }
+      if (v.kind === 'length' && top.kind === 'length') return { ...v, about: true, by: top.ms - v.ms }
     }
   }
   const times = /^(\d+)\s*[x×]\s*(\d.*)$/i.exec(s)
   if (times) {
     const [k, v] = [Number(times[1]), readValue(times[2])]
-    if (v.kind === 'number') return { ...v, n: k * v.n, times: k }
-    if (v.kind === 'length') return { ...v, ms: k * v.ms, times: k }
+    const by = 'by' in v && v.by !== undefined ? { by: k * v.by } : {}
+    if (v.kind === 'number') return { ...v, n: k * v.n, ...by, times: k }
+    if (v.kind === 'length') return { ...v, ms: k * v.ms, ...by, times: k }
   }
   const one = ONE.exec(s)
   if (one && (one[2].includes(',') || /[$€£¥]/.test(one[3] ?? ''))) {

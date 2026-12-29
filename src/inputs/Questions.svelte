@@ -8,7 +8,9 @@
   import { store } from '../state/store.svelte'
   import Icon from '../ui/Icon.svelte'
   import { controlFor } from './registry'
-  import type { Answer } from './shared'
+  import Amount, { canBeLoose } from './Amount.svelte'
+  import { isLoose, type Answer } from './shared'
+  import { loosely } from '../core/about'
 
   /** Several values asked for at once: on one card, one after the other, or as gaps in a sentence. */
   let { tags, answers = $bindable(), latest = false, form = lab.pick('form'), onlast }: {
@@ -27,16 +29,18 @@
   let gap = $state<string | null>(null)
   const OneTap = ['chips', 'faces', 'scale', 'yesno', 'select']
 
-  const words = (t: Tracker, v: Answer) => (v === null || v === undefined ? '…' : t.type === 'yesno' ? (v ? 'yes' : 'no') : typeof v === 'number' ? show(store.ix, t.tag, v) + (t.stops && wordFor(t, v) ? ` · ${wordFor(t, v)}` : '') : Array.isArray(v) ? v.join(', ') : v)
+  const words = (t: Tracker, v: Answer) => (v === null || v === undefined ? '…' : t.type === 'yesno' ? (v ? 'yes' : 'no') : isLoose(v) ? loosely((n) => show(store.ix, t.tag, n), v.n, v.by) : typeof v === 'number' ? show(store.ix, t.tag, v) + (t.stops && wordFor(t, v) ? ` · ${wordFor(t, v)}` : '') : Array.isArray(v) ? v.join(', ') : v)
   const quick = (t: Tracker) => OneTap.includes(controlFor(t).id) && !t.many
   const set = (t: Tracker, v: Answer) => {
     answers[t.tag] = v
-    if (v !== null && form === 'steps' && quick(t)) setTimeout(() => next(), 260)
-    if (v !== null && form === 'sentence' && quick(t)) {
+    if (v !== null && !isLoose(v) && form === 'steps' && quick(t)) setTimeout(() => next(), 260)
+    if (v !== null && !isLoose(v) && form === 'sentence' && quick(t)) {
       const at = tags.indexOf(t.tag)
       setTimeout(() => (gap = tags.slice(at + 1).find((x) => answers[x] == null) ?? null), 260)
     }
   }
+  /** Beside each name instead of under each control, where a row of buttons would only be in the way. */
+  const small = $derived(form === 'card' && tags.length > 1)
   const next = () => {
     if (step < trackers.length - 1) step++
     else onlast?.()
@@ -44,12 +48,11 @@
 </script>
 
 {#snippet control(t: Tracker)}
-  {const View = $derived(controlFor(t).view)}
-  <View tracker={t} value={answers[t.tag] ?? null} usual={usual[t.tag]} set={(v) => set(t, v)} />
+  <Amount tracker={t} value={answers[t.tag] ?? null} usual={usual[t.tag]} set={(v) => set(t, v)} {small} />
 {/snippet}
 
 {#snippet head(t: Tracker)}
-  <div class="row spread head">
+  <div class={['row', 'spread', 'head', { room: small && canBeLoose(t) }]}>
     <span><span aria-hidden="true">{t.emoji}</span> <b>{t.label}</b></span>
     {#if answers[t.tag] != null}
       <button type="button" class="num dim small" onclick={() => (answers[t.tag] = null)} aria-label="Clear {t.label}">{t.type === 'text' ? '' : words(t, answers[t.tag])} <Icon name="x" size={14} /></button>
@@ -84,6 +87,10 @@
   .head {
     min-height: 26px;
     margin-bottom: 4px;
+  }
+  .room {
+    min-height: 32px;
+    padding-right: 44px;
   }
   .head button {
     display: inline-flex;

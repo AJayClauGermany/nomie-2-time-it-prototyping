@@ -3,7 +3,7 @@
   import { suggest, type Suggestion } from '../core/suggest'
   import { flat, insideOf, prose, token, tokens, toTag } from '../core/text'
   import { clock as clockText, human, minuteOf, offsetAt } from '../core/time'
-  import { controlFor } from '../inputs/registry'
+  import Amount from '../inputs/Amount.svelte'
   import type { Answer } from '../inputs/shared'
   import { lab } from '../lab/experiments.svelte'
   import { dropBlob } from '../platform/db'
@@ -289,8 +289,7 @@
       <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength(`until ${e.currentTarget.value}`)} /></label>
     </div>
   {:else if under}
-    {const View = $derived(controlFor(under.tracker).view)}
-    <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}<View tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} /></div>
+    <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}{#key under.tracker.tag}<Amount tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} />{/key}</div>
   {:else if found.length || goes.length}
     <div class="scroll opts" aria-label="Found in your words">
       {#each goes as g (g.name)}<button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => goOn(g)}><Icon name="plus" size={14} /> {understood(goingToken(g, store.today), g.nouns).what}</button>{/each}

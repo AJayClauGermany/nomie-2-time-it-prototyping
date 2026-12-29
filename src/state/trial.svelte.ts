@@ -43,7 +43,7 @@ export async function begin(s: Study, plan: Plan, file: string) {
     notes: all('note'), spans: all('span'), trackers: all('tracker'), tiles: all('board').find((b: Board) => b.id === 'main')?.tiles ?? [], has: (kind, id) => rows.has(`${kind}:${id}`),
   })
   const put = (row: Row) => rows.set(row.id, { id: row.id, row, rev: ++rev })
-  for (const { kind, id, fields } of changes) put(write(rows.get(`${kind}:${id}`)?.row, kind, `${kind}:${id}`, fields as Record<string, unknown>, hlc.stamp()))
+  for (const { kind, id, fields } of changes) put(write(rows.get(`${kind}:${id}`)?.row, kind, `${kind}:${id}`, fields as Record<string, unknown>, hlc.stamp(), Date.now()))
   for (const { kind, id } of drop) put(gone(rows.get(`${kind}:${id}`)!.row, hlc.stamp()))
 
   await db.erase(db.TRIAL)

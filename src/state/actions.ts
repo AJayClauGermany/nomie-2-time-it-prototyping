@@ -2,7 +2,7 @@ import { newId } from '../core/id'
 import { lastAt, spellOut, whenOf } from '../core/brackets'
 import { settleContexts } from '../core/contexts'
 import { insideOf, token, tokens } from '../core/text'
-import { lengthOf } from '../core/worth'
+import { giveOf, lengthOf } from '../core/worth'
 import { followerId, lengthOf as aimOf, life, reaches } from '../core/span'
 import { DAY, MIN, offsetAt, dayBegins, dayOf } from '../core/time'
 import type { Kind, Mark, Note, Span } from '../core/types'
@@ -156,7 +156,8 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
           if (from > to) from -= DAY
         } else continue
         const id = newId(from)
-        store.put('span', id, { tag: t.name, start: from, off: offsetAt(from), end: to, endOff: offsetAt(to), ...(fields.by ? { by: fields.by } : {}) })
+        const about = (v.kind === 'number' || v.kind === 'length') && v.about && (v.by === undefined || giveOf(v, t.raw, def))
+        store.put('span', id, { tag: t.name, start: from, off: offsetAt(from), end: to, endOff: offsetAt(to), ...(about ? { about } : {}), ...(fields.by ? { by: fields.by } : {}) })
         made.push(id)
         // What else was in its brackets, such as how far, is said about this one.
         const inside = insideOf(rest, t)

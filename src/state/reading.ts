@@ -4,7 +4,8 @@ import { readValue, tokens, type Token } from '../core/text'
 import { clock as clockText, dayBegins, dayOf, exact, minuteOf } from '../core/time'
 import type { Tracker } from '../core/types'
 import { amount, neat, unitOf } from '../core/units'
-import { lengthOf, worth } from '../core/worth'
+import { giveOf, lengthOf, worth } from '../core/worth'
+import { loosely } from '../core/about'
 import { clock } from './clock.svelte'
 import { meaning } from './log'
 import { store } from './store.svelte'
@@ -35,11 +36,13 @@ export function writing(text: string, caret: number): Token | undefined {
 function said(raw: string, t: Tracker): string {
   const v = readValue(raw)
   const n = worth(v, raw, t)
-  if (t.type === 'timer' && n !== null) return exact(n)
+  const about = (v.kind === 'number' || v.kind === 'length') && !!v.about
+  const by = about && (v.by === undefined || giveOf(v, raw, t))
+  if (t.type === 'timer' && n !== null) return loosely(exact, n, by || undefined)
   if (n === null || (v.kind === 'word' && !['range', 'yesno'].includes(t.type))) return raw
   if (t.type === 'yesno') return n ? 'yes' : 'no'
   const word = t.type === 'range' && wordFor(t, n)
-  return `${v.kind === 'number' && v.about ? 'about ' : ''}${amount(neat(n), t.unit)}${word ? ` (${word})` : ''}`
+  return `${loosely((x) => amount(neat(x), t.unit), n, by || undefined)}${word ? ` (${word})` : ''}`
 }
 
 /** How it compares with the time before, where that is the point of it. */
@@ -74,7 +77,8 @@ export function reading(token: Token, t: Tracker): { text: string; ok: boolean }
     if (ms === null) return { text: 'is no length of time, so it is not counted', ok: false }
     const [own] = tokens(spelled(`#${token.name}(${raw})`))
     // "35m" already says so.
-    if (!/^[\d.]+\s*[a-z]+(\s*[\d.]+\s*[a-z]+)*$/i.test(raw)) list.push(exact(lengthOf(own.value) ?? ms))
+    if ((v.kind === 'number' || v.kind === 'length') && v.about) list.push(said(raw, t))
+    else if (!/^[\d.]+\s*[a-z]+(\s*[\d.]+\s*[a-z]+)*$/i.test(raw)) list.push(exact(lengthOf(own.value) ?? ms))
   } else if (raw) {
     const n = worth(v, raw, t)
     if (n === null) return meaning(raw, t) ?? { text: 'cannot be read, so it is not counted', ok: false }

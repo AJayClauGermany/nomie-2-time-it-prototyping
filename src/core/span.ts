@@ -62,6 +62,9 @@ export function life(span: Span, notes: Note[], now: number): Life {
   }
 }
 
+/** How far off the length of a finished one may be. Nothing takes less than no time, also after its ends were moved closer together. */
+export const giveOfSpan = (span: Span, active: number): true | number | undefined => (span.end === undefined ? undefined : typeof span.about === 'number' ? Math.min(span.about, active) : span.about)
+
 /** The moment it has run for `aim`, if nothing pauses it from here on. Unknown while it is paused before that. */
 export function reaches(span: Span, l: Life, aim = span.aim): number | undefined {
   if (aim === undefined) return

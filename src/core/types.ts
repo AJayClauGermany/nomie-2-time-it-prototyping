@@ -52,6 +52,8 @@ export interface Span {
   endOff?: number
   /** How long it is meant to take, in milliseconds without pauses. It says so when it gets there. */
   aim?: number
+  /** Its length is not exact: by so many milliseconds either way, or `true` for roughly. The middle is what `start` and `end` say. */
+  about?: true | number
   by?: string
   said?: string
 }

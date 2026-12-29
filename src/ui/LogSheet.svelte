@@ -6,7 +6,7 @@
   import { inline } from '../core/markdown'
   import { isUnder, lineOf } from '../core/tree'
   import { amount, isMeasure, neat } from '../core/units'
-  import { controlFor } from '../inputs/registry'
+  import Amount from '../inputs/Amount.svelte'
   import type { Answer } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answerOf, withUnit } from '../state/asks.svelte'
@@ -117,8 +117,7 @@
   {#if kindsOf(top).length || name !== top || !made}<Kinds {top} bind:name />{/if}
 
   {#if t.type !== 'tick' || (!made && !more)}
-    {const View = $derived(controlFor(t).view)}
-    <View tracker={t} {value} {usual} set={(v) => (value = v)} />
+    <Amount tracker={t} {value} {usual} set={(v) => (value = v)} />
   {/if}
 
   {#if made}

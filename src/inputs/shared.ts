@@ -1,15 +1,23 @@
 import type { Tracker } from '../core/types'
 
+/** Somewhere around `n`: roughly, or by so much either way. */
+export interface Loose {
+  n: number
+  by: true | number
+}
 /** A list is several choices at once. */
-export type Answer = number | string | string[] | null
+export type Answer = number | string | string[] | Loose | null
+/** What a single control can show and set. What is not exact is up to `Amount.svelte`. */
+export type Exact = Exclude<Answer, Loose>
+export const isLoose = (v: Answer | undefined): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** What every control gets. They all set the same value, so any of them can be swapped for another. */
 export interface InputProps {
   tracker: Tracker
   /** Null until it is touched. Untouched questions are not saved, so a default never passes for an answer. */
-  value: Answer
+  value: Exact
   usual?: number
-  set: (value: Answer) => void
+  set: (value: Exact) => void
 }
 
 export function bounds(t: Tracker) {

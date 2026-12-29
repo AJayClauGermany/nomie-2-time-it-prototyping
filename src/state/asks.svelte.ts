@@ -2,8 +2,9 @@ import { SvelteSet } from 'svelte/reactivity'
 import { DAY, hms, MIN } from '../core/time'
 import { insideOf, prose, token, tokens, type Token } from '../core/text'
 import { isMeasure } from '../core/units'
-import { worth } from '../core/worth'
-import type { Answer } from '../inputs/shared'
+import { giveOf, worth } from '../core/worth'
+import { written } from '../core/about'
+import { isLoose, type Answer, type Loose } from '../inputs/shared'
 import type { Mark, Span, Tracker } from '../core/types'
 import { newId } from '../core/id'
 import { offsetAt } from '../core/time'
@@ -19,13 +20,22 @@ import { say } from './toast.svelte'
 export type Answers = Record<string, Answer>
 
 /** A number with the unit it was given in, so that it still means the same after the unit of the tracker changes. */
-export const withUnit = (t: Tracker, v: Answer): Answer => (typeof v === 'number' && t.type !== 'timer' && t.unit && isMeasure(t.unit) ? `${v}${t.unit}` : v)
+export const withUnit = (t: Tracker, v: Answer): Exclude<Answer, Loose> => (isLoose(v) ? looseText(t, v) : typeof v === 'number' && t.type !== 'timer' && t.unit && isMeasure(t.unit) ? `${v}${t.unit}` : v)
+/** `~250g`, `200-300g`, `30-40min`. */
+function looseText(t: Tracker, { n, by }: Loose): string {
+  if (t.type !== 'timer') return written(n, by, t.unit && isMeasure(t.unit) ? t.unit : '')
+  const whole = by === true ? n % MIN === 0 : [n - by, n + by].every((ms) => ms % MIN === 0)
+  const each = whole ? MIN : 1000
+  return written(n / each, by === true || by / each, whole ? 'min' : 's')
+}
 /** What a control shows for something written, in the unit it asks in. */
 export function answerOf(t: Token): Answer {
   const { value: v } = t
   const def = store.tracker(t.name)
   if (v.kind === 'word' && !['value', 'range', 'yesno', 'tick'].includes(def.type)) return v.word
-  return v.kind === 'none' || v.kind === 'clock' || (v.kind === 'between' && def.type !== 'timer') ? null : worth(v, t.raw, def)
+  const n = v.kind === 'none' || v.kind === 'clock' || (v.kind === 'between' && def.type !== 'timer') ? null : worth(v, t.raw, def)
+  if (n === null || (v.kind !== 'number' && v.kind !== 'length') || !v.about) return n
+  return { n, by: v.by === undefined || (giveOf(v, t.raw, def) ?? true) }
 }
 
 /** Answers as text, which is all that is stored. Words come first, so a note reads like one. */
@@ -37,7 +47,7 @@ export function answersToText(answers: Answers, inside: Record<string, string> =
     if (store.tracker(tag).type === 'text') words.push(`${String(v).trim()} #${tag}`)
     else if (Array.isArray(v)) values.push(...v.map((x) => token(tag, x)))
     // A length is written so that it can be read.
-    else values.push(token(tag, store.tracker(tag).type === 'timer' && typeof v === 'number' ? hms(v, true) : typeof v === 'number' ? (withUnit(store.tracker(tag), v) as string | number) : v, inside[tag]))
+    else values.push(token(tag, store.tracker(tag).type === 'timer' && typeof v === 'number' ? hms(v, true) : typeof v === 'string' ? v : (withUnit(store.tracker(tag), v) as string | number), inside[tag]))
   }
   return [...words, values.join(' ')].filter(Boolean).join('\n')
 }

@@ -12,6 +12,7 @@
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
   import Md from './Md.svelte'
+  import Trace from './Trace.svelte'
   import { ui } from './ui.svelte'
   let { id }: { id: string } = $props()
   const note = $derived(store.get('note', id))
@@ -57,6 +58,7 @@
     {/if}
     {#if note.said && store.get('said', note.said)}<button type="button" class="button small quiet from" onclick={() => ui.show({ kind: 'said', id: note.said! })}>From what you said at {clockText(minuteOf(store.get('said', note.said)!.at), store.settings.hour12)} <Icon name="right" size={16} /></button>{/if}
     {#if note.place}<p class="small dim">📍 {note.place.name ?? `${note.place.lat}, ${note.place.lng}`} <button type="button" class="button small quiet" onclick={() => store.put('note', id, { place: undefined })}>Remove place</button></p>{/if}
+    <Trace kind="note" {id} />
     <div class="row spread">
       <button type="button" class="button danger" onclick={() => (ui.close(), forget('note', id))}><Icon name="trash" size={18} /> Delete</button>
       <button type="button" class="button main" onclick={save}>Save</button>

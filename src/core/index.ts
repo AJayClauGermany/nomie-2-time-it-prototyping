@@ -1,14 +1,15 @@
 import type { Context, Note, Noun, Span, Tracker } from './types'
 import { COMMON, covers, daysOf, episodesOf, isOf, isOn, nounsOf, timeIn, type Episode, type Mention } from './contexts'
+import { giveOfDay, through, together } from './about'
 import { oneOf, rises, wayOf, type Way } from './adding'
 import { arithmetic, tokens, type Token } from './text'
 import { Days } from './days'
 import { guess } from './nouns'
 import { addDays, HOUR, minuteOf } from './time'
-import { life } from './span'
+import { giveOfSpan, life } from './span'
 import { labelOf, lineOf, takesAfter } from './tree'
 import { isMeasure, unitOf } from './units'
-import { worth } from './worth'
+import { giveOf, ROUGHLY, worth } from './worth'
 
 /** One value of a tracker, wherever it came from. */
 export interface Sample {
@@ -23,6 +24,8 @@ export interface Sample {
   span?: Span
   /** Worked out from what something was made of. */
   estimate?: true
+  /** How far off it may be either way, if it was not given exactly. */
+  by?: number
   /** The longer name it was written under, for what counts for a shorter one as well. */
   full?: string
 }
@@ -64,6 +67,7 @@ export class Index {
   /** What counts as one day. */
   readonly calendar: Days
   #daily = new Map<string, Map<string, number>>()
+  readonly #give = new Map<string, Map<string, number>>()
   readonly #spread = new Map<string, Set<string>>()
   /** The unit of what was never given one: the first that was written with it. */
   readonly #units: Map<string, string>
@@ -112,7 +116,9 @@ export class Index {
       const day = this.dayOf(end, span.endOff ?? span.off)
       on(day).spans.push(span)
       const l = life(span, this.bySpan.get(span.id) ?? [], now)
-      for (const tag of lineOf(span.tag)) push(this.samples, { tag, at: end, off: span.endOff ?? span.off, day, value: l.active, span })
+      const give = giveOfSpan(span, l.active)
+      const by = give === true ? l.active * ROUGHLY : give
+      for (const tag of lineOf(span.tag)) push(this.samples, { tag, at: end, off: span.endOff ?? span.off, day, value: l.active, span, ...(by ? { by } : {}) })
     }
     for (const list of this.samples.values()) list.sort((a, b) => a.at - b.at)
     if (more.mentions) this.mentions = more.mentions
@@ -163,10 +169,12 @@ export class Index {
           const full = tag === t.name ? {} : { full: t.name }
           // What was never set up can still be known: nobody's body weight adds up.
           const plain = !!def?.unit || (!unit && (!!def || this.wayOf(tag) === 'sum'))
-          const n = this.#asWritten ? worth(v, undefined, undefined) : worth(v, t.raw, plain ? def : { ...(def ?? { id: tag, tag, label: tag, emoji: '', colour: 'blue', type: 'value' }), unit }, base.at)
+          const as: Tracker | undefined = plain ? def : { ...(def ?? { id: tag, tag, label: tag, emoji: '', colour: 'blue', type: 'value' }), unit }
+          const n = this.#asWritten ? worth(v, undefined, undefined) : worth(v, t.raw, as, base.at)
+          const by = this.#asWritten ? undefined : giveOf(v, t.raw, as, base.at)
           // The rest of the same coffee is not another one.
           const rest = goesOn && v.kind === 'none'
-          if (n !== null || rest) push(this.samples, { ...base, tag, value: rest ? 0 : n!, ...full })
+          if (n !== null || rest) push(this.samples, { ...base, tag, value: rest ? 0 : n!, ...full, ...(by ? { by } : {}) })
           else (this.#unknown.get(tag) ?? this.#unknown.set(tag, new Set()).get(tag)!).add(base.day)
         }
       }
@@ -175,9 +183,12 @@ export class Index {
       const gives = whole.find((d) => d?.gives)?.gives
       if (!gives || goesOn || hidden) continue
       const amounts = this.amounts(t, base.at)
+      const loose = this.givesOf(t, base.at)
       for (const g of gives) {
-        const n = arithmetic(g.formula, (name) => amounts.get(name) ?? null)
-        if (n !== null) for (const tag of lineOf(g.tag)) push(this.samples, { ...base, tag, value: n, estimate: true })
+        const work = (value: (name: string) => number | null) => arithmetic(g.formula, value)
+        const n = work((name) => amounts.get(name) ?? null)
+        const by = loose.size ? through(work, (name) => amounts.get(name) ?? null, (name) => loose.get(name)) : undefined
+        if (n !== null) for (const tag of lineOf(g.tag)) push(this.samples, { ...base, tag, value: n, estimate: true, ...(by ? { by } : {}) })
       }
     }
   }
@@ -187,12 +198,25 @@ export class Index {
     for (const p of t.parts ?? []) {
       if (p.type !== 'tracker') continue
       for (const tag of lineOf(p.name)) {
-        const def = this.def(tag)
-        const n = worth(p.value, p.raw, def?.unit ? def : ({ ...def, tag, unit: this.unit(tag) } as Tracker), at)
+        const n = worth(p.value, p.raw, this.#asPart(tag), at)
         if (n !== null) out.set(tag, (out.get(tag) ?? 0) + n)
       }
     }
     return out
+  }
+  /** How far off each of these amounts may be, for those that are not exact. */
+  givesOf(t: Token, at = this.now): Map<string, number> {
+    const out = new Map<string, number>()
+    const add = (tag: string, by: number | undefined) => by && out.set(tag, together([out.get(tag), by])!)
+    add('n', giveOf(t.value, t.raw, this.def(t.name), at))
+    for (const p of t.parts ?? []) {
+      if (p.type === 'tracker') for (const tag of lineOf(p.name)) add(tag, giveOf(p.value, p.raw, this.#asPart(tag), at))
+    }
+    return out
+  }
+  #asPart(tag: string): Tracker {
+    const def = this.def(tag)
+    return def?.unit ? def : ({ ...def, tag, unit: this.unit(tag) } as Tracker)
   }
   /** A tracker, or for `chips.lays` what it takes from `chips`. */
   def(tag: string): Tracker | undefined {
@@ -231,16 +255,26 @@ export class Index {
     if (known) return known
     const out = new Map<string, number>()
     this.#daily.set(tag, out)
+    const give = new Map<string, number>()
+    this.#give.set(tag, give)
     const tracker = this.trackers.get(tag)
     if (tracker?.formula) {
       for (const day of this.days) {
-        const v = arithmetic(tracker.formula, (name) => {
+        const value = (name: string) => {
           if (name === tag) return null
           const x = this.daily(name).get(day)
           if (x === undefined) return null
           return this.isTime(name) ? x / HOUR : x
+        }
+        const work = (value: (name: string) => number | null) => arithmetic(tracker.formula!, value)
+        const v = work(value)
+        if (v === null) continue
+        out.set(day, v)
+        const by = through(work, value, (name) => {
+          const x = name === tag ? undefined : this.giveOf(name).get(day)
+          return x && this.isTime(name) ? x / HOUR : x
         })
-        if (v !== null) out.set(day, v)
+        if (by) give.set(day, by)
       }
       return out
     }
@@ -259,13 +293,23 @@ export class Index {
       this.#spread.set(tag, spread)
       return out
     }
-    for (const [d, all] of Map.groupBy(values, (s) => s.day)) out.set(d, oneOf(way, all.map((s) => s.value)))
+    for (const [d, all] of Map.groupBy(values, (s) => s.day)) {
+      out.set(d, oneOf(way, all.map((s) => s.value)))
+      const by = giveOfDay(way, all)
+      if (by) give.set(d, by)
+    }
     if (way === 'sum' && tag !== 'sleep') {
       const first = list[0].day
       const unknown = this.#unknown.get(tag)
       for (const d of this.days) if (d >= first && !out.has(d) && !unknown?.has(d)) out.set(d, 0)
     }
     return out
+  }
+
+  /** How far off the days in `daily` may be either way. Only those with something in them that was not exact. */
+  giveOf(tag: string): ReadonlyMap<string, number> {
+    this.daily(tag)
+    return this.#give.get(tag)!
   }
 
   /** What was going on, and for how long, in order. */

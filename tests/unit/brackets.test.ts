@@ -25,12 +25,12 @@ const day = (...texts: string[]) => {
 
 describe('one value', () => {
   it.each([
-    ['~3', { kind: 'number', n: 3, about: true }], ['3?', { kind: 'number', n: 3, about: true }], ['3-5', { kind: 'number', n: 4, about: true }], ['10–15 km', { kind: 'number', n: 12.5, unit: 'km', about: true }],
+    ['~3', { kind: 'number', n: 3, about: true }], ['3?', { kind: 'number', n: 3, about: true }], ['3-5', { kind: 'number', n: 4, about: true, by: 1 }], ['10–15 km', { kind: 'number', n: 12.5, unit: 'km', about: true, by: 2.5 }],
     ['1,5', { kind: 'number', n: 1.5 }], ['1,500', { kind: 'number', n: 1500 }], ['12€', { kind: 'number', n: 12, unit: '€' }],
     ['3x8', { kind: 'number', n: 24, times: 3 }], ['2 × 330ml', { kind: 'number', n: 660, unit: 'ml', times: 2 }],
     ['8am', { kind: 'clock', minute: 480 }], ['12:30am', { kind: 'clock', minute: 30 }], ['at 8:15', { kind: 'clock', minute: 495 }],
     ['10pm-6am', { kind: 'between', from: 1320, to: 360 }], ['11-1pm', { kind: 'between', from: 660, to: 780 }], ['10:30-6:15am', { kind: 'between', from: 1350, to: 375 }],
-    ['20-30m', { kind: 'length', ms: 25 * MIN, about: true }],
+    ['20-30m', { kind: 'length', ms: 25 * MIN, about: true, by: 5 * MIN }],
     // These are what they were before.
     ['5-3', { kind: 'number', n: 2 }], ['10+15', { kind: 'number', n: 25 }], ['1/2', { kind: 'number', n: 0.5 }], ['3 days', { kind: 'number', n: 3, unit: 'days' }], ['warm-up only', { kind: 'word', word: 'warm-up only' }],
     // Not two thousand and thirteen.

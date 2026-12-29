@@ -1,3 +1,4 @@
+import { loosely, reach } from './about'
 import type { Index } from './index'
 import type { Nudge } from './types'
 import { addDays, clock, human, MIN, HOUR, medianMinute, minuteOf, mod, turnMinutes, weekday } from './time'
@@ -56,6 +57,14 @@ export function show(ix: Index, tag: string, value: number): string {
   const n = Math.abs(value) >= 100 && Math.abs(value * 10 - Math.round(value * 10)) > 1e-6 ? Math.round(value) : Math.round(value * 10) / 10
   if (t?.type === 'yesno') return `${Math.round(value * 100)}%`
   return amount(n, ix.unit(tag))
+}
+/** The same for a day's total, and if it may be off, from where to where. */
+export function showDay(ix: Index, tag: string, day: string): string | undefined {
+  const [n, by] = [ix.daily(tag).get(day), ix.giveOf(tag).get(day)]
+  if (n === undefined) return
+  if (!by || ix.def(tag)?.type === 'yesno') return show(ix, tag, n)
+  const [low, high] = reach(n, by)
+  return loosely((x) => show(ix, tag, x), (low + high) / 2, (high - low) / 2)
 }
 
 const label = (ix: Index, tag: string) => ix.trackers.get(tag)?.label ?? leafOf(tag).replaceAll('_', ' ')

@@ -38,7 +38,9 @@ const PIECES = {
   clock: at(String.raw`at\s+\d{1,2}(?::\d{2})?(?:\s*[ap]\.?m\b\.?)?|\d{1,2}(?::\d{2})?\s*[ap]\.?m\b\.?`),
   length: at(String.raw`[~≈]?\d+(?::[0-5]?\d){1,3}(?:\.\d+)?|[~≈]?\d+\s*h\s*[0-5]?\d(?![\d\p{L}.:])|[~≈]?(?:\d+(?:\.\d+)?\s*${TIME}\s*)+`),
   times: at(String.raw`\d+(?:\s*[x×]\s*${N})+(?![\d:])`),
-  number: at(String.raw`[~≈]?\s*[$€£¥]?\s*[-−]?${N}(?:\s*[-–]\s*${N})?`),
+  number: at(String.raw`[~≈]?\s*[$€£¥]?\s*[-−]?${N}(?:\s*[-–]\s*${N}|\s+to\s+[-−]?${N})?`),
+  /** By how much it may be off. */
+  give: at(String.raw`\s*(?:±|\+\/[-−])\s*${N}(?:[\p{L}%°µ$€£¥]+)?`),
 }
 const SEPARATOR = /[\s,;/+&]+/y
 const WORD = /[^\s,;/]+/y
@@ -78,7 +80,7 @@ function piecesOf(raw: string, t: Tracker, slots: Tracker[]): Piece[] {
     }
     const time = take(PIECES.between) ?? take(PIECES.clock) ?? take(PIECES.length)
     if (time) {
-      put(time)
+      put(time + (take(PIECES.give) ?? ''))
       continue
     }
     const times = take(PIECES.times)
@@ -94,7 +96,8 @@ function piecesOf(raw: string, t: Tracker, slots: Tracker[]): Piece[] {
     }
     const number = take(PIECES.number)
     if (number) {
-      const u = unit()
+      let u = unit()
+      if (take(PIECES.give)) u ||= unit()
       const other = !u && /^\/(\d+)(?![\d\p{L}./])/u.exec(raw.slice(i))
       // Half a pizza is one number, and so is four out of five. Otherwise a card has no halves, and 80/120 is two.
       const scale = slots.find((s) => s.type === 'range' || s.type === 'value')
@@ -138,6 +141,8 @@ function fits({ text, value: v }: Piece, t: Tracker): number {
 
 /** How a value is written down for good: without what could mean something else one day. */
 function settled({ text, value: v }: Piece, t: Tracker, usual?: number): string {
+  // What was not exact does not become so.
+  if ((v.kind === 'number' || v.kind === 'length') && v.about && (t.type === 'timer' || t.type === 'range')) return text
   if (t.type === 'timer' && v.kind === 'length') return hms(Math.round(likelyLength(text, usual) ?? v.ms), true)
   if (t.type === 'range') {
     const n = worth(v, text, t)

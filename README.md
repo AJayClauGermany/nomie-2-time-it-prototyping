@@ -19,6 +19,8 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | The field below       | Words, `#mood(4)`, `#meds(2 at 8:15)`, `@sam`, `+home`, Markdown, voice, pictures.                     |
 | **More → Just talk**  | Say everything in one go. It is sorted afterwards, with before and after side by side. “I'm ill”, “we're off to Rome until Friday” and “Mom is visiting for three days” go on for those days |
 | Add → **Several numbers at once** | `#pressure(120/80)`, `#jog(5km 28:00)`, `#lift(3x8 40kg)`. What it is taken for shows while you type |
+| **≈ Not exact**, under a value | “About 500”, or from 400 to 600 with a slider that has two ends. In text `#calories(~500)`, `#calories(400-600)`, `#run(30-40min)`. A day's total says how far off it may be |
+| A note → **When this was written down** | The moment it was really entered, also if it was filled in later. Nothing can change it |
 | Add → **Coffee, by the gram** | Parts with amounts in any unit, caffeine worked out, the same cup an hour later |
 | Add → **What is on the plate** | Kinds (`#chips.doritos.cool_ranch`), parts (`#sandwich(#bread(2 slices))`), a group |
 | Now → **Arrange**     | Tabs, each with its time of day if you like. Groups, sizes, order                 |

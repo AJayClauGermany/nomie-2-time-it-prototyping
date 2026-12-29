@@ -1,6 +1,8 @@
 import type { Note, Span } from './types'
 import type { Index } from './index'
-import { life } from './span'
+import { written } from './about'
+import { giveOfSpan, life } from './span'
+import { tokens } from './text'
 import { addDays, clock, DAY, dayOf, hms, HOUR, MIN, minuteOf } from './time'
 
 const when = (ms: number, off: number) => clock(minuteOf(ms, off))
@@ -8,6 +10,21 @@ const dateOf = (ms: number, off: number) => dayOf(ms, off, 0)
 /** What a time without a date means on a day's page: before four, it is the night after. Anything else says its date. */
 const usually = (day: string, hm: string) => (hm < '04:00' ? addDays(day, 1) : day)
 const zone = (off: number) => (off < 0 ? '-' : '+') + clock(Math.abs(off))
+
+/** How long it took, as `0:35:00`, `~0:35:00` or `30-40min`. */
+function lengthText(s: Span, active: number): string {
+  const by = giveOfSpan(s, active)
+  if (!by || by === true) return (by ? '~' : '') + hms(active, true)
+  // Seconds matter in the one that was timed badly, and would only be noise in the others.
+  const whole = by % MIN === 0
+  const each = whole ? MIN : 1000
+  return written(Math.round(active / each), by / each, whole ? 'min' : 's')
+}
+/** The other way round, for the part that start and end do not say. */
+function aboutOf(token: string): Span['about'] {
+  const v = tokens(token)[0]?.value
+  return v?.kind === 'length' && v.about ? (v.by ?? true) : undefined
+}
 
 /**
  * One Markdown file a day, readable anywhere and openable as an Obsidian vault. Times are where the person was.
@@ -37,7 +54,7 @@ export function toMarkdown(ix: Index): Map<string, string> {
     })()
     const from = dateOf(s.start, s.off)
     const to = s.end !== undefined && dateOf(s.end, s.endOff ?? s.off)
-    const lines = [`- ${from === guess ? '' : `${from} `}${when(s.start, s.off)}–${to && to !== usually(day, until) ? `${to} ` : ''}${until} #${s.tag}${s.end === undefined ? '' : `(${hms(l.active, true)})`}`]
+    const lines = [`- ${from === guess ? '' : `${from} `}${when(s.start, s.off)}–${to && to !== usually(day, until) ? `${to} ` : ''}${until} #${s.tag}${s.end === undefined ? '' : `(${lengthText(s, l.active)})`}`]
     for (const n of notes) {
       inside.add(n.id)
       const next = when(n.at, n.off) < when(s.start, s.off) ? addDays(from, 1) : from
@@ -80,16 +97,17 @@ export function readMarkdown(day: string, md: string): { notes: Omit<Note, 'id'>
     return n
   }
   for (const raw of md.replace(/^---\n[\s\S]*?\n---\n/, '').split('\n')) {
-    const span = /^- (?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d)–(?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d|…) #([^\s(]+)/.exec(raw)
+    const span = /^- (?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d)–(?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d|…) #([^\s(]+)(\(.*\))?/.exec(raw)
     const child = /^ {2}- (?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d)(?: \*(start|lap|pause|resume|end)\*)?(?: (.*))?$/.exec(raw)
     const note = /^- (?:(\d{4}-\d\d-\d\d) )?(\d\d:\d\d) (.*)$/.exec(raw)
     if (span) {
-      const [, from, hm, until, stop, tag] = span
+      const [, from, hm, until, stop, tag, inside] = span
       if (stop === '…') open = { tag, start: moment(hm, from), off, notes: [] }
       else {
         const end = moment(stop, until)
         const start = from ? moment(hm, from) : first(hm, end - DAY + MIN)
-        open = { tag, start, off, end, endOff: off, notes: [] }
+        const about = aboutOf(`#${tag}${inside ?? ''}`)
+        open = { tag, start, off, end, endOff: off, ...(about ? { about } : {}), notes: [] }
       }
       spans.push(open)
       last = undefined
@@ -116,14 +134,20 @@ const cell = (v: unknown) => {
   return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
-/** One row a day, one column a tracker: what spreadsheets and other tools want. Time is in hours. */
+/**
+ * One row a day, one column a tracker: what spreadsheets and other tools want. Time is in hours. Whatever was not always
+ * exact has two more columns, `_low` and `_high`.
+ */
 export function toCsv(ix: Index): string {
   const tags = [...ix.samples.keys()].filter((t) => ix.trackers.get(t)?.type !== 'text').sort()
-  const rows = [['date', ...tags.map((t) => (ix.isTime(t) ? `${t}_hours` : t))]]
+  const name = (t: string) => (ix.isTime(t) ? `${t}_hours` : t)
+  const loose = new Set(tags.filter((t) => ix.giveOf(t).size))
+  const rows = [['date', ...tags.flatMap((t) => (loose.has(t) ? [name(t), `${name(t)}_low`, `${name(t)}_high`] : [name(t)]))]]
   for (const d of ix.days) {
-    rows.push([d, ...tags.map((t) => {
+    rows.push([d, ...tags.flatMap((t) => {
       const v = ix.daily(t).get(d)
-      return v === undefined ? '' : String(Math.round((ix.isTime(t) ? v / HOUR : v) * 1000) / 1000)
+      const by = ix.giveOf(t).get(d) ?? 0
+      return (loose.has(t) ? [0, -by, by] : [0]).map((x) => (v === undefined ? '' : String(Math.round(((v + x) / (ix.isTime(t) ? HOUR : 1)) * 1000) / 1000)))
     })])
   }
   return rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
