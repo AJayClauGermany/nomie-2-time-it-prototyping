@@ -1,3 +1,4 @@
+import { written } from './about'
 import type { Fact, Hint, Sorted } from './sort'
 import { token, tokens } from './text'
 import { MIN } from './time'
@@ -8,7 +9,7 @@ import { isMeasure, unitOf } from './units'
 export interface Entry {
   at: number
   text: string
-  spans: { tag: string; start: number; end: number }[]
+  spans: { tag: string; start: number; end: number; about?: true | number }[]
   /** Answers what its stopwatch asks at the end, so nobody has to be asked again. */
   end?: boolean
   /** Found by a model, so somebody should have a look. */
@@ -122,11 +123,15 @@ export function entriesOf(text: string, sorted: Sorted, world: World): Entry[] {
       // "A tomato" is not a gram of it. If it is known what one is, that is what it was.
       const one = typeof f.value === 'number' && f.value < 10 && t?.unit && ['g', 'ml', 'mg', 'kcal'].includes(unitOf(t.unit)) ? t.sizes?.[0]?.name : undefined
       const v = typeof f.value === 'number' && t?.unit && isMeasure(t.unit) ? `${f.value}${one ? ` ${one}` : t.unit}` : f.value
+      if (f.give) {
+        const [, n, unit] = /^([\d.]+)( .+)$/.exec(String(f.value)) ?? [, f.value, one ? ` ${one}` : t?.unit && isMeasure(t.unit) ? t.unit : '']
+        return token(f.tag, written(Number(n), f.give, unit))
+      }
       return token(f.tag, v === 1 && t?.type === 'tick' ? undefined : v)
     })
     return {
       at, text: [withNames(words, world.names?.filter((n) => !inside.has(n.name))) + (words ? ends : ''), ...values, ...goes.map((n) => going[n].token)].filter(Boolean).join(' '),
-      spans: spans.map((f) => ({ tag: f.tag, start: f.at, end: f.end! })),
+      spans: spans.map((f) => ({ tag: f.tag, start: f.at, end: f.end!, ...(f.give ? { about: f.give } : {}) })),
       ...(spans.length === 1 && d.facts.some((f) => world.tracker(spans[0].tag)?.ask?.end?.includes(f.tag)) ? { end: true } : {}),
       guesses: [...d.facts, ...d.spans].filter((f) => f.by === 'model').map((f) => {
         const { from, to } = world.hints?.find((h) => h.tag === f.tag && h.from < f.to && h.to > f.from) ?? f

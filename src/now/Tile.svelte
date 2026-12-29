@@ -1,14 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { wayOf } from '../core/adding'
-  import { show } from '../core/insights'
+  import { show, showDay } from '../core/insights'
   import { token } from '../core/text'
   import { ago } from '../core/time'
   import type { Tracker } from '../core/types'
   import { cue } from '../inputs/feedback.svelte'
   import { longPress } from '../inputs/gestures'
   import { controlFor } from '../inputs/registry'
-  import type { Answer } from '../inputs/shared'
+  import type { Exact } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answer } from '../state/asks.svelte'
   import { asksMore, open } from '../state/log'
@@ -34,16 +34,16 @@
     if (tracker.type === 'yesno') return samples.at(-1)!.value ? 'Yes' : 'No'
     if (tracker.type === 'tick') return `${samples.reduce((a, s) => a + s.value, 0)} today`
     if (way === 'rise' && !store.ix.daily(tracker.tag).has(today)) return `from ${show(store.ix, tracker.tag, samples.at(-1)!.value)}`
-    return show(store.ix, tracker.tag, store.ix.daily(tracker.tag).get(today) ?? samples.at(-1)!.value)
+    return showDay(store.ix, tracker.tag, today) ?? show(store.ix, tracker.tag, samples.at(-1)!.value)
   })
-  const computed = $derived(tracker.formula ? store.ix.daily(tracker.tag).get(today) : undefined)
+  const computed = $derived(tracker.formula ? showDay(store.ix, tracker.tag, today) : undefined)
   const embedded = $derived(size === 2 && !row && !small && !asksMore(tracker) && !['form', 'text', 'tick'].includes(tracker.type) && !tracker.formula)
 
-  let value = $state<Answer>(null)
+  let value = $state<Exact>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
   const usual = untrack(() => store.ix.usual(tracker.tag))
   /** On the board there is no save button: a value that has settled is kept, and can be undone. */
-  function settle(v: Answer) {
+  function settle(v: Exact) {
     value = v
     clearTimeout(timer)
     if (v === null) return
@@ -84,7 +84,7 @@
     <button type="button" class="main" {@attach longPress(hold)} onclick={tap}>
       <span class="emoji" aria-hidden="true">{tracker.emoji}</span>
       <b class="cut">{tracker.label}</b>
-      <small class="dim num cut">{computed !== undefined ? show(store.ix, tracker.tag, computed) : now || ' '}{#if going && !small}{' '}· still going{/if}</small>
+      <small class="dim num cut">{computed ?? (now || ' ')}{#if going && !small}{' '}· still going{/if}</small>
     </button>
     {#if !small || row}<button type="button" class="edit" aria-label="{tracker.label}, details" onclick={() => ui.show({ kind: 'tracker', tag: tracker.tag })}><i></i><i></i><i></i></button>{/if}
   </div>

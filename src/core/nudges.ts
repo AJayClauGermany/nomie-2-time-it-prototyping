@@ -1,3 +1,4 @@
+import { trust } from './about'
 import type { Index } from './index'
 import type { Nudge } from './types'
 import { addDays, minuteOf, MIN, mod, medianMinute, turnMinutes } from './time'
@@ -47,17 +48,25 @@ export function effect(nudge: Nudge, ix: Index): Effect {
   if (!nudge.watch) return none
   const { tag, measure } = nudge.watch
   let days: [string, number][]
-  if (measure === 'total') days = [...ix.typical(tag)].map(([d, v]) => [d, ix.isTime(tag) ? v / MIN : v])
+  let give: ReadonlyMap<string, number> = new Map()
+  if (measure === 'total') {
+    const each = ix.isTime(tag) ? MIN : 1
+    days = [...ix.typical(tag)].map(([d, v]) => [d, v / each])
+    give = new Map([...ix.giveOf(tag)].map(([d, by]) => [d, by / each]))
+  }
   else {
     const all = ix.clockTimes(tag, measure)
     const mid = medianMinute([...all.values()])
     days = [...all].filter(([d]) => !ix.away.has(d)).map(([d, m]) => [d, turnMinutes(mid, m)])
+    if (measure === 'start') give = ix.startsGive(tag)
   }
+  const worth = trust(new Map(days), give)
+  const of = (l: [string, number][]) => l.map(([d]) => worth?.get(d) ?? 1)
   const today = ix.today
-  const before = days.filter(([d]) => d <= start && d > addDays(start, -28)).map(([, v]) => v)
-  const after = days.filter(([d]) => d > start && d <= today).map(([, v]) => v)
+  const [then, since] = [days.filter(([d]) => d <= start && d > addDays(start, -28)), days.filter(([d]) => d > start && d <= today)]
+  const [before, after] = [then, since].map((l) => l.map(([, v]) => v))
   const counts = { ...base, before: before.length, after: after.length }
   if (before.length < 7 || after.length < 7) return { ...none, by: after.length && before.length ? median(after) - median(before) : 0, ...counts }
-  const s = shift(before, after)
+  const s = shift(before, after, worth && [of(then), of(since)])
   return { ...s, ...counts, says: s.low > 0 || s.high < 0 ? 'moved' : 'no change yet' }
 }

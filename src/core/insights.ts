@@ -1,3 +1,4 @@
+import { loosely, reach, together, trust } from './about'
 import type { Index } from './index'
 import type { Nudge } from './types'
 import { addDays, clock, human, MIN, HOUR, medianMinute, minuteOf, mod, turnMinutes, weekday } from './time'
@@ -6,13 +7,16 @@ import { leafOf, related } from './tree'
 import { amount } from './units'
 import { runs } from './contexts'
 import { among, differing, LIMIT, staysOf, type Differs, type Kind, type One } from './among'
-import { adjust, mean, median, quantile, relation, shift } from './stats'
+import { adjust, mean, median, quantile, relation, shift, sum } from './stats'
 
 /**
  * Sentences about someone's own data. Rules they follow:
  * - say what was seen and on how many days, never what caused it
  * - stay silent rather than guess: pairs are corrected for how many were tried
  * - offer something small to try, not a target to miss
+ * - trust days with estimates less. That only decides whether something is said, and how surely. The numbers in the
+ *   sentence are those of all days alike: a meal out is guessed more often than one from a packet, and is a bigger one,
+ *   so an average in which it counted less would be too low
  */
 export interface Insight {
   id: string
@@ -41,6 +45,8 @@ export type Series = {
   tag: string
   name: string
   days: Map<string, number>
+  /** What days with something not exact in them are worth, see `trust`. The others are worth 1. */
+  worth?: ReadonlyMap<string, number>
   show: (n: number) => string
   time?: boolean
   /** For times of day: the clock time that 0 stands for. */
@@ -56,6 +62,29 @@ export function show(ix: Index, tag: string, value: number): string {
   const n = Math.abs(value) >= 100 && Math.abs(value * 10 - Math.round(value * 10)) > 1e-6 ? Math.round(value) : Math.round(value * 10) / 10
   if (t?.type === 'yesno') return `${Math.round(value * 100)}%`
   return amount(n, ix.unit(tag))
+}
+/** The same for a day's total, and if it may be off, from where to where. */
+export function showDay(ix: Index, tag: string, day: string): string | undefined {
+  const [n, by] = [ix.daily(tag).get(day), ix.giveOf(tag).get(day)]
+  if (n === undefined) return
+  if (!by || ix.def(tag)?.type === 'yesno') return show(ix, tag, n)
+  const [low, high] = reach(n, by)
+  return loosely((x) => show(ix, tag, x), (low + high) / 2, (high - low) / 2)
+}
+
+type Days = [day: string, value: number][]
+/** How sure a change between two groups of days is. If it only looks like one because of estimates, none is found. */
+function changed(ix: Index, tag: string, before: Days, after: Days): ReturnType<typeof shift> | undefined {
+  const worth = trust(ix.typical(tag), ix.giveOf(tag))
+  const [b, a] = [before, after].map((l) => l.map(([, v]) => v))
+  const s = shift(b, a, worth && [before, after].map((l) => l.map(([d]) => worth.get(d) ?? 1)) as [number[], number[]] | undefined)
+  return (s.low <= 0 && s.high >= 0) || s.by * s.low <= 0 ? undefined : s
+}
+/** Says so, if some of the days counted less. */
+const less = (days: Iterable<string>, ...worth: (ReadonlyMap<string, number> | undefined)[]) => {
+  const all = new Set(days)
+  const n = [...all].filter((d) => worth.some((w) => w?.has(d))).length
+  return !n ? '' : n === all.size ? '. All of the days have estimates, so they count less' : n === 1 ? '. One of the days has estimates and counts less' : `. ${n} of the days have estimates and count less`
 }
 
 const label = (ix: Index, tag: string) => ix.trackers.get(tag)?.label ?? leafOf(tag).replaceAll('_', ' ')
@@ -75,14 +104,17 @@ function rhythm(ix: Index, tag: string, hour12: boolean): Insight[] {
   const typical = (day: string) => !ix.away.has(day)
   const spans = ix.finished(tag).filter((s) => typical(ix.dayOf(s.end!, s.endOff ?? s.off))).slice(-28)
   // Days, not sessions: three times in one morning are not a habit.
-  const starts = [...ix.clockTimes(tag, 'start')].filter(([d]) => typical(d)).map(([, m]) => m).slice(-28)
+  const first = [...ix.clockTimes(tag, 'start')].filter(([d]) => typical(d)).slice(-28)
+  const starts = first.map(([, m]) => m)
   if (starts.length < 3) return []
   const mid = medianMinute(starts)
   const off = starts.map((m) => Math.abs(turnMinutes(mid, m)))
   const spread = median(off)
   if (spread > 150) return []
   const lengths = spans.map((s) => life(s, ix.bySpan.get(s.id) ?? [], s.end!).active)
-  const sure = starts.length >= 14 ? 'clear' : starts.length >= 7 ? 'likely' : 'early'
+  const worth = trust(new Map(first.map(([d, m]) => [d, turnMinutes(mid, m)])), ix.startsGive(tag))
+  const n = sum(first.map(([d]) => worth?.get(d) ?? 1))
+  const sure = n >= 14 ? 'clear' : n >= 7 ? 'likely' : 'early'
   const often = spans.length / new Set(spans.map((s) => ix.dayOf(s.end!, s.endOff ?? s.off))).size > 1.4
   const time = clock(Math.round(mid / 5) * 5, hour12)
   const long = human(Math.max(1, Math.round(median(lengths) / (5 * MIN)) * 5) * MIN)
@@ -92,7 +124,7 @@ function rhythm(ix: Index, tag: string, hour12: boolean): Insight[] {
     text: often
       ? `${label(ix, tag)}: the first stretch of the day usually starts around ${time}${give}, and a stretch lasts about ${long}.`
       : `${label(ix, tag)} usually starts around ${time}${give} and lasts about ${long}.`,
-    basis: `Middle value of the last ${starts.length} days with it`,
+    basis: `Middle value of the last ${starts.length} days with it${less(first.map(([d]) => d), worth)}`,
     ...(tag === 'sleep' && spread >= 25
       ? {
           offer: {
@@ -109,16 +141,17 @@ function recently(ix: Index, tag: string): Insight[] {
   const daily = ix.typical(tag)
   const today = ix.today
   const from = addDays(today, -7)
-  const recent = [...daily].filter(([d]) => d > from && d < today).map(([, v]) => v)
-  const before = [...daily].filter(([d]) => d <= from && d > addDays(from, -35)).map(([, v]) => v)
-  if (recent.length < 4 || before.length < 10) return []
-  const s = shift(before, recent)
-  if (s.low <= 0 && s.high >= 0) return []
+  const now = [...daily].filter(([d]) => d > from && d < today)
+  const then = [...daily].filter(([d]) => d <= from && d > addDays(from, -35))
+  if (now.length < 4 || then.length < 10) return []
+  const s = changed(ix, tag, then, now)
+  if (!s) return []
+  const [recent, before] = [now, then].map((l) => l.map(([, v]) => v))
   if (Math.abs(s.by) < Math.max(10 * MIN, 0.08 * median(before))) return []
   return [{
     id: `recent:${tag}`, tags: [tag], sure: 'likely', chart: 'length',
     text: `You spent ${human(s.by)} a day ${s.by > 0 ? 'more' : 'less'} on ${lower(label(ix, tag))} this past week than in the weeks before.`,
-    basis: `${human(median(recent))} over ${recent.length} days, against ${human(median(before))} over ${before.length}`,
+    basis: `${human(median(recent))} over ${recent.length} days, against ${human(median(before))} over ${before.length}${less([...now, ...then].map(([d]) => d), ix.giveOf(tag))}`,
   }]
 }
 
@@ -128,34 +161,34 @@ function lately(ix: Index, tag: string): Insight[] {
   if (tag.includes('.') && !ix.trackers.has(tag)) return []
   const all = [...ix.typical(tag)].sort(([a], [b]) => (a < b ? -1 : 1))
   const from = addDays(ix.today, -7)
-  const recent = all.filter(([d]) => d > from).map(([, v]) => v)
-  const before = all.filter(([d]) => d <= from && d > addDays(from, -35)).map(([, v]) => v)
-  if (recent.length < 3 || before.length < 6) return []
-  const s = shift(before, recent)
-  if (s.low <= 0 && s.high >= 0) return []
-  const [now, then] = [median(recent), median(before)]
+  const recent = all.filter(([d]) => d > from)
+  const before = all.filter(([d]) => d <= from && d > addDays(from, -35))
+  if (recent.length < 3 || before.length < 6 || !changed(ix, tag, before, recent)) return []
+  const [now, then] = [recent, before].map((l) => median(l.map(([, v]) => v)))
   // What nobody would notice is not worth a sentence.
   if (Math.abs(now - then) < Math.abs(then) * 0.005 || show(ix, tag, now) === show(ix, tag, then)) return []
   return [{
     id: `lately:${tag}`, tags: [tag], sure: 'likely', chart: 'length',
     text: `${label(ix, tag)} was around ${show(ix, tag, now)} this past week, ${show(ix, tag, Math.abs(now - then))} ${now > then ? 'more' : 'less'} than in the weeks before.`,
-    basis: `Middle value of ${recent.length} days, against ${show(ix, tag, then)} over ${before.length}`,
+    basis: `Middle value of ${recent.length} days, against ${show(ix, tag, then)} over ${before.length}${less([...recent, ...before].map(([d]) => d), ix.giveOf(tag))}`,
   }]
 }
 
 function weekends(ix: Index, tag: string): Insight[] {
   const days = [...ix.typical(tag)].slice(-70)
-  const off = days.filter(([d]) => [0, 6].includes(weekday(d))).map(([, v]) => v)
-  const on = days.filter(([d]) => ![0, 6].includes(weekday(d))).map(([, v]) => v)
+  const free = days.filter(([d]) => [0, 6].includes(weekday(d)))
+  const busy = days.filter(([d]) => ![0, 6].includes(weekday(d)))
+  const [off, on] = [free, busy].map((l) => l.map(([, v]) => v))
   // "No meetings on Sundays" is true and tells nobody anything.
   if (off.length < 6 || on.length < 14 || !median(off) || !median(on)) return []
-  const s = shift(on, off)
-  if (s.low <= 0 && s.high >= 0) return []
+  const s = changed(ix, tag, busy, free)
+  if (!s) return []
+  const worth = trust(ix.typical(tag), ix.giveOf(tag))
   if (Math.abs(s.by) < Math.max(20 * MIN, 0.1 * median(on))) return []
   return [{
-    id: `weekend:${tag}`, tags: [tag], sure: off.length >= 10 ? 'clear' : 'likely', chart: 'weekday',
+    id: `weekend:${tag}`, tags: [tag], sure: sum(free.map(([d]) => worth?.get(d) ?? 1)) >= 10 ? 'clear' : 'likely', chart: 'weekday',
     text: `You spend ${human(s.by)} ${s.by > 0 ? 'more' : 'less'} on ${lower(label(ix, tag))} at weekends.`,
-    basis: `${human(median(off))} on ${off.length} weekend days, ${human(median(on))} on ${on.length} weekdays`,
+    basis: `${human(median(off))} on ${off.length} weekend days, ${human(median(on))} on ${on.length} weekdays${less(days.map(([d]) => d), worth)}`,
   }]
 }
 
@@ -186,14 +219,15 @@ function around(ix: Index): Insight[] {
       // Once per session: the change from the first to the last answer in it.
       const moves = spans.flatMap((s) => {
         const v = (ix.bySpan.get(s.id) ?? []).flatMap((n) => ix.of(rating).filter((x) => x.note === n))
-        return v.length >= 2 ? [v.at(-1)!.value - v[0].value] : []
+        return v.length >= 2 ? [{ by: v.at(-1)!.value - v[0].value, give: together([v.at(-1)!.by, v[0].by]) ?? 0 }] : []
       })
       if (moves.length < 6) continue
-      const moved = moves.filter((m) => m !== 0)
-      const up = moved.filter((m) => m > 0).length
+      // From "six or seven" to seven may have been no change at all.
+      const moved = moves.filter((m) => m.by && Math.abs(m.by) > m.give)
+      const up = moved.filter((m) => m.by > 0).length
       const share = Math.max(up, moved.length - up)
       const p = moved.length ? sign(share, moved.length) : 1
-      const by = mean(moves)
+      const by = mean(moves.map((m) => m.by))
       found.push({
         p,
         insight: {
@@ -228,13 +262,13 @@ export function series(ix: Index, hour12 = false, every = false): Series[] {
     // Every flavour of something would be one more chance to find a connection where there is none.
     if (!t && tag.includes('.')) continue
     const days = every ? ix.known(tag) : ix.typical(tag)
-    if (days.size >= 14 && new Set(days.values()).size > 1) out.push({ id: tag, tag, name: lower(label(ix, tag)), days, show: (n) => show(ix, tag, n) })
+    if (days.size >= 14 && new Set(days.values()).size > 1) out.push({ id: tag, tag, name: lower(label(ix, tag)), days, worth: trust(days, ix.giveOf(tag)), show: (n) => show(ix, tag, n) })
     if (isTimerWithSpans(ix, tag)) {
       const starts = every ? ix.clockTimes(tag, 'start') : new Map([...ix.clockTimes(tag, 'start')].filter(([d]) => !ix.away.has(d)))
       if (starts.size < 14) continue
       const mid = medianMinute([...starts.values()])
       const rel = new Map([...starts].map(([d, m]) => [d, turnMinutes(mid, m)]))
-      out.push({ id: `${tag}@start`, tag, name: `the start of ${lower(label(ix, tag))}`, days: rel, show: (n) => clock(mid + n, hour12), time: true, mid })
+      out.push({ id: `${tag}@start`, tag, name: `the start of ${lower(label(ix, tag))}`, days: rel, worth: trust(rel, ix.startsGive(tag)), show: (n) => clock(mid + n, hour12), time: true, mid })
     }
   }
   return out
@@ -299,7 +333,8 @@ export function findPairs(ix: Index, hour12 = false): Pair[] {
         const both = paired(a.days, b.days, lag).slice(-120)
         if (both.length < 14) continue
         const weekend = both.map((x) => (weekday(x.day) % 6 ? 0 : 1))
-        const { r, p } = relation(both.map((x) => x.x), both.map((x) => x.y), weekend)
+        const loose = (a.worth || b.worth) && both.map((x) => (a.worth?.get(x.day) ?? 1) * (b.worth?.get(lag ? addDays(x.day, lag) : x.day) ?? 1))
+        const { r, p } = relation(both.map((x) => x.x), both.map((x) => x.y), weekend, loose)
         tried.push({ a, b, lag, n: both.length, r, p })
       }
     }
@@ -332,6 +367,8 @@ function pairs(ix: Index, hour12: boolean): Insight[] {
     if (hi.length < 5 || lo.length < 5) continue
     const mid = (v: number[]) => (ix.isTime(b.tag) || b.time ? median(v) : mean(v))
     if (b.show(mid(hi)) === b.show(mid(lo))) continue
+    // Only the days that count less would say the opposite.
+    if ((a.worth || b.worth) && mid(hi) > mid(lo) !== x.r > 0) continue
     const day = x.lag ? 'The day after ' : 'On days '
     const [ta, tb] = [ix.trackers.get(a.tag), ix.trackers.get(b.tag)]
     const rated = ta?.type === 'range'
@@ -348,7 +385,7 @@ function pairs(ix: Index, hour12: boolean): Insight[] {
     out.push({
       id: `pair:${a.id}:${b.id}:${x.lag}`, tags: [a.tag, b.tag], sure: x.q < 0.01 ? 'clear' : 'likely', chart: 'pair', lag: x.lag,
       text: `${day}${cond}, ${b.name} ${does} ${b.show(mid(hi))} rather than ${b.show(mid(lo))}.`,
-      basis: `${hi.length} days against ${lo.length}. They go together, which does not say why`,
+      basis: `${hi.length} days against ${lo.length}. They go together, which does not say why${less(both.map((p) => p.day), a.worth, b.worth && new Map([...b.worth].map(([d, w]) => [addDays(d, -x.lag), w])))}`,
       ...(wanted && canDo
         ? {
             offer: {
@@ -406,7 +443,7 @@ export function findDuring(ix: Index, hour12 = false): (During & { p: number; q:
       const c = compare(ix, name, s)
       if (c.with.length < 5 || c.without.length < 10 || inOneGo(ix, name, s.tag)) continue
       const list = [...s.days].filter(([d]) => days.has(d) || !ix.away.has(d))
-      const { r, p } = relation(list.map(([d]) => (days.has(d) ? 1 : 0)), list.map(([, v]) => v), list.map(([d]) => (weekday(d) % 6 ? 0 : 1)))
+      const { r, p } = relation(list.map(([d]) => (days.has(d) ? 1 : 0)), list.map(([, v]) => v), list.map(([d]) => (weekday(d) % 6 ? 0 : 1)), s.worth && list.map(([d]) => s.worth!.get(d) ?? 1))
       tried.push({ ...c, r, p })
     }
   }
@@ -429,7 +466,7 @@ function during(ix: Index, hour12: boolean): Insight[] {
       // Once is no pattern, however different those days were.
       id: `during:${x.name}:${s.id}`, tags: [s.tag], context: x.name, chart: 'during', sure: x.times < 2 ? 'early' : x.q < 0.01 && x.times > 2 ? 'clear' : 'likely',
       text: `On days with “${ix.contextName(x.name)}”, ${s.name} ${does} ${a} rather than ${b}.`,
-      basis: `${x.with.length} days${x.times > 1 ? ` in ${x.times} stretches` : ' in a row, so far only once'}, against ${x.without.length} others. That does not say why`,
+      basis: `${x.with.length} days${x.times > 1 ? ` in ${x.times} stretches` : ' in a row, so far only once'}, against ${x.without.length} others. That does not say why${less([...s.days.keys()].filter((d) => !ix.away.has(d) || ix.during(x.name).has(d)), s.worth)}`,
     })
     if (out.length >= 6) break
   }
@@ -470,7 +507,7 @@ function whereAndWhom(ix: Index, hour12: boolean, kind: Kind): Insight[] {
       // One visit was also one week, with its weather and its company.
       id: `${kind}:${one.name}:${s.id}`, tags: [s.tag], chart: 'among', sure: one.times < 2 || others < 2 || within ? 'early' : x.q < 0.01 && one.times > 2 ? 'clear' : 'likely',
       text: `${when}, ${s.name} ${does} ${a} rather than ${b} ${than}.`,
-      basis: `${often}${within ? `, nearly all with “${ix.contextName(within)}”` : ''}, against ${x.rest.length}. That does not say why`,
+      basis: `${often}${within ? `, nearly all with “${ix.contextName(within)}”` : ''}, against ${x.rest.length}. That does not say why${less([...one.days, ...x.others.flatMap((o) => o.days)].map(([d]) => d), s.worth)}`,
     })
     if (out.length >= 4) break
   }

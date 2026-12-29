@@ -7,7 +7,7 @@
   import { MIN, parseLength } from '../core/time'
   import type { Aim, Colour, Tracker, TrackerType } from '../core/types'
   import { controlFor, fitting } from '../inputs/registry'
-  import type { Answer } from '../inputs/shared'
+  import type { Exact } from '../inputs/shared'
   import { contextOf, editContext, going, titleOf } from '../state/contexts'
   import { store } from '../state/store.svelte'
   import { changeUnit, place, removeTracker } from '../state/trackers'
@@ -27,7 +27,7 @@
   let name = $state('')
   let made = $state(untrack(() => tag))
   const t = $derived(made ? store.byTag.get(made) : undefined)
-  let trial = $state<Answer>(null)
+  let trial = $state<Exact>(null)
   const edit = (f: Partial<Tracker>) => made && store.put('tracker', made, f)
 
   const SIZES: [0 | 1 | 2, string, string][] = [[0, 'Not shown', 'Still there in notes and under Add'], [1, 'Small', 'One column. Tap to log, hold for details'], [2, 'Wide', 'Two columns, set it without opening anything']]

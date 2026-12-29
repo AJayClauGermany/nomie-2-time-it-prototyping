@@ -125,7 +125,7 @@ test('agents in the browser are offered tools only while they are allowed', asyn
   await page.getByRole('checkbox', { name: /^Allow assistants/ }).check()
   expect(await names()).toEqual([])
   await letIn(page, ['😴 Sleep'], 'Trackers, as daily values')
-  await expect.poll(names).toEqual(['time_it_list_trackers', 'time_it_daily_totals', 'time_it_time_spans'])
+  await expect.poll(names).toEqual(['time_it_list_trackers', 'time_it_daily_totals', 'time_it_daily_ranges', 'time_it_time_spans'])
   const answer = await page.evaluate(() => (window as unknown as { tools: Map<string, { execute: (a: object) => Promise<{ content: { text: string }[] }> }> }).tools.get('time_it_list_trackers')!.execute({}))
   expect(JSON.parse(answer.content[0].text)).toHaveLength(1)
   await page.getByRole('checkbox', { name: /^Allow assistants/ }).uncheck()

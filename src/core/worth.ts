@@ -44,8 +44,8 @@ export function worth(v: Value, raw: string | undefined, t: Tracker | undefined,
     const ms = lengthOf(v)!
     if (!unit) return type === 'value' && v.kind === 'length' ? ms : happened
     // "500m" is read as minutes, except by something that is measured in kilometres.
-    const metres = /^(\d+(?:[.,]\d+)?)\s*m$/i.exec(raw ?? '')
-    if (metres && dimensionOf(unit) === 'distance') return convert(Number(metres[1].replace(',', '.')), 'm', unit)
+    const metres = v.kind === 'length' && /^(?:[^\p{L}:]|to)*m$/iu.test(raw ?? '')
+    if (metres && dimensionOf(unit) === 'distance') return convert(ms / MIN, 'm', unit)
     return convert(ms / MIN, 'min', unit) ?? happened
   }
   // A card was filled in once, whatever stands in it.
@@ -66,4 +66,15 @@ export function worth(v: Value, raw: string | undefined, t: Tracker | undefined,
   const n = convert(v.n, from, unit, rulesOf(t)) ?? (dimensionOf(unit) === 'time' && LONG[unitOf(from)] ? convert(lengthOf(v)! / MIN, 'min', unit) : null)
   // Ten “reps” of something counted in “times” are ten. Two “scoops” of something in grams could be anything.
   return n ?? (isMeasure(from) || isMeasure(unit) ? null : v.n)
+}
+
+/** How far off "about 300" may be, as a share of it, when nobody said. Only used to add up. It is shown as "about". */
+export const ROUGHLY = 0.2
+/** By how much either way what is written may be off, in the unit of its tracker. Undefined for what is exact. */
+export function giveOf(v: Value, raw: string | undefined, t: Tracker | undefined, at = Infinity): number | undefined {
+  if ((v.kind !== 'number' && v.kind !== 'length') || !v.about) return
+  const size = v.kind === 'number' ? v.n : v.ms
+  const by = v.by ?? Math.abs(size) * ROUGHLY
+  const [n, top] = [worth(v, raw, t, at), worth(v.kind === 'number' ? { ...v, n: size + by } : { ...v, ms: size + by }, raw, t, at)]
+  return n === null || top === null ? undefined : Number(Math.abs(top - n).toPrecision(12)) || undefined
 }

@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { alive, gone, Hlc, isRow, latest, merge, write, type Row } from '../../src/core/rows'
+import { alive, gone, Hlc, isRow, latest, madeOf, merge, write, type Row } from '../../src/core/rows'
 
 /** Random histories on three devices with clocks that disagree, then every way of exchanging them. */
 const change = fc.record({
@@ -27,12 +27,12 @@ function play(changes: (typeof change extends fc.Arbitrary<infer T> ? T : never)
     t += 10
     const row = stores[c.device].get(c.id)
     const stamp = clocks[c.device].stamp()
-    stores[c.device].set(c.id, c.del && row ? gone(row, stamp) : write(row, 'note', c.id, { [c.field]: c.value }, stamp))
+    stores[c.device].set(c.id, c.del && row ? gone(row, stamp) : write(row, 'note', c.id, { [c.field]: c.value }, stamp, t + skew[c.device] + 6000))
     if (c.meet && c.meet !== c.device) give(c.device, c.meet)
   }
   return { stores, give }
 }
-const view = (m: Map<string, Row>) => JSON.stringify([...m].sort().map(([id, r]) => [id, Object.entries(r.f).sort(), Object.entries(r.t).sort(), r.del, r.life]))
+const view = (m: Map<string, Row>) => JSON.stringify([...m].sort().map(([id, r]) => [id, Object.entries(r.f).sort(), Object.entries(r.t).sort(), r.del, r.life, r.made]))
 
 describe('merging', () => {
   it('ends the same on every device, whatever the order', () => {
@@ -79,6 +79,32 @@ describe('merging', () => {
   })
 })
 
+describe('when it was written down', () => {
+  const at = (ms: number) => new Hlc('a', () => ms).stamp()
+  const row = write(undefined, 'note', 'n', { text: 'x', at: 1 }, at(5000), 5000)
+  it('stays, whatever is changed later and wherever', () => {
+    const later = write(row, 'note', 'n', { at: 9, made: 1 }, at(9000), 9000)
+    expect([later.made, merge(row, later).made, merge(later, row).made]).toEqual([5000, 5000, 5000])
+    expect(madeOf(later)).toEqual({ at: 5000, sure: true })
+  })
+  it('is the earlier one if two devices disagree', () => {
+    const other = write(undefined, 'note', 'n', { text: 'y' }, at(7000), 3000)
+    expect([merge(row, other).made, merge(other, row).made]).toEqual([3000, 3000])
+  })
+  it('goes when it is deleted, and only comes back if it is given back', () => {
+    const del = gone(row, at(6000))
+    expect(del).not.toHaveProperty('made')
+    expect(merge(undefined, { ...del, made: 5000 })).not.toHaveProperty('made')
+    expect(write(del, 'note', 'n', row.f, at(7000), row.made).made).toBe(5000)
+  })
+  it('is a latest possible time for rows from before it was kept, and is not made up for them later', () => {
+    const old = write(undefined, 'note', 'n', { text: 'x', at: 1 }, at(5000))
+    const changed = write(old, 'note', 'n', { text: 'y' }, at(8000), 8000)
+    expect(changed).not.toHaveProperty('made')
+    expect(madeOf(changed)).toEqual({ at: 5000, sure: false })
+  })
+})
+
 describe('clock', () => {
   it('never repeats or goes back, even when the device’s time does', () => {
     const times = [5, 5, 3, 9, 1]
@@ -99,5 +125,5 @@ it('refuses rows that are not rows', () => {
   const stamp = new Hlc('a').stamp()
   const good = { id: 'n', kind: 'note', f: { text: 'x' }, t: { text: stamp } }
   expect(isRow(good)).toBe(true)
-  for (const bad of [null, 1, {}, { ...good, kind: 'script' }, { ...good, t: { text: 'zzzzzzzzzzzzzzzz' } }, { ...good, f: { text: 'x', more: 1 } }, { ...good, id: '' }]) expect(isRow(bad)).toBe(false)
+  for (const bad of [null, 1, {}, { ...good, kind: 'script' }, { ...good, t: { text: 'zzzzzzzzzzzzzzzz' } }, { ...good, f: { text: 'x', more: 1 } }, { ...good, id: '' }, { ...good, made: 'x' }, { ...good, made: -1 }, { ...good, made: Infinity }]) expect(isRow(bad)).toBe(false)
 })

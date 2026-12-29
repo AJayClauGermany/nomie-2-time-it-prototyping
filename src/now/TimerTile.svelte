@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { loosely } from '../core/about'
   import { show } from '../core/insights'
-  import { life as lifeOf, reaches } from '../core/span'
+  import { giveOfSpan, life as lifeOf, reaches } from '../core/span'
   import { clock as clockText, human, MIN, minuteOf } from '../core/time'
   import type { Tracker } from '../core/types'
   import { cue } from '../inputs/feedback.svelte'
@@ -78,7 +79,7 @@
         <b class="cut">{tracker.label}</b>
         {#if span}<small class="dim num">since {clockText(minuteOf(span.start, span.off), store.settings.hour12)}</small>
         {:else if tracker.aim && aim}<small class="dim num cut">{human(aim)}{tracker.aim.then === 'next' && next ? `, then ${next.label.toLowerCase()}` : ''}</small>
-        {:else if last}<small class="dim num cut">{human(last.end! - last.start)}, until {clockText(minuteOf(last.end!, last.endOff ?? last.off), store.settings.hour12)}</small>
+        {:else if last}<small class="dim num cut">{loosely(human, last.end! - last.start, giveOfSpan(last, last.end! - last.start))}, until {clockText(minuteOf(last.end!, last.endOff ?? last.off), store.settings.hour12)}</small>
         {:else}<small class="dim">Not timed yet</small>{/if}
       </span>
     </button>
@@ -138,7 +139,7 @@
   {#if inline}
     <div class="ask">
       <div class="row spread">
-        <b>{inline.mark === 'start' ? 'Before you go' : `How was it? ${human(inline.span.end! - inline.span.start)}`}</b>
+        <b>{inline.mark === 'start' ? 'Before you go' : `How was it? ${loosely(human, inline.span.end! - inline.span.start, giveOfSpan(inline.span, inline.span.end! - inline.span.start))}`}</b>
         <button type="button" class="button small quiet" onclick={() => (answer({ span: inline.span.id, mark: inline.mark }, {}), (answers = {}))}>Skip</button>
       </div>
       {#key inline.span.id + inline.mark}<Questions tags={inline.tags} bind:answers />{/key}

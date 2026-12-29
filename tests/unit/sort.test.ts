@@ -26,6 +26,48 @@ describe('what is about the person, and happened', () => {
     ['slept about seven hours. Had a croissant at nine', ['sleep 7 h']],
   ])('“%s”', (text, want) => expect(said(text)).toEqual(want))
 
+  const loose = (text: string) =>
+    sort(text, trackers, { now }).facts.map((f) => { const each = f.ms === undefined ? 1 : 60_000; return `${f.tag} ${f.give === undefined ? '' : f.give === true ? '~' : `±${f.give / each} `}${f.ms === undefined ? f.value : f.ms / each}` })
+  it.each([
+    // Not exact, however it is said.
+    ...['slept about seven hours', 'slept like seven hours', 'slept around seven hours', 'slept seven hours or so', 'slept sevenish hours', 'slept 7ish hours', 'slept almost seven hours', 'slept I think seven hours', 'slept at least seven hours'].map((s): [string, string[]] => [s, ['sleep ~420']]),
+    ['had like four espressos', ['coffee ~4']],
+    ['two cups of coffee or so', ['coffee ~2']],
+    ['had a few coffees', ['coffee ~3']],
+    ['weight about 80 kilos', ['weight ~80']],
+    // From where to where.
+    ...['slept six or seven hours', 'slept between six and seven hours', 'slept six to seven hours', 'slept 6-7 hours', 'slept 6 – 7 hours', 'slept six and a half hours, give or take thirty minutes'].map((s): [string, string[]] => [s, ['sleep ±30 390']]),
+    ['focused for an hour or two', ['focus ±30 90']],
+    ['focused forty minutes to an hour', ['focus ±10 50']],
+    ['had two or three coffees', ['coffee ±0.5 2.5']],
+    ['had five coffees, give or take one', ['coffee ±1 5']],
+    ['woke up two or three times', ['woke ±0.5 2.5']],
+    ['two or three hundred ml of milk', ['milk ±50 250']],
+    ['mood was a three or a four', ['mood ±0.5 3.5']],
+    ['stress seven or eight out of ten', ['stress ±0.5 7.5']],
+    // Exact as far as anybody meant it.
+    ['slept seven hours', ['sleep 420']],
+    ['had a couple of coffees', ['coffee 2']],
+    ['had maybe a coffee', ['coffee 1']],
+    ['mood is maybe a four', ['mood 4']],
+    // Times are no amounts.
+    ['focused between two and three', ['focus 60']],
+    ['focused from two to three', ['focus 60']],
+    ['had coffee around two or three', ['coffee 1']],
+    ['had a coffee 2-3pm', ['coffee 1']],
+    ['went to bed at about eleven and got up at seven', ['sleep 480']],
+    // Each only about its own.
+    ['slept about seven hours and had three coffees', ['sleep ~420', 'coffee 3']],
+    ['slept seven hours and had about three coffees', ['sleep 420', 'coffee ~3']],
+  ])('knows how sure “%s” is', (text, want) => expect(loose(text)).toEqual(want))
+
+  it('gives a length in the unit it is counted in', () => {
+    const tv: Tracker = { id: 'tv', tag: 'tv', label: 'TV', emoji: '📺', colour: 'blue', type: 'value', unit: 'h' }
+    const of = (text: string, unit: string) => { const [{ value, give }] = sort(text, [{ ...tv, unit }], { now }).facts; return [value, give] }
+    expect(of('watched TV for two hours', 'h')).toEqual([2, undefined])
+    expect(of('watched TV for two or three hours', 'h')).toEqual([2.5, 0.5])
+    expect(of('watched TV for two or three hours', 'min')).toEqual([150, 30])
+  })
   it('puts stretches without times one after the other', () => {
     const [focus, pause] = sort('focused for ninety minutes, then a ten minute break', trackers, { now }).facts
     expect([focus.end, pause.end]).toEqual([pause.at, now])
@@ -65,6 +107,11 @@ describe('entries', () => {
       '21:50 Mood is good #mood(4)',
       '21:50 - [ ] Call the dentist tomorrow',
     ])
+  })
+  it('writes what is not exact so that it stays that way', () => {
+    const made = entriesOf('Slept six or seven hours. Drank about five glasses of water, had two or three coffees and about 30 grams of cheese and roughly 12 ounces of milk', sort('Slept six or seven hours. Drank about five glasses of water, had two or three coffees and about 30 grams of cheese and roughly 12 ounces of milk', trackers, { now }), { now, tracker: (t) => by.get(t) })
+    expect(made.flatMap((e) => e.spans).map((s) => s.about)).toEqual([30 * 60_000])
+    expect(made.map((e) => e.text).join(' ').match(/#\w+\([^)]*\)/g)).toEqual(['#water(~5)', '#coffee(2-3)', '#cheese(~30g)', '#milk(~12 ounces)'])
   })
   it('loses no word but fillers', () => {
     const plain = (s: string) => s.toLowerCase().replace(/[#@][\w.]+(?:\([^)]*\))?|[^\p{L}\p{N}\s']/gu, ' ').split(/\s+/).filter(Boolean)

@@ -15,6 +15,8 @@
   import { inline } from '../core/markdown'
   import Reach from './Reach.svelte'
   import TimeEdit from './TimeEdit.svelte'
+  import Give from './Give.svelte'
+  import Trace from './Trace.svelte'
   import { ui } from './ui.svelte'
 
   let { id }: { id: string } = $props()
@@ -38,6 +40,7 @@
     {/if}
     <TimeEdit {span} />
     {#if life.paused > 0}<p class="small dim">Paused for {human(life.paused)}, so {human(life.active)} count.</p>{/if}
+    {#if span.end !== undefined && life.active}<Give {span} {tracker} active={life.active} />{/if}
 
     {#if life.laps.length}
       <table>
@@ -72,6 +75,7 @@
       </section>
     {/if}
     <Composer span={id} placeholder="Add to this" />
+    <Trace kind="span" {id} />
     <div class="row spread">
       <button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tracker', tag: span.tag })}><Icon name="gear" size={16} /> {tracker.label} settings</button>
       <button type="button" class="button small danger" onclick={() => (del ? (ui.close(), forget('span', id)) : (del = true))}><Icon name="trash" size={16} /> {del ? 'Really delete' : 'Delete'}</button>

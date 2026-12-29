@@ -1,4 +1,4 @@
-import { clockAt, lengthAt, numberAt, orderOf, wordsOf, type Word } from './spoken'
+import { clockAt, counted, giveAt, isAbout, lengthAt, numberAt, orderOf, rangeAt, wordsOf, type Word } from './spoken'
 import { flat, tokens } from './text'
 import { DAY, dayBegins, dayOf, MIN } from './time'
 import type { Tracker } from './types'
@@ -23,6 +23,8 @@ export interface Fact {
   value?: number | string
   /** How long, for a stopwatch. */
   ms?: number
+  /** How far off either of them may be, or only that it is not exact. See `about.ts`. */
+  give?: true | number
   /** When it happened, or began. */
   at: number
   end?: number
@@ -110,6 +112,7 @@ interface Amount {
   c: number
   unit?: string
   loose?: boolean
+  give?: true | number
 }
 interface When {
   from: number
@@ -246,30 +249,36 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
   for (let i = 0; i < words.length; i++) {
     if (busy.has(i)) continue
     const before = w(i - 1)
-    const out = numberAt(words, i)
-    if (out && !out.loose && ((w(out.to) === 'out' && w(out.to + 1) === 'of') || w(out.to) === '/')) {
+    const lead = ['at', 'around', 'by', 'until', 'till', 'til', 'from', 'to', 'before', 'after', 'since', 'between', 'past'].includes(before) || (['again'].includes(before) && w(i - 2) === 'then') || (before === 'and' && whens.at(-1)?.j === i - 1 && w(whens.at(-1)!.i - 1) === 'between') || (before === 'at' && w(i - 2) === 'again')
+    const range = rangeAt(words, i)
+    // "Six or seven" may be a time as well, and "from two to three" is one. What is counted is not.
+    const some = range && (range.kind === 'min' || (!words[range.to]?.gap && (counted(words, range.to) || mentions.some((m) => m.i === range.to && m.level === undefined))) || (!lead && (range.with === 'or' || range.with === '-') && !clockAt(words, range.to - 1, false))) ? range : undefined
+    const out = some ? { n: some.n, to: some.to } : numberAt(words, i)
+    if (out && !('loose' in out) && some?.kind !== 'min' && ((w(out.to) === 'out' && w(out.to + 1) === 'of') || w(out.to) === '/')) {
       const of = numberAt(words, out.to + (w(out.to) === '/' ? 1 : 2))
       if (of) {
-        amounts.push({ kind: 'rating', n: out.n, i, j: of.to })
+        amounts.push({ kind: 'rating', n: out.n, i, j: of.to, ...(some ? { give: some.by } : {}) })
         hold(i, of.to)
         continue
       }
     }
-    const len = lengthAt(words, i)
+    const len = some?.kind === 'min' ? { min: some.n, to: some.to } : some ? null : lengthAt(words, i)
     if (len) {
-      amounts.push({ kind: 'min', n: len.min, i, j: len.to })
-      hold(i, len.to)
+      const give = giveAt(words, len.to)
+      const by = some?.by ?? (give?.kind === 'min' ? give.by : isAbout(words, i, len.to) || undefined)
+      amounts.push({ kind: 'min', n: len.min, i, j: len.to, ...(by ? { give: by } : {}) })
+      hold(i, give?.kind === 'min' ? give.to : len.to)
       continue
     }
-    const lead = ['at', 'around', 'by', 'until', 'till', 'til', 'from', 'to', 'before', 'after', 'since', 'between', 'past'].includes(before) || (['again'].includes(before) && w(i - 2) === 'then') || (before === 'and' && whens.at(-1)?.j === i - 1 && w(whens.at(-1)!.i - 1) === 'between') || (before === 'at' && w(i - 2) === 'again')
-    const at = clockAt(words, i, lead)
+    const at = some ? null : clockAt(words, i, lead)
     if (at) {
       const role = ['until', 'till', 'til', 'to'].includes(before) ? 'until' : before === 'from' || before === 'between' ? 'from' : 'at'
       const last = whens.at(-1)
       const joined = last && last.to === undefined && last.j === i - 1 && (role === 'until' || (before === 'and' && w(last.i - 1) === 'between'))
       if (joined) Object.assign(last, { to: at.min, sure: last.sure && at.sure, role: 'between', j: at.to })
       else whens.push({ from: at.min, sure: at.sure, i, j: at.to, role })
-      hold(i, at.to)
+      // "Around two or three": the three is not how many.
+      hold(i, range?.with === 'or' ? Math.max(at.to, range.to) : at.to)
       continue
     }
     if (words[i].w === 'twice' || words[i].w === 'once') {
@@ -282,12 +291,17 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
       busy.add(i)
       continue
     }
-    const n = out
+    const n: { n: number; to: number; loose?: boolean } | null = out
     if (!n) continue
-    if (/^times?$/.test(w(n.to))) (amounts.push({ kind: 'times', n: n.n, i, j: n.to + 1 }), hold(i, n.to + 1))
+    // "Five coffees, give or take one": what is counted may stand between them.
+    const give = n.loose || some ? null : (giveAt(words, n.to) ?? giveAt(words, n.to + 1))
+    const by = some?.by ?? (give?.kind === 'number' ? give.by : isAbout(words, i, n.to) || undefined)
+    const loosely = by ? { give: by } : {}
+    if (give?.kind === 'number') hold(give.to - 1, give.to)
+    if (/^times?$/.test(w(n.to))) (amounts.push({ kind: 'times', n: n.n, i, j: n.to + 1, ...loosely }), hold(i, n.to + 1))
     else {
       const unit = !words[n.to]?.gap && /^(?:fl|oz|ounces?|cups?|glass|glasses|ml|millilit(?:er|re)s?|l|lit(?:er|re)s?|pints?|g|grams?|mg|kg|kilos?|lbs?|pounds?|slices?|scoops?|mugs?|bottles?|cans?|km|kilomet(?:er|re)s?|miles?|steps?|pages?|kcal|calories|bags?|bowls?|plates?|pieces?)$/.test(w(n.to)) ? w(n.to) : undefined
-      amounts.push({ kind: 'number', n: n.n, i, j: n.to + (unit ? 1 : 0), ...(unit ? { unit } : {}), ...(n.loose ? { loose: true } : {}) })
+      amounts.push({ kind: 'number', n: n.n, i, j: n.to + (unit ? 1 : 0), ...(unit ? { unit } : {}), ...(n.loose ? { loose: true } : {}), ...loosely })
       hold(i, n.to)
     }
   }
@@ -370,7 +384,7 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
     if (parts[back.c].about === 'other' || negated(back) || w(a.i - 1) === 'another') {
       if (back.t.type === 'timer' && a.kind === 'number') {
         const other = sums.find((x) => x.c === back.c && x.kind === 'min')
-        if (other) (a.kind = 'min'), (a.n *= 60)
+        if (other) (a.kind = 'min'), (a.n *= 60), typeof a.give === 'number' && (a.give *= 60)
       }
       live.push({ ...back, i: a.i, j: a.j, c: a.c })
     }
@@ -477,6 +491,7 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
     const not = negated(m)
     let value: number | string | undefined
     let ms: number | undefined
+    let give = a?.give
     let span: { start: number; end: number } | undefined
     let used = { i: m.i, j: m.j }
     const use = (x: { i: number; j: number }) => (used = { i: Math.min(used.i, x.i), j: Math.max(used.j, x.j) })
@@ -546,6 +561,8 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
             mark(only), use(only)
           }
         }
+        // From when to when says it better than any guess of how long that was.
+        const rough = give && !(span && (!a || Math.abs(span.end - span.start - a.n * MIN) > 1)) ? { give: give === true ? give : give * MIN } : {}
         if (span && ms === undefined) ms = span.end - span.start
         if (ms === undefined || ms <= 0) {
           if (not || m.by === 'model' || sleep) continue
@@ -558,14 +575,21 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
           const about = part(m.c)
           const end = guess !== undefined ? Math.min(day0 + dayShift(m.c) + guess * MIN, sense.now) : about !== undefined ? Math.min(day0 + dayShift(m.c) + about * MIN + ms, sense.now) : sense.now + dayShift(m.c)
           span = { start: end - ms, end }
-          facts.push({ tag: t.tag, from: words[used.i].from, to: words[used.j - 1].to, ms, at: span.start, end: span.end, ...(guess !== undefined || about !== undefined ? { timed: 'guessed' as const } : {}), clause: m.c, by: m.by })
-        } else facts.push({ tag: t.tag, from: words[used.i].from, to: words[used.j - 1].to, ms, at: span.start, end: span.end, timed: 'said', clause: m.c, by: m.by })
+          facts.push({ tag: t.tag, from: words[used.i].from, to: words[used.j - 1].to, ms, ...rough, at: span.start, end: span.end, ...(guess !== undefined || about !== undefined ? { timed: 'guessed' as const } : {}), clause: m.c, by: m.by })
+        } else facts.push({ tag: t.tag, from: words[used.i].from, to: words[used.j - 1].to, ms, ...rough, at: span.start, end: span.end, timed: 'said', clause: m.c, by: m.by })
         continue
       }
       if (t.type === 'range') {
         const min = t.min ?? 1
         const max = t.max ?? 5
-        if (a) (value = Math.min(max, Math.max(min, a.n)), use(a))
+        if (a) {
+          // Nobody measures a mood, so "maybe a seven" is a seven. "Six or seven" is both.
+          const by = typeof give === 'number' ? give : 0
+          const [low, high] = [a.n - by, a.n + by].map((x) => Math.min(max, Math.max(min, x)))
+          value = (low + high) / 2
+          give = (high - low) / 2 || undefined
+          use(a)
+        }
         else {
           const share = howMuch(m, not)
           if (share === undefined) continue
@@ -588,6 +612,11 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
           use(a)
           const other = a.unit && t.unit && unitOf(a.unit) !== unitOf(t.unit)
           value = other && convert(a.n, a.unit!, t.unit!, rulesOf(t)) !== null ? `${a.n} ${a.unit}` : a.n
+          // Lengths are counted in minutes here, but not by everything that is tracked.
+          const each = a.kind === 'min' && t.unit ? (convert(1, 'min', t.unit) ?? 1) : 1
+          const turn = (n: number) => Number((n * each).toPrecision(6))
+          if (typeof value === 'number') value = turn(value)
+          if (typeof give === 'number') give = turn(give)
           if (value === 0) continue
         } else if (t.type === 'tick') {
           if (t.tag === 'woke' && !atNight(m)) continue
@@ -605,7 +634,7 @@ export function sort(text: string, trackers: Tracker[], sense: Sense): Sorted {
       const x = day0 + dayShift(m.c) + about * MIN
       if (x < sense.now) (at = x, timed = 'guessed')
     }
-    facts.push({ tag: t.tag, from: words[used.i].from, to: words[used.j - 1].to, ...(value !== undefined ? { value } : {}), at, ...(timed ? { timed } : {}), clause: m.c, by: m.by })
+    facts.push({ tag: t.tag, from: words[used.i].from, to: words[used.j - 1].to, ...(value !== undefined ? { value } : {}), ...(give && value !== undefined ? { give } : {}), at, ...(timed ? { timed } : {}), clause: m.c, by: m.by })
   }
 
   /** Getting up is not the same as waking up in the night, which is what people count. */

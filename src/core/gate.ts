@@ -1,4 +1,7 @@
 import type { Index } from './index'
+import { giveOfSpan } from './span'
+import type { Span } from './types'
+import { ROUGHLY } from './worth'
 import { tokensOf } from './index'
 import { flat, tokens, type Token } from './text'
 import { lineOf } from './tree'
@@ -49,12 +52,18 @@ export interface Tool {
 export const TOOLS: Tool[] = [
   { name: 'list_trackers', description: 'What is tracked: tags, labels, units and types.', input: { type: 'object', properties: {}, required: [] } },
   { name: 'daily_totals', description: 'One value a day for a tag. Time is in hours.', input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' }, days: { type: 'number', description: 'How many days back, at most 366' } }, required: ['tag'] } },
-  { name: 'time_spans', description: 'Start and end of each stretch of a timer, as clock times.', input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' }, days: { type: 'number', description: 'How many days back, at most 90' } }, required: ['tag'] } },
+  { name: 'daily_ranges', description: 'Lowest and highest a day may have been, for days with estimates in them. Days that are missing here are exact.', input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' }, days: { type: 'number', description: 'How many days back, at most 366' } }, required: ['tag'] } },
+  { name: 'time_spans', description: 'Start and end of each stretch of a timer, as clock times. With hours_off, its length is an estimate, and that far off at most.', input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' }, days: { type: 'number', description: 'How many days back, at most 90' } }, required: ['tag'] } },
   { name: 'notes', description: 'What was written, if words were allowed.', input: { type: 'object', properties: { days: { type: 'number', description: 'How many days back, at most 90' } }, required: [] } },
   { name: 'add_note', description: 'Adds a note now. Values go in as #tag(value).', writes: true, input: { type: 'object', properties: { text: { type: 'string', description: 'The note' } }, required: ['text'] } },
   { name: 'start_timer', description: 'Starts a stopwatch.', writes: true, input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' } }, required: ['tag'] } },
   { name: 'stop_timer', description: 'Stops a running stopwatch.', writes: true, input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' } }, required: ['tag'] } },
 ]
+
+const hoursOff = (s: Span) => {
+  const by = giveOfSpan(s, s.end! - s.start)
+  return by ? { hours_off: Math.round(((by === true ? (s.end! - s.start) * ROUGHLY : by) / HOUR) * 100) / 100 } : {}
+}
 
 export class Gate {
   #names = new Map<string, string>()
@@ -85,7 +94,7 @@ export class Gate {
 
   #run(name: string, args: Record<string, unknown>): unknown {
     const ix = this.ix()
-    const days = Math.max(1, Math.min(name === 'daily_totals' ? 366 : 90, Number(args.days) || 30))
+    const days = Math.max(1, Math.min(name.startsWith('daily_') ? 366 : 90, Number(args.days) || 30))
     const from = addDays(ix.today, 1 - days)
     const tag = () => {
       const t = String(args.tag ?? '').replace(/^#/, '').toLowerCase()
@@ -100,10 +109,16 @@ export class Gate {
         const time = ix.isTime(t)
         return Object.fromEntries([...ix.daily(t)].filter(([d]) => d >= from).sort().map(([d, v]) => [d, Math.round((time ? v / HOUR : v) * 100) / 100]))
       }
+      case 'daily_ranges': {
+        const t = tag()
+        const time = ix.isTime(t)
+        const all = ix.daily(t)
+        return Object.fromEntries([...ix.giveOf(t)].filter(([d]) => d >= from).sort().map(([d, by]) => [d, [-by, by].map((x) => Math.round(((all.get(d)! + x) / (time ? HOUR : 1)) * 100) / 100)]))
+      }
       case 'time_spans': {
         const t = tag()
         return ix.finished(t).filter((s) => ix.dayOf(s.end!, s.endOff ?? s.off) >= from).map((s) => ({
-          day: ix.dayOf(s.end!, s.endOff ?? s.off), start: clock(minuteOf(s.start, s.off)), end: clock(minuteOf(s.end!, s.endOff ?? s.off)), hours: Math.round(((s.end! - s.start) / HOUR) * 100) / 100,
+          day: ix.dayOf(s.end!, s.endOff ?? s.off), start: clock(minuteOf(s.start, s.off)), end: clock(minuteOf(s.end!, s.endOff ?? s.off)), hours: Math.round(((s.end! - s.start) / HOUR) * 100) / 100, ...hoursOff(s),
         }))
       }
       case 'notes': {

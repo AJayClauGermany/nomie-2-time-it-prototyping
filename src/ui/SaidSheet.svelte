@@ -1,7 +1,9 @@
 <script lang="ts">
   import { clock as clockText, human, minuteOf } from '../core/time'
+  import { loosely } from '../core/about'
   import { untracked } from '../core/library'
   import { sort } from '../core/sort'
+  import { giveOfSpan } from '../core/span'
   import Media from '../now/Media.svelte'
   import { forget } from '../state/actions'
   import { understood } from '../state/contexts'
@@ -125,7 +127,7 @@
           {const t = $derived(l.span && store.tracker(l.span.tag))}
           <li style:--c={t ? `var(--${t.colour})` : 'var(--line)'}>
             <div class="grow">
-              {#if l.span && t}<button type="button" class="span" onclick={() => ui.show({ kind: 'span', id: l.span!.id })}>{t.emoji} <b>{t.label}</b> <span class="num">{human((l.span.end ?? said.at) - l.span.start)}</span> <span class="num dim small">{time(l.span.start, l.span.off)}–{l.span.end ? time(l.span.end, l.span.endOff) : ''}</span></button>{/if}
+              {#if l.span && t}<button type="button" class="span" onclick={() => ui.show({ kind: 'span', id: l.span!.id })}>{t.emoji} <b>{t.label}</b> <span class="num">{loosely(human, (l.span.end ?? said.at) - l.span.start, giveOfSpan(l.span, (l.span.end ?? said.at) - l.span.start))}</span> <span class="num dim small">{time(l.span.start, l.span.off)}–{l.span.end ? time(l.span.end, l.span.endOff) : ''}</span></button>{/if}
               {#if l.note}<NoteLine note={l.note} time={!l.span} />{/if}
               {#if l.ran}<span class="small dim">With the {store.tracker(l.ran.tag).label.toLowerCase()} you had already recorded, {time(l.ran.start, l.ran.off)}–{l.ran.end ? time(l.ran.end, l.ran.endOff) : ''}</span>{/if}
             </div>

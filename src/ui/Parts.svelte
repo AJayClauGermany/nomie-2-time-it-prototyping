@@ -5,7 +5,8 @@
   import { clock as clockText, human } from '../core/time'
   import { lineOf } from '../core/tree'
   import { amount, neat, unitOf } from '../core/units'
-  import { lengthOf, worth, yesNo } from '../core/worth'
+  import { giveOf, lengthOf, worth, yesNo } from '../core/worth'
+  import { loosely } from '../core/about'
   import { COMMON, timeIn } from '../core/contexts'
   import { titleOf, whenWords } from '../state/contexts'
   import { faceOf, nounText } from '../state/nouns'
@@ -24,11 +25,12 @@
     if (v.kind === 'clock') return { text: `${label} at ${clockText(v.minute, store.settings.hour12)}` }
     if (tr?.type === 'timer' && v.kind === 'number') {
       const ms = lengthOf(v)
-      return ms === null ? { text: `${label} ${t.raw}`, odd: true } : { text: `${label} ${human(ms)}` }
+      return ms === null ? { text: `${label} ${t.raw}`, odd: true } : { text: `${label} ${loosely(human, ms, v.about && (v.by === undefined || giveOf(v, t.raw, tr)))}` }
     }
     if (v.kind === 'length') {
       const n = tr?.unit && tr.type !== 'timer' ? worth(v, t.raw, tr) : null
-      return n !== null && n !== v.ms ? { text: `${label} ${amount(neat(n), tr!.unit)}` } : { text: `${label} ${human(v.ms)}` }
+      if (n !== null && n !== v.ms) return { text: `${label} ${loosely((x) => amount(neat(x), tr!.unit), n, v.about && (v.by === undefined || giveOf(v, t.raw, tr)))}` }
+      return { text: `${label} ${loosely(human, v.ms, v.about && (v.by ?? true))}` }
     }
     if (v.kind === 'word') {
       const yes = tr?.type === 'yesno' ? yesNo(v.word) : undefined

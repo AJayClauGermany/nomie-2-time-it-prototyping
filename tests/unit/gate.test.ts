@@ -22,7 +22,7 @@ describe('the gate', () => {
   })
   it('keeps words back unless they were granted, and never offers what it would refuse', () => {
     expect(() => gate({ reads: ['*'] }).call('notes')).toThrow(Denied)
-    expect(gate({ reads: ['*'] }).tools().map((t) => t.name)).toEqual(['list_trackers', 'daily_totals', 'time_spans'])
+    expect(gate({ reads: ['*'] }).tools().map((t) => t.name)).toEqual(['list_trackers', 'daily_totals', 'daily_ranges', 'time_spans'])
   })
   it('takes out names, other trackers and places', () => {
     const text = JSON.stringify(gate({ reads: ['mood'], words: true }).call('notes'))

@@ -8,7 +8,7 @@ const say = (text: string) => suggest(text, trackers).map((s) => s.token)
 describe('what people say', () => {
   it.each([
     ['I slept seven hours', ['#sleep(7:00:00)']],
-    ['Slept badly, about 6 hours, two coffees and felt great', ['#sleep(6:00:00)', '#coffee(2)', '#mood(5)']],
+    ['Slept badly, about 6 hours, two coffees and felt great', ['#sleep(~6:00:00)', '#coffee(2)', '#mood(5)']],
     ['slept for seven and a half hours and felt great', ['#sleep(7:30:00)', '#mood(5)']],
     ['Slept 6 hours 20 minutes, two coffees, mood was a four', ['#sleep(6:20:00)', '#coffee(2)', '#mood(4)']],
     ['had a coffee', ['#coffee(1)']],
@@ -26,6 +26,9 @@ describe('what people say', () => {
     ['twenty five minutes of meetings', ['#meetings(0:25:00)']],
     ['I dreamt I was a train', ['#dream']],
     ['weight 62.5', ['#weight(62.5)']],
+    ['slept between six and seven hours and had two or three coffees', ['#sleep(360-420min)', '#coffee(2-3)']],
+    ['slept seven hours, give or take an hour', ['#sleep(360-480min)']],
+    ['about five glasses of water, mood maybe a four', ['#water(~5)', '#mood(4)']],
   ])('“%s”', (text, want) => expect(say(text)).toEqual(want))
 
   it('leaves out what is already written as a tracker', () => {

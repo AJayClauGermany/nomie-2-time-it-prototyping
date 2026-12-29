@@ -89,6 +89,7 @@
 {#if timed.length}
   <section class="card stack">
     <h2>How long something took</h2>
+    <label class="row small top"><input type="checkbox" bind:checked={() => !!plan.rough, (on) => (plan.rough = on || undefined)} /><span>Whatever has no seconds was an estimate. It is marked as “about”, instead of looking as if it had been measured.</span></label>
     {#each timed as s (s.tag)}
       {const r = $derived(plan.roles[s.tag])}
       <div class="tag">

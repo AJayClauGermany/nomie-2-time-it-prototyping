@@ -149,7 +149,7 @@ test('data of the version before is still there', async ({ page }) => {
   await page.evaluate(() => new Promise<void>((ok) => {
     const r = indexedDB.open('time-it', 1)
     r.onupgradeneeded = () => {
-      r.result.createObjectStore('rows', { keyPath: 'id' }).put({ id: 'note:old', rev: 1, row: { id: 'note:old', kind: 'note', f: { at: Date.now(), off: 0, text: 'Written long ago' }, t: { at: '0mb000000.0000.x', off: '0mb000000.0000.x', text: '0mb000000.0000.x' } } })
+      r.result.createObjectStore('rows', { keyPath: 'id' }).put({ id: 'note:old', rev: 1, row: { id: 'note:old', kind: 'note', f: { at: Date.now(), off: -new Date().getTimezoneOffset(), text: 'Written long ago' }, t: { at: '0mb000000.0000.x', off: '0mb000000.0000.x', text: '0mb000000.0000.x' } } })
       r.result.createObjectStore('blobs', { keyPath: 'id' })
       r.result.createObjectStore('local')
     }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { randomKey, sha256, utf8 } from '../../src/core/crypto'
 import { Hlc, latest, merge, write, type Row } from '../../src/core/rows'
 import { sync, type Host, type Pipe } from '../../src/core/sync'
@@ -118,6 +118,25 @@ describe('two devices', () => {
     await run(fresh, laptop)
     // The laptop got the row from this phone, so it has to know that the phone lost it.
     expect(fresh.view()).toBe(laptop.view())
+  })
+  it('keep the order of their messages, also when sealing the first one takes longest', async () => {
+    const [phone, laptop] = [new Device('phone'), new Device('laptop')]
+    phone.put('p', { text: 'x' })
+    const real = crypto.subtle.encrypt.bind(crypto.subtle)
+    let n = 0
+    const slow = vi.spyOn(crypto.subtle, 'encrypt').mockImplementation(async (...a) => {
+      const wait = Math.max(0, 40 - 20 * n++)
+      const out = await real(...a)
+      await new Promise((r) => setTimeout(r, wait))
+      return out
+    })
+    try {
+      const [done] = await run(phone, laptop)
+      expect(done).toMatchObject({ state: 'done', sent: 1 })
+    } finally {
+      slow.mockRestore()
+    }
+    expect(laptop.view()).toBe(phone.view())
   })
   it('find each other when one comes later', async () => {
     const [phone, laptop] = [new Device('phone'), new Device('laptop')]

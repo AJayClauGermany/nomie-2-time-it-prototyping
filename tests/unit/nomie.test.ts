@@ -93,6 +93,16 @@ describe('time that people kept in their own way', () => {
     expect([...got.ix.daily('sleep').values()]).toEqual([7.5 * HOUR, 8 * HOUR])
     expect(got.renamed).toEqual([['slept', 'sleep']])
   })
+  it('as estimates wherever there are no seconds, if someone says so', () => {
+    const file = backup([{ at: day(0, '12:00'), note: '#run(0:35:00)' }, { at: day(1, '12:00'), note: '#run(0:35:12)' }, { at: day(2, '12:00'), note: '#run(0:35:00) and #read(1:00:00)' }], { run: { tag: 'run', type: 'timer' }, read: { tag: 'read', type: 'timer' } })
+    const about = (got: ReturnType<typeof bring>) => got.ix.of('run').map((s) => !!s.by)
+    expect(about(bring(file))).toEqual([false, false, false])
+    const got = bring(file, (p) => void (p.rough = true))
+    expect(about(got)).toEqual([true, false, true])
+    // The amounts themselves are the same.
+    expect(got.checked.filter((d) => !d.ok)).toEqual([])
+    expect(got.ix.of('run').map((s) => s.value)).toEqual(bring(file).ix.of('run').map((s) => s.value))
+  })
   it('as from and to, which Nomie counts as 0', () => {
     const got = bring(backup([{ at: day(0, '08:00'), note: '#sleep(23:10-7:05)' }]))
     expect(got.spans).toMatchObject([{ start: day(-1, '22:10'), end: day(0, '06:05') }])

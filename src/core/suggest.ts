@@ -1,3 +1,5 @@
+import { written } from './about'
+import { amountIn } from './spoken'
 import type { Tracker } from './types'
 import { convert, isMeasure, unitOf } from './units'
 import { rulesOf } from './worth'
@@ -18,6 +20,8 @@ export interface Suggestion {
   /** For a timer: how long it lasted. */
   ms?: number
   value?: number | string
+  /** How far off that may be, or only that it is not exact. */
+  give?: true | number
 }
 
 const ONES: Record<string, number> = {
@@ -77,7 +81,7 @@ export function suggest(text: string, trackers: Tracker[]): Suggestion[] {
   // Each clause speaks about its own thing: "slept seven hours, two coffees and felt great".
   const clauses: { text: string; at: number }[] = []
   let at = 0
-  for (const part of text.split(/([;!?\n]+|[.,](?!\d)|\band then\b|\bthen\b|\bbut\b|\band\b(?! (?:a half|a quarter|\d+ min)))/i)) {
+  for (const part of text.split(/([;!?\n]+|[.,](?!\d|\s*(?:give or take|or so)\b)|\band then\b|\bthen\b|\bbut\b|(?<!\bbetween\s+(?:\S+\s+){1,2})\band\b(?! (?:a half|a quarter|\d+ min)))/i)) {
     if (!/^([;!?\n]+|[.,]|and then|then|but|and)$/i.test(part) && part.trim()) clauses.push({ text: part, at })
     at += part.length
   }
@@ -107,7 +111,7 @@ export function suggest(text: string, trackers: Tracker[]): Suggestion[] {
   return out.sort((a, b) => a.from - b.from)
 }
 
-function valueIn(clause: string, hit: RegExpExecArray, t: Tracker): Pick<Suggestion, 'token' | 'ms' | 'value'> | null {
+function valueIn(clause: string, hit: RegExpExecArray, t: Tracker): Pick<Suggestion, 'token' | 'ms' | 'value' | 'give'> | null {
   const before = clause.slice(0, hit.index)
   const rest = clause.slice(hit.index + hit[0].length)
   if (/\b(no|not|didn't|did not|without|skipped|never|haven't)\b[^,]{0,16}$/i.test(before)) {
@@ -116,8 +120,10 @@ function valueIn(clause: string, hit: RegExpExecArray, t: Tracker): Pick<Suggest
   if (t.type === 'timer') {
     const l = length(clause)
     if (!l || !l.ms) return null
+    const said = amountIn(clause)
+    if (typeof said?.give === 'number') return { ms: said.n * MIN, give: said.give * MIN, token: token(t.tag, written(said.n, said.give, 'min')) }
     const m = Math.round(l.ms / MIN)
-    return { ms: l.ms, token: token(t.tag, `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:00`) }
+    return { ms: l.ms, ...(said?.give ? { give: true } : {}), token: token(t.tag, `${said?.give ? '~' : ''}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:00`) }
   }
   if (t.type === 'yesno') return { token: token(t.tag, 1), value: 1 }
   if (t.type === 'text') return rest.trim() ? { token: token(t.tag), value: rest.trim() } : { token: token(t.tag) }
@@ -131,11 +137,16 @@ function valueIn(clause: string, hit: RegExpExecArray, t: Tracker): Pick<Suggest
   const after = new RegExp(String.raw`^\s*(?:is|was|at|of|about|around|level|:|=|like|maybe|a|an|\s)*\s*\b${bare.replace(NUM, PLAIN)}\b`, 'i').exec(rest)
   const m = t.type === 'range' ? (after ?? near) : (near ?? after)
   if (m && !(t.type === 'range' && /^(a|an|no)$/i.test(m[1]))) {
-    const n = count(m)
+    // "Coffee around two or three" says when. A mood is never measured, so "maybe a seven" is a seven.
+    const said = m === after && t.type === 'tick' ? null : amountIn(clause, count(m))
+    const give = said?.give === true && t.type === 'range' ? undefined : said?.give
+    const n = give ? said!.n : count(m)
+    const say = (unit = '') => (give ? written(n, give, unit) : unit ? `${n}${unit}` : n)
+    const more = give ? { give } : {}
     // "Three glasses of water" are not three millilitres.
     const unit = m === near && t.type === 'value' && t.unit && isMeasure(t.unit) ? new RegExp(String.raw`\s(${UNITS})(?:\s+of)?\s*$`, 'i').exec(m[0])?.[1].toLowerCase() : undefined
-    if (unit && unitOf(unit) !== unitOf(t.unit!)) return convert(n, unit, t.unit!, rulesOf(t)) === null ? null : { token: token(t.tag, `${n} ${unit}`), value: `${n} ${unit}` }
-    if ((t.min === undefined || n >= t.min) && (t.max === undefined || n <= t.max || t.type !== 'range')) return { token: token(t.tag, n), value: n }
+    if (unit && unitOf(unit) !== unitOf(t.unit!)) return convert(n, unit, t.unit!, rulesOf(t)) === null ? null : { token: token(t.tag, say(` ${unit}`)), value: `${n} ${unit}`, ...more }
+    if ((t.min === undefined || n >= t.min) && (t.max === undefined || n <= t.max || t.type !== 'range')) return { token: token(t.tag, say()), value: n, ...more }
   }
   if (t.type === 'range') {
     // "Slept badly" is about quality, "stressed" about amount.

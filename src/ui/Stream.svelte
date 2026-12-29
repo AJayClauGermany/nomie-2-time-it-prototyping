@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { life } from '../core/span'
+  import { loosely } from '../core/about'
+  import { giveOfSpan, life } from '../core/span'
   import { clock as clockText, dayOf, human, minuteOf } from '../core/time'
   import { inline } from '../core/markdown'
   import type { Note, Span } from '../core/types'
@@ -37,7 +38,7 @@
         <div class="span" style:--c="var(--{t.colour})">
           <button type="button" class="head" onclick={() => ui.show({ kind: 'span', id: s.id })}>
             <span class="num dim small">{clockText(minuteOf(s.start, s.off), h12)}</span>
-            <span class="grow"><span aria-hidden="true">{t.emoji}</span> <b>{t.label}</b> <span class="num">{human(l.active)}</span></span>
+            <span class="grow"><span aria-hidden="true">{t.emoji}</span> <b>{t.label}</b> <span class="num">{loosely(human, l.active, giveOfSpan(s, l.active))}</span></span>
             <span class="num dim small">{s.end === undefined ? 'running' : clockText(minuteOf(s.end, s.endOff ?? s.off), h12)}</span>
           </button>
           {#if l.laps.length}<p class="small laps">{#each l.laps as lap, i (lap.from)}{#if lap.note?.text}<span><span class="dim num">{i + 1}</span> <Parts parts={inline(lap.note.text)} /></span>{/if}{/each}</p>{/if}

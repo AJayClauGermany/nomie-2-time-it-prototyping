@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { loosely } from '../core/about'
+  import { giveOfSpan } from '../core/span'
   import { effect as effectOf, isDue } from '../core/nudges'
   import { tooLong } from '../core/insights'
   import { clock as clockText, dayOf, daysBetween, human, HOUR, minuteOf, turnMinutes } from '../core/time'
@@ -148,7 +150,7 @@
     {#each later as w (w.span.id)}
       <div class="row wait">
         <button type="button" class="grow" onclick={() => ui.show({ kind: 'ask', tags: w.tags, title: `How was ${w.tracker.label.toLowerCase()}?`, span: w.span.id, mark: 'end' })}>
-          <span aria-hidden="true">{w.tracker.emoji}</span> <b>How was {w.tracker.label.toLowerCase()}?</b> <span class="dim small num">{human(w.span.end! - w.span.start)}</span>
+          <span aria-hidden="true">{w.tracker.emoji}</span> <b>How was {w.tracker.label.toLowerCase()}?</b> <span class="dim small num">{loosely(human, w.span.end! - w.span.start, giveOfSpan(w.span, w.span.end! - w.span.start))}</span>
         </button>
         <button type="button" class="chip" aria-label="Skip" onclick={() => answer({ span: w.span.id, mark: 'end' }, {})}><Icon name="x" size={16} /></button>
       </div>
