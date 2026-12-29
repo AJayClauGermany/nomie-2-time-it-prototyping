@@ -122,7 +122,7 @@ class Sorter {
           const ran = store.ix.of(x.tag).find((o) => o.span && Math.min(o.span.end ?? s.at, x.end) - Math.max(o.span.start, x.start) > (x.end - x.start) / 2)?.span
           if (ran) return ran.id
           const span = newId(x.start)
-          store.put('span', span, { tag: x.tag, start: x.start, off: offsetAt(x.start), end: x.end, endOff: offsetAt(x.end), said: id })
+          store.put('span', span, { tag: x.tag, start: x.start, off: offsetAt(x.start), end: x.end, endOff: offsetAt(x.end), ...(x.about ? { about: x.about } : {}), said: id })
           made.push(`span:${span}`)
           return span
         })

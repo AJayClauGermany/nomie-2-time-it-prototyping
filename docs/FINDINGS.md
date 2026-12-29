@@ -137,10 +137,12 @@ An estimate used to be a habit: minutes without seconds. Nobody else could know,
 - **It is a middle, and how far off that may be.** Totals, comparisons and insights count with the middle, as before. Which value in between is likelier is neither asked nor assumed
 - **A day is less unsure than all of its parts.** Three meals of 400 to 600 are 1500, give or take 170 and not 300, since they are hardly ever all wrong in the same direction. That is not true for someone who always guesses too low
 - **“About” without a range** is taken for 20 % either way when it is added up. That number is a guess of mine, and stands in one place, `ROUGHLY`
+- **Said is as good as written.** “About seven hours”, “seven or so”, “sevenish”, “like seven”, “almost seven” and “at least seven” are about 7. “Six or seven hours”, “between six and seven”, “an hour or two” and “seven, give or take one” are ranges. Before, “six or seven hours” became 7. Rules only, and in the notes of `tests/said` they find exactly as much as before
+- **Some of it is only a way of talking.** “Maybe a coffee” and “a couple of coffees” are one and two, and “maybe a seven” is a mood of seven, since nobody measures a mood. “Around two or three” is a time, and stays the first of them
 - **It is carried on**: to what is worked out from it (caffeine, formulas), to the chart as a thin line, to CSV as `_low` and `_high`, to Markdown and back, and to assistants
 - **What was habit in Nomie** can be brought along: one box when importing marks every length without seconds as “about”
 
-Not done: insights do not trust days with estimates any less. A meter that was only read roughly counts as exact for what it rose. “Slept about 7 hours”, said rather than written, is still taken for 7 hours.
+Not done: insights do not trust days with estimates any less. A meter that was only read roughly counts as exact for what it rose. “Almost seven” and “more than seven” are about seven, without knowing on which side. A time that was only roughly so, “from about eleven to seven”, is still taken as it was said.
 
 ## When it was written down
 

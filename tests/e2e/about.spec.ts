@@ -158,3 +158,27 @@ test('when something was written down stays, whatever time it is given', async (
   await sheet(page).getByText('When this was written down').click()
   await expect(sheet(page).getByText(/14 May 2026.*18:00:00/)).toBeVisible()
 })
+
+test('what was said to be rough stays rough', async ({ page }) => {
+  await atTime(page)
+  await madeUp(page, 3)
+  await open(page)
+  await note(page).fill('Focused for six or seven hours, and had about three coffees')
+  await button(page, 'Save').click()
+  await button(page, 'Look over').click()
+  await expect(sheet(page).getByRole('button', { name: /Focus 6 to 7 h/ })).toBeVisible()
+  await expect(sheet(page)).toContainText('Coffee ~3')
+  await button(page, 'Looks right').click()
+  await expect(page.locator('ol').last()).toContainText('6 to 7 h')
+})
+
+test('while typing, what is offered is as rough as what was written', async ({ page }) => {
+  await atTime(page)
+  await page.addInitScript(() => localStorage.setItem('time-it:picks', JSON.stringify({ said: 'while' })))
+  await madeUp(page, 3)
+  await open(page)
+  await note(page).fill('focused for about two hours, two or three coffees')
+  await button(page, /Focus about 2 h/).click()
+  await button(page, /Coffee 2-3/).click()
+  await expect(note(page)).toHaveValue(/#focus\(~2h\) #coffee\(2-3\)$/)
+})

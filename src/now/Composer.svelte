@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loosely } from '../core/about'
   import { onDestroy, untrack } from 'svelte'
   import { suggest, type Suggestion } from '../core/suggest'
   import { flat, insideOf, prose, token, tokens, toTag } from '../core/text'
@@ -193,7 +194,7 @@
   function accept(s: Suggestion) {
     const t = store.tracker(s.tag)
     // A length belongs to a stopwatch, so it becomes a stretch of time that ended just now.
-    const add = s.ms ? token(s.tag, human(s.ms).replace(' h', 'h').replace(' min', 'm')) : s.token
+    const add = s.ms && typeof s.give !== 'number' ? token(s.tag, `${s.give ? '~' : ''}${human(s.ms).replace(' h', 'h').replace(' min', 'm')}`) : s.token
     text = `${text.trimEnd()} ${add}`
     if (t.type === 'text') refused.push(s.tag)
   }
@@ -295,7 +296,7 @@
       {#each goes as g (g.name)}<button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => goOn(g)}><Icon name="plus" size={14} /> {understood(goingToken(g, store.today), g.nouns).what}</button>{/each}
       {#each found as s (s.tag)}
         {const t = $derived(store.tracker(s.tag))}
-        <button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => accept(s)}><Icon name="plus" size={14} /> {t.emoji} {t.label} {s.ms ? human(s.ms) : t.type === 'yesno' ? (s.value ? 'yes' : 'no') : (t.type === 'text' ? '' : (s.value ?? ''))}</button>
+        <button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => accept(s)}><Icon name="plus" size={14} /> {t.emoji} {t.label} {s.ms ? loosely(human, s.ms, s.give) : t.type === 'yesno' ? (s.value ? 'yes' : 'no') : t.type === 'text' ? '' : s.give ? tokens(s.token)[0].raw : (s.value ?? '')}</button>
       {/each}
     </div>
   {/if}
