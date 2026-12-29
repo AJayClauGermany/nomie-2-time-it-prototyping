@@ -190,6 +190,7 @@ async function secure(pipe: Pipe, secret: Bytes, role: 'a' | 'b', timeout: numbe
     refuse = rej
   })
   const waiting: [Message, Bytes | undefined][] = []
+  let sending = Promise.resolve()
   const channel = {
     // Messages that arrive before anyone listens are kept.
     get onmessage() {
@@ -201,11 +202,16 @@ async function secure(pipe: Pipe, secret: Bytes, role: 'a' | 'b', timeout: numbe
     },
     listener: null as ((m: Message, data?: Bytes) => void) | null,
     onerror: (_: Error) => {},
-    async send(m: Message, data?: Bytes) {
-      const head = utf8(JSON.stringify(m))
-      const n = out++
-      const body = data ? join(number(head.length), head, data) : join(number(head.length), head)
-      await pipe.send(join(new Uint8Array([MESSAGE, me]), number(n), await seal(key!, body, `${role}${n}`)))
+    /** One after the other: sealing takes a moment, and a message that overtook another would make that one look like a repeat. */
+    send(m: Message, data?: Bytes): Promise<void> {
+      const sent = sending.then(async () => {
+        const head = utf8(JSON.stringify(m))
+        const n = out++
+        const body = data ? join(number(head.length), head, data) : join(number(head.length), head)
+        await pipe.send(join(new Uint8Array([MESSAGE, me]), number(n), await seal(key!, body, `${role}${n}`)))
+      })
+      sending = sent.catch(() => {})
+      return sent
     },
   }
   // The other device may not be there yet. Whoever comes second asks, and gets an answer.
