@@ -1,8 +1,8 @@
 import { SvelteSet } from 'svelte/reactivity'
 import { DAY, hms, MIN } from '../core/time'
 import { insideOf, prose, token, tokens, type Token } from '../core/text'
-import { isMeasure } from '../core/units'
-import { giveOf, worth } from '../core/worth'
+import { counted, isMeasure } from '../core/units'
+import { giveOf, unitFor, worth } from '../core/worth'
 import { written } from '../core/about'
 import { isLoose, type Answer, type Loose } from '../inputs/shared'
 import type { Mark, Span, Tracker } from '../core/types'
@@ -20,10 +20,10 @@ import { say } from './toast.svelte'
 export type Answers = Record<string, Answer>
 
 /** A number with the unit it was given in, so that it still means the same after the unit of the tracker changes. */
-export const withUnit = (t: Tracker, v: Answer): Exclude<Answer, Loose> => (isLoose(v) ? looseText(t, v) : typeof v === 'number' && t.type !== 'timer' && t.unit && isMeasure(t.unit) ? `${v}${t.unit}` : v)
+export const withUnit = (t: Tracker, v: Answer): Exclude<Answer, Loose> => (isLoose(v) ? looseText(t, v) : typeof v === 'number' && t.type !== 'timer' && t.unit && isMeasure(t.unit) ? `${v}${t.unit}` : typeof v === 'number' && !t.unit && unitFor(t) ? counted(v, unitFor(t)!) : v)
 /** `~250g`, `200-300g`, `30-40min`. */
 function looseText(t: Tracker, { n, by }: Loose): string {
-  if (t.type !== 'timer') return written(n, by, t.unit && isMeasure(t.unit) ? t.unit : '')
+  if (t.type !== 'timer') return written(n, by, t.unit ? (isMeasure(t.unit) ? t.unit : '') : unitFor(t) ? ` ${unitFor(t)}` : '')
   const whole = by === true ? n % MIN === 0 : [n - by, n + by].every((ms) => ms % MIN === 0)
   const each = whole ? MIN : 1000
   return written(n / each, by === true || by / each, whole ? 'min' : 's')

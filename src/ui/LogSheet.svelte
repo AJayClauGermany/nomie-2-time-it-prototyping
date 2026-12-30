@@ -1,18 +1,17 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { insideOf, readValue, token, tokens, toTag } from '../core/text'
-  import { arithmetic } from '../core/text'
   import { clock as clockText, minuteOf } from '../core/time'
   import { inline } from '../core/markdown'
-  import { isUnder, lineOf } from '../core/tree'
-  import { amount, isMeasure, neat } from '../core/units'
+  import { isUnder } from '../core/tree'
+  import { isMeasure } from '../core/units'
   import Amount from '../inputs/Amount.svelte'
   import type { Answer } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answerOf, withUnit } from '../state/asks.svelte'
   import { slotsOf, split } from '../core/brackets'
   import { world } from '../state/reading'
-  import { follow, kindsOf, meaning, open, partsOf, recipe, usedWith } from '../state/log'
+  import { follow, kindsOf, meaning, open, partsOf, recipe, rest, usedWith } from '../state/log'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -83,15 +82,10 @@
     if (Array.isArray(value)) return value.map((v, i) => token(name, v, i ? '' : inside)).join(' ')
     return token(name, withUnit(t, value) as string | number | null, inside)
   })
-  /** What follows from what is in it, such as caffeine. */
+  /** What follows from all that, such as caffeine, or everything that stands on the packet. */
   const follows = $derived.by(() => {
-    const gives = lineOf(name).map((x) => store.byTag.get(x)?.gives).find(Boolean) ?? []
-    const [own] = tokens(text).filter((x) => x.name === name)
-    const amounts = own && store.ix.amounts(own)
-    return gives.flatMap((g) => {
-      const n = amounts ? arithmetic(g.formula, (x) => amounts.get(x) ?? null) : null
-      return n === null ? [] : [`about ${amount(neat(n), store.ix.unit(g.tag))} ${store.tracker(g.tag).label.toLowerCase()}`]
-    })
+    const own = tokens(text).find((x) => x.name === name)
+    return own && !more ? rest(own) : []
   })
   const needs = $derived(!['tick', 'text'].includes(t.type) && !parts.length)
 
@@ -139,9 +133,9 @@
       {/each}
       <form class="row" onsubmit={addOther}><input class="grow" bind:value={other} list="things" placeholder="Something else" aria-label="Something else" maxlength="60" autocomplete="off" /><button class="button small" disabled={!other.trim()}>Add</button></form>
       <datalist id="things">{#each names as x (x.tag)}<option value={x.label}></option>{/each}</datalist>
-      {#if follows.length}<p class="small" role="status">{follows.join(', ')}</p>{/if}
     </section>
   {/if}
+  {#if follows.length}<p class="small" role="status">about {follows.join(', ')}</p>{/if}
 
   <div class="row spread">
     <button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tracker', tag: store.byTag.has(name) ? name : top })}><Icon name="gear" size={16} /> Settings</button>

@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { arithmetic, toTag } from '../core/text'
+  import { arithmetic } from '../core/formula'
+  import { toTag } from '../core/text'
   import { HOUR, human, MIN, parseLength } from '../core/time'
   import { parentOf } from '../core/tree'
   import type { Tracker } from '../core/types'
-  import { amount, densityOf, dimensionOf, isMeasure, unitOf } from '../core/units'
+  import { amount, counted, densityOf, dimensionOf, isMeasure, neat, unitOf, waysOf } from '../core/units'
   import { kindsOf } from '../state/log'
   import { store } from '../state/store.svelte'
   import { setUp } from '../state/trackers'
   import Icon from './Icon.svelte'
+  import Packet from './Packet.svelte'
   import { ui } from './ui.svelte'
   /** The kinds something comes in, what it is made of, and how its units turn into each other. Folded until needed. */
   let { t }: { t: Tracker } = $props()
@@ -90,6 +92,13 @@
   </div>
 </details>
 
+{#if ['tick', 'value'].includes(t.type)}
+  <details>
+    <summary><b>On the packet</b><span class="small dim">{waysOf(store.tracker(t.tag).same).map((s) => counted(neat(s.n), s.unit)).join(' = ') || 'Its nutrition facts. From the grams follow the calories, and the other way round'}</span></summary>
+    <div class="in"><Packet {t} /></div>
+  </details>
+{/if}
+
 {#if !['timer', 'form', 'text'].includes(t.type)}
   <details>
     <summary><b>Made of</b><span class="small dim">{parts.length ? parts.map((p) => store.tracker(p).label).join(', ') : 'Such as a sandwich: bread, tomato'}</span></summary>
@@ -106,7 +115,7 @@
         <select bind:value={to} aria-label="What to work out"><option value="">Choose…</option>{#each others as o (o.tag)}<option value={o.tag}>{o.label}</option>{/each}</select><span>=</span>
         <input bind:value={formula} aria-label="How to work it out" placeholder={parts[0] ? `${parts[0]} * 10` : 'n * 80'} aria-invalid={!!formula && !ok(formula)} autocapitalize="off" autocomplete="off" /><button class="button small" disabled={!to || !ok(formula)}>Add</button>
       </form>
-      <p class="small dim">Use the names of the parts, or <code>n</code> for how many. An estimate, and marked as one.</p>
+      <p class="small dim">Use the names of the parts, or <code>n</code> for how many. It works the other way round too: from {gives[0] ? store.tracker(gives[0].tag).label.toLowerCase() : 'the caffeine'} to what it is worked out from.</p>
     </div>
   </details>
   <details>

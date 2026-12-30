@@ -103,6 +103,29 @@ Everything still lives in the text of the note, so none of this needed a new kin
 
 Not done: a database of food, recipes with a name of their own, and units inside formulas.
 
+## One value from others
+
+Give any one amount, and the rest is worked out. There is one small solver, `derive.ts`, for the simple cases and for nutrition facts.
+
+| Known                                                        | Follows                                            |
+| ------------------------------------------------------------ | -------------------------------------------------- |
+| `caffeine = grounds * 10`, and the grounds                   | The caffeine, as before                            |
+| The same, and the caffeine                                   | The grounds                                        |
+| `speed = distance / time`, and any two                       | The third                                          |
+| 1 serving = 3 cookies = 34 g = 160 kcal, and any one of them | All others, with fat, sugar, sodium and the rest   |
+
+- **A packet is a list of amounts that are all the same**, and is stored like that on the tracker: `same: [{ n: 3, unit: 'cookies' }, { n: 34, unit: 'g' }, { n: 160, unit: 'kcal', tag: 'calories' }]`. An entry with a tag also counts for that tracker. The note only has what was said, `#cookies(68g)`
+- **What was said wins.** `#cookies(3 #calories(150))` has 150 kcal, whatever the packet says, and the fat still follows. It is counted once. Before, a coffee with its caffeine written in it had it twice
+- **A meal that was given calories keeps them.** What is in a lunch of 800 kcal is not added to it
+- **“10 g” is never 10 g of the fat in it**, always of the thing itself. For the fat, write `#cookies(#fat(10g))`
+- **A tap is one of whatever is chosen**, a cookie or a serving. If the packet cannot say how much something was, nothing is made up
+- **Kinds share a packet** until one has its own: `#cookies.oreo` is like `#cookies`
+- **A label is read from its text**, American or European. Phones copy text out of a photo, so that already works from a picture. A scanner in the app would only have to hand over the text
+
+To be decided, about how it is stored: a packet that is changed changes the past too, as formulas do. That is right for a typo, and wrong for a new recipe. It could be kept with a date, like units that were changed.
+
+Not done: reading the photo in the app, looking up a barcode, and choosing between packets of the same thing.
+
 ## What goes in the brackets
 
 Whatever people write should do. What it is taken for is shown while they write it, so the reading can be bold.

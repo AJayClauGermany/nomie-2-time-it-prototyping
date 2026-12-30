@@ -20,15 +20,16 @@ export const labelOf = (tag: string) => leafOf(tag).replaceAll('_', ' ').replace
 /** What is known about a tag. Without an entry of its own, a longer name takes after the nearest shorter one. */
 export function takesAfter(byTag: ReadonlyMap<string, Tracker>, tag: string): Tracker | undefined {
   const own = byTag.get(tag)
-  if (own || !tag.includes('.')) return own
-  for (const up of lineOf(tag).slice(1)) {
-    const t = byTag.get(up)
-    if (t) return heir(t, tag)
-  }
+  if (!tag.includes('.')) return own
+  const line = lineOf(tag).slice(1).flatMap((up) => byTag.get(up) ?? [])
+  const t = own ?? (line[0] && heir(line[0], tag))
+  // All cookies are like the one packet that was typed in, until one of them has its own.
+  const same = t && !t.same && line.find((x) => x.same)?.same
+  return same ? { ...t, same } : t
 }
 /** Its own thing, but asked, counted and coloured the same. What only makes sense once stays with the original. */
 export function heir(t: Tracker, tag: string): Tracker {
-  const { words: _w, formula: _f, gives: _g, ...rest } = t
+  const { words: _w, formula: _f, gives: _g, same: _s, ...rest } = t
   return { ...rest, id: tag, tag, label: labelOf(tag) }
 }
 

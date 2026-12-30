@@ -3,7 +3,7 @@
   import { wayOf, type Way } from '../core/adding'
   import { show } from '../core/insights'
   import { toTag } from '../core/text'
-  import { arithmetic } from '../core/text'
+  import { arithmetic } from '../core/formula'
   import { MIN, parseLength } from '../core/time'
   import type { Aim, Colour, Tracker, TrackerType } from '../core/types'
   import { controlFor, fitting } from '../inputs/registry'

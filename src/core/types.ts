@@ -1,4 +1,4 @@
-import type { Size } from './units'
+import type { Same, Size } from './units'
 
 /**
  * What Time It stores. Three ideas carry everything:
@@ -164,8 +164,13 @@ export interface Tracker {
   parts?: string[]
   /** What is in its brackets counts only here, and not for the day's total of each part. */
   apart?: boolean
-  /** Worked out from what is in it, each time: caffeine from the grounds. */
+  /** Worked out from what is in it, each time: caffeine from the grounds. Also the other way round, see `derive.ts`. */
   gives?: { tag: string; formula: string }[]
+  /**
+   * What stands on its packet: 1 serving, 3 cookies, 34 g, 160 kcal and 7 g of fat are all the same amount of it. From
+   * any one of them follow the others. The first that is no measure is what a number alone counts, and a tap.
+   */
+  same?: Same[]
   /** For how long after it was logged one can go on with the same one, in milliseconds. */
   lasts?: number
   zen?: Zen

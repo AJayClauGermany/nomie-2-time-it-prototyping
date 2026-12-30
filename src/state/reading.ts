@@ -3,11 +3,11 @@ import { wordFor } from '../core/stops'
 import { readValue, tokens, type Token } from '../core/text'
 import { clock as clockText, dayBegins, dayOf, exact, minuteOf } from '../core/time'
 import type { Tracker } from '../core/types'
-import { amount, neat, unitOf } from '../core/units'
+import { amount, neat, unitOf, waysOf } from '../core/units'
 import { giveOf, lengthOf, worth } from '../core/worth'
 import { loosely } from '../core/about'
 import { clock } from './clock.svelte'
-import { meaning } from './log'
+import { meaning, rest } from './log'
 import { store } from './store.svelte'
 
 export const world: World = {
@@ -72,6 +72,9 @@ export function reading(token: Token, t: Tracker): { text: string; ok: boolean }
   if (s?.parts.length) {
     if (s.own !== undefined) list.push(said(s.own, t))
     list.push(...s.parts.map((p) => `${store.tracker(p.tag).label} ${said(p.text, store.tracker(p.tag))}`))
+  } else if (raw && waysOf(t.same).length && !when && v.kind === 'number') {
+    const all = rest(token)
+    return all.length ? { text: `= ${all.slice(0, 5).join(', ')}${all.length > 5 ? ' …' : ''}`, ok: true } : { text: 'is no amount that stands on its packet', ok: false }
   } else if (raw && t.type === 'timer') {
     const ms = lengthOf(v)
     if (ms === null) return { text: 'is no length of time, so it is not counted', ok: false }

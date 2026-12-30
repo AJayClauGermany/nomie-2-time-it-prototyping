@@ -304,6 +304,7 @@ function sameThing(ix: Index, a: string, b: string): boolean {
   if (ta?.lane && ta.lane === tb?.lane) return true
   if (ta?.formula?.includes(b) || tb?.formula?.includes(a)) return true
   if (related(a, b) || ta?.gives?.some((g) => related(g.tag, b)) || tb?.gives?.some((g) => related(g.tag, a))) return true
+  if (ta?.same?.some((s) => s.tag && related(s.tag, b)) || tb?.same?.some((s) => s.tag && related(s.tag, a))) return true
   const inside = (x: string, y: string) => {
     if (ix.wayOf(x) !== 'sum') return false
     const list = ix.of(x)

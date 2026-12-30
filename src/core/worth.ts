@@ -5,7 +5,9 @@ import { DAY, HOUR, MIN } from './time'
 import type { Tracker } from './types'
 import { convert, densityOf, dimensionOf, isMeasure, unitOf, type Rules } from './units'
 
-export const rulesOf = (t: Pick<Tracker, 'tag' | 'density' | 'sizes'>): Rules => ({ density: t.density ?? densityOf(t.tag), sizes: t.sizes })
+export const rulesOf = (t: Pick<Tracker, 'tag' | 'density' | 'sizes' | 'same'>): Rules => ({ density: t.density ?? densityOf(t.tag), sizes: t.sizes, same: t.same })
+/** What a number alone is a number of: its unit, or what its packet counts first, such as servings. */
+export const unitFor = (t: Pick<Tracker, 'unit' | 'same'>): string | undefined => t.unit ?? t.same?.find((s) => !s.tag && s.unit && !isMeasure(s.unit))?.unit
 
 const YES = /^(y|yes|yep|yeah|true|did|done|✓|✔|✅)$/i
 const NO = /^(n|no|nope|false|not|didn['’]?t|skip|skipped|missed|✗|✘|❌)$/i
@@ -61,6 +63,9 @@ export function worth(v: Value, raw: string | undefined, t: Tracker | undefined,
   // Before the unit was changed, numbers without one meant the old one.
   const from = v.unit ?? t.was?.find((w) => at < w.until)?.unit
   if (!from) return v.n
+  const each = unit ? undefined : unitFor(t)
+  const many = each ? convert(v.n, from, each, rulesOf(t)) : null
+  if (many !== null) return many
   // "One coffee of 250 ml" is one coffee, not 250.
   if (!unit) return type === 'tick' && isMeasure(from) ? 1 : v.n
   const n = convert(v.n, from, unit, rulesOf(t)) ?? (dimensionOf(unit) === 'time' && LONG[unitOf(from)] ? convert(lengthOf(v)! / MIN, 'min', unit) : null)

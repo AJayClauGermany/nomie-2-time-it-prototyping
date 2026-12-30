@@ -5,6 +5,7 @@
   import { token } from '../core/text'
   import { ago } from '../core/time'
   import type { Tracker } from '../core/types'
+  import { amount } from '../core/units'
   import { cue } from '../inputs/feedback.svelte'
   import { longPress } from '../inputs/gestures'
   import { controlFor } from '../inputs/registry'
@@ -32,7 +33,7 @@
     if (!samples.length) return ''
     if (tracker.type === 'choice') return samples.at(-1)!.word ?? ''
     if (tracker.type === 'yesno') return samples.at(-1)!.value ? 'Yes' : 'No'
-    if (tracker.type === 'tick') return `${samples.reduce((a, s) => a + s.value, 0)} today`
+    if (tracker.type === 'tick') return `${amount(samples.reduce((a, s) => a + s.value, 0))} today`
     if (way === 'rise' && !store.ix.daily(tracker.tag).has(today)) return `from ${show(store.ix, tracker.tag, samples.at(-1)!.value)}`
     return showDay(store.ix, tracker.tag, today) ?? show(store.ix, tracker.tag, samples.at(-1)!.value)
   })

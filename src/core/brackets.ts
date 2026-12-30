@@ -2,7 +2,7 @@ import { valueFor } from './stops'
 import { insideOf, readNumber, readValue, token, tokens, type Token, type Value } from './text'
 import { hms, likelyLength, MIN } from './time'
 import type { Tracker } from './types'
-import { convert, dimensionOf, isMeasure, unitOf } from './units'
+import { convert, dimensionOf, isMeasure, unitOf, waysOf } from './units'
 import { counts, rulesOf, worth, yesNo } from './worth'
 
 /**
@@ -116,7 +116,7 @@ function piecesOf(raw: string, t: Tracker, slots: Tracker[]): Piece[] {
 
 const named = (t: Tracker, unit: string) => {
   const u = unitOf(unit)
-  return (!!t.unit && unitOf(t.unit) === u) || !!t.sizes?.some((s) => unitOf(s.name) === u) || [t.tag.slice(t.tag.lastIndexOf('.') + 1), t.label, ...(t.words ?? [])].some((w) => unitOf(w) === u)
+  return (!!t.unit && unitOf(t.unit) === u) || !!t.sizes?.some((s) => unitOf(s.name) === u) || waysOf(t.same).some((s) => unitOf(s.unit) === u) || [t.tag.slice(t.tag.lastIndexOf('.') + 1), t.label, ...(t.words ?? [])].some((w) => unitOf(w) === u)
 }
 /** How well a value goes with a tracker. 0: not at all. */
 function fits({ text, value: v }: Piece, t: Tracker): number {

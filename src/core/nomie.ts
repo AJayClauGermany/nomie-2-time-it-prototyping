@@ -1,6 +1,6 @@
 import type { Place } from './types'
 import { offsetAt } from './time'
-import { arithmetic } from './text'
+import { arithmetic } from './formula'
 
 /**
  * Reads what Nomie writes, exactly as Nomie would read it. What it becomes here is decided in `migrate.ts`.

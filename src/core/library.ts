@@ -1,3 +1,4 @@
+import { nutrient } from './packet'
 import { HOUR, MIN } from './time'
 import type { Tile, Tracker } from './types'
 import { namesOf } from './words'
@@ -88,6 +89,20 @@ export const packs: Pack[] = [
       { tag: 'caffeine', label: 'Caffeine', emoji: '⚡', colour: 'red', type: 'value', unit: 'mg', min: 0, max: 600, step: 10, good: 'down' },
     ],
     tiles: [{ tag: 'coffee', size: 1 }, { tag: 'water', size: 1 }],
+  },
+  {
+    id: 'packet', name: 'From the packet', about: 'Say how much in any way: 6 cookies, 2 servings, 68 g or 320 kcal. The rest is worked out from its nutrition facts',
+    trackers: [
+      {
+        tag: 'cookies', label: 'Cookies', emoji: '🍪', colour: 'orange', type: 'tick', words: ['cookie'],
+        same: [
+          { n: 3, unit: 'cookies' }, { n: 1, unit: 'serving' }, { n: 34, unit: 'g' }, { n: 160, unit: 'kcal', tag: 'calories' },
+          { n: 7, unit: 'g', tag: 'fat' }, { n: 25, unit: 'g', tag: 'carbs' }, { n: 14, unit: 'g', tag: 'carbs.sugar' }, { n: 1, unit: 'g', tag: 'protein' }, { n: 135, unit: 'mg', tag: 'sodium' },
+        ],
+      },
+      ...['calories', 'fat', 'carbs', 'carbs.sugar', 'protein', 'sodium'].map((tag) => nutrient(tag)!),
+    ],
+    tiles: [{ tag: 'cookies', size: 1, group: 'Food' }, { tag: 'calories', size: 1, group: 'Food' }],
   },
   {
     // Not called Run: “the meeting ran from two to three” would be one.
