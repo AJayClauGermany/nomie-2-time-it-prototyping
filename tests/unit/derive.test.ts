@@ -1,12 +1,12 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { derive, type Rule } from '../../src/core/derive'
+import { derive, regive, ungive, type Rule } from '../../src/core/derive'
 import { parse } from '../../src/core/formula'
 import { Index, PACKETS } from '../../src/core/index'
 import { packs } from '../../src/core/library'
 import { countable, packetText, readPacket, repack, unpack } from '../../src/core/packet'
 import { tokens } from '../../src/core/text'
-import type { Note, Tracker } from '../../src/core/types'
+import type { Give, Note, Tracker } from '../../src/core/types'
 import { counted, type Same } from '../../src/core/units'
 
 const NOW = new Date('2026-06-15T18:00').getTime()
@@ -156,6 +156,40 @@ describe('a packet that changes', () => {
     const ix = index([now, ...nutrients])
     const oreo = { ...tracker('cookies.oreo', { type: 'tick' }), ...repack(ix.def('cookies.oreo')!, [{ n: 1, unit: 'serving' }, { n: 50, unit: 'kcal', tag: 'calories' }], START + 1500, false) }
     expect(each([now, oreo, ...nutrients], '#cookies.oreo(1 serving)', '#cookies.oreo(1 serving)', '#cookies.oreo(1 serving)')).toEqual([160, 200, 50])
+  })
+})
+
+describe('a formula that changes', () => {
+  const START = NOW - 3_600_000
+  const ten = { tag: 'caffeine', formula: 'grounds * 10' }
+  const coffee = (gives: Give[] | undefined) => [tracker('coffee', { type: 'tick', gives }), tracker('grounds', { unit: 'g' }), tracker('caffeine', { unit: 'mg' })]
+  const cup = '#coffee(#grounds(10g))'
+  const of = (gives: Give[] | undefined, ...texts: string[]) => index(coffee(gives), ...texts).of('caffeine').map((s) => s.value)
+  it('leaves what was logged as it was, also backwards', () => {
+    const two = regive([ten], ten, 'grounds * 12', START + 500, false)!
+    expect(of(two, cup, cup)).toEqual([100, 120])
+    expect(index(coffee(two), '#coffee(#caffeine(120mg))', '#coffee(#caffeine(120mg))').of('grounds').map((s) => s.value)).toEqual([12, 10])
+    const three = regive(two, two[1], 'grounds * 15', START + 1500, false)!
+    expect(of(three, cup, cup, cup)).toEqual([100, 120, 150])
+    expect(of(ungive(three, three[1]), cup, cup, cup)).toEqual([100, 150, 150])
+    expect(of(ungive(three, three[0]), cup, cup, cup)).toEqual([120, 120, 150])
+    expect(of(regive(three, three[2], undefined, START + 2500, false), cup, cup, cup, cup)).toEqual([100, 120, 150])
+  })
+  it('changes that too if asked to', () => {
+    expect(of(regive([ten], ten, 'grounds * 12', START + 500, true), cup, cup)).toEqual([120, 120])
+    expect(regive([ten], ten, undefined, START, true)).toBeUndefined()
+  })
+  it('says which entries go by an earlier one', () => {
+    const ix = index([...coffee(regive([ten], ten, 'grounds * 12', START + 500, false)), { ...cookies, ...repack(cookies, [], START + 900, false) }])
+    expect([ix.until('coffee', START), ix.until('coffee', START + 500), ix.until('cookies.oreo', START), ix.until('grounds', START)]).toEqual([START + 500, undefined, START + 900, undefined])
+    const kind = index([...coffee(regive([ten], ten, 'grounds * 12', START + 500, false)), tracker('coffee.decaf', { type: 'tick', gives: [{ tag: 'caffeine', formula: 'grounds' }] })])
+    expect([kind.until('coffee.decaf', START), kind.until('coffee.filter', START)]).toEqual([undefined, START + 500])
+  })
+  it('works out a day with the formula of that day', () => {
+    const day = 86_400_000
+    const notes = [2, 1, 0].map((d) => ({ id: `d${d}`, text: '#calories(500)', at: NOW - d * day, off: 0 }))
+    const left = tracker('left', { formula: '2500 - calories', formulaWas: [{ until: NOW - day, formula: '2000 - calories' }], unit: 'kcal' })
+    expect([...new Index(notes, [], [...nutrients, left], NOW).daily('left').values()]).toEqual([1500, 2000, 2000])
   })
 })
 

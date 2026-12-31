@@ -37,7 +37,7 @@ export function takesAfter(byTag: ReadonlyMap<string, Tracker>, tag: string): Tr
 }
 /** Its own thing, but asked, counted and coloured the same. What only makes sense once stays with the original. */
 export function heir(t: Tracker, tag: string): Tracker {
-  const { words: _w, formula: _f, gives: _g, same: _s, sameWas: _b, ...rest } = t
+  const { words: _w, formula: _f, formulaWas: _e, gives: _g, same: _s, sameWas: _b, ...rest } = t
   return { ...rest, id: tag, tag, label: labelOf(tag) }
 }
 

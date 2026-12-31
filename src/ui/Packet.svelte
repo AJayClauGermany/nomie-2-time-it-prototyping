@@ -8,6 +8,7 @@
   import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
+  import Past from './Past.svelte'
   /** What stands on the packet of something. Typed in one line, or a whole label pasted. */
   let { t }: { t: Tracker } = $props()
   /** With what it has from a more general one, as long as it has none itself. */
@@ -45,7 +46,6 @@
     const first = same.find((s) => s.unit === unit && !s.tag)!
     if (first !== countable(same)[0]) change([first, ...same.filter((s) => s !== first)])
   }
-  const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
 
 <form onsubmit={use}>
@@ -54,21 +54,13 @@
   {#if found.length && changed}
     <div class="row wrap" role="status" aria-label="Understood">{#each found as s, i (i)}<span class="chip small">{s.tag ? `${label(s.tag)} ` : ''}{counted(neat(s.n), s.unit ?? '')}</span>{/each}</div>
   {:else if text.trim() && !found.length}<p class="small warn" role="status">There is no amount in it that can be read</p>{/if}
-  {#if waiting}
-    <div class="ask" role="group" aria-label="Change what was logged?" {@attach (el) => el.scrollIntoView({ block: 'nearest' })}>
-      <p>You logged this {logged === 1 ? 'once' : `${logged} times`} with what stood here before. Change that too?</p>
-      <div class="row wrap"><button type="button" class="button small main" onclick={() => apply(waiting!, false)}>No, only from now on</button><button type="button" class="button small quiet" onclick={() => apply(waiting!, true)}>Yes, that too</button></div>
-    </div>
-  {:else if changed}<button class="button small" disabled={!!text.trim() && !found.length}>{text.trim() ? 'Use this' : 'Remove it'}</button>{/if}
+  {#if !waiting && changed}<button class="button small" disabled={!!text.trim() && !found.length}>{text.trim() ? 'Use this' : 'Remove it'}</button>{/if}
   {#if !changed && !waiting && !t.unit && countable(same).length > 1}
     <div class="row wrap" role="radiogroup" aria-label="What a tap counts"><span class="small dim">A tap, and a number alone, is</span>
       {#each countable(same).toSorted((a, b) => (a.unit < b.unit ? -1 : 1)) as s (s.unit)}<button type="button" class="chip" role="radio" aria-checked={unitFor(full) === s.unit} onclick={() => count(s.unit)}>{counted(1, s.unit)}</button>{/each}
     </div>
   {/if}
-  {#each (t.sameWas ?? []).toReversed() as w (w.until)}
-    <div class="was small"><span class="dim">Until {day(w.until)}: {packetText(w.same ?? [], label) || 'nothing'}</span>
-      <button type="button" class="chip" onclick={() => say('Changed', store.step(() => store.put('tracker', t.tag, unpack(t, w.until))))}>Use the newer one for that too</button></div>
-  {/each}
+  <Past ask={waiting && `You logged this ${logged === 1 ? 'once' : `${logged} times`} with what stood here before.`} answer={(old) => apply(waiting!, old)} kept={(t.sameWas ?? []).map((w) => ({ until: w.until, text: packetText(w.same ?? [], label) || 'nothing', drop: () => say('Changed', store.step(() => store.put('tracker', t.tag, unpack(t, w.until)))) }))} />
 </form>
 
 <style>
@@ -76,18 +68,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
-  }
-  .ask,
-  .was {
-    display: grid;
-    gap: 8px;
-    justify-items: start;
-  }
-  .ask {
-    scroll-margin: 16px;
-    padding: 12px;
-    border-radius: 12px;
-    background: var(--sunk);
   }
   .warn {
     color: var(--warn);

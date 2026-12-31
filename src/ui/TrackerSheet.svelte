@@ -1,9 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { wayOf, type Way } from '../core/adding'
-  import { show } from '../core/insights'
   import { toTag } from '../core/text'
-  import { arithmetic } from '../core/formula'
   import { MIN, parseLength } from '../core/time'
   import type { Aim, Colour, Tracker, TrackerType } from '../core/types'
   import { controlFor, fitting } from '../inputs/registry'
@@ -13,6 +11,7 @@
   import { changeUnit, place, removeTracker } from '../state/trackers'
   import { setUp } from '../state/trackers'
   import { asksMore } from '../state/log'
+  import Formula from './Formula.svelte'
   import Icon from './Icon.svelte'
   import MadeOf from './MadeOf.svelte'
   import ScaleWords from './ScaleWords.svelte'
@@ -71,7 +70,6 @@
     const n = Number((e.currentTarget as HTMLInputElement).value)
     return Number.isFinite(n) ? n : undefined
   }
-  const formulaOk = $derived(!t?.formula || arithmetic(t.formula, (n) => (store.byTag.has(n) ? 1.5 : null)) !== null)
 </script>
 
 {#if !made}
@@ -178,10 +176,7 @@
       </label>
     {/if}
     {#if t.type === 'value' || t.type === 'tick'}
-      <label class="small dim">Worked out from others, instead of asked
-        <input value={t.formula ?? ''} placeholder="8 - sleep" onchange={(e) => edit({ formula: e.currentTarget.value.trim() || undefined })} aria-invalid={!formulaOk} />
-        {#if !formulaOk}<span class="warn">This cannot be worked out. Use tags, numbers and + − * / ( )</span>{:else if t.formula}<span>Latest: {[...store.ix.daily(t.tag).values()].slice(-1).map((v) => show(store.ix, t.tag, v))[0] ?? 'no day with all of them yet'}</span>{/if}
-      </label>
+      <Formula {t} />
     {/if}
     {#if t.type !== 'text' && t.type !== 'form' && t.type !== 'choice'}
       <div class="row spread small"><span class="dim">For you, better is</span>
@@ -329,8 +324,5 @@
   section {
     display: grid;
     gap: 6px;
-  }
-  .warn {
-    color: var(--warn);
   }
 </style>

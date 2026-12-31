@@ -124,6 +124,8 @@ Give any one amount, and the rest is worked out. There is one small solver, `der
 
 - **A packet that changes leaves the past alone.** Recipes change, and what was eaten from the old one does not. The old one is kept with the moment it changed, `sameWas: [{ until, same }]`, like units that were changed, and every note is read with the one of its time
 - **It asks, if there is anything to change.** “You logged this 3 times with what stood here before. Change that too?” No is the first answer. Yes is for a typo, and can still be given later, for each packet that was kept. What a tap counts is asked about in the same way
+- **Formulas do the same**, without a table of versions. There are only ever a few, so they stay with their tracker: a formula that was changed gets `until`, the new one gets `from`. A formula for whole days keeps the ones before it in `formulaWas`. An entry stores nothing about it, since its time says which one it goes by
+- An entry that goes by an earlier one says so when it is opened, and leads to what changed
 - The first packet something gets also counts for what was logged before, since nothing is lost by that
 
 Not done: reading the photo in the app, looking up a barcode, and choosing between packets of the same thing.

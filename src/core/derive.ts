@@ -1,6 +1,24 @@
 import { evaluate, namesIn, solve, type Expr } from './formula'
+import type { Give } from './types'
 
 /** `name` is always what `is` comes to: `caffeine = grounds * 10`. */
+/** The formulas that counted at a moment. */
+export const givesAt = (gives: Give[] = [], at = Infinity) => gives.filter((g) => (g.from ?? -Infinity) <= at && (g.until === undefined || at < g.until))
+/** Puts another formula in the place of one, or none. With `old`, what was logged with it is worked out again too. */
+export function regive(gives: Give[], g: Give, formula: string | undefined, now: number, old: boolean): Give[] | undefined {
+  const next = gives.flatMap((x): Give[] => (x !== g ? [x] : [...(old ? [] : [{ ...g, until: now }]), ...(formula ? [old ? { ...g, formula } : { tag: g.tag, formula, from: now }] : [])]))
+  return next.length ? next : undefined
+}
+/** Lets go of one that was kept: the one that came after it, if any, counts for that time as well. */
+export function ungive(gives: Give[], g: Give): Give[] | undefined {
+  const next = gives.filter((x) => x !== g).map((x) => {
+    if (x.tag !== g.tag || x.from !== g.until) return x
+    const { from: _f, ...rest } = x
+    return g.from === undefined ? rest : { ...rest, from: g.from }
+  })
+  return next.length ? next : undefined
+}
+
 export interface Rule {
   name: string
   is: Expr

@@ -302,7 +302,8 @@ export interface Pair {
 function sameThing(ix: Index, a: string, b: string): boolean {
   const [ta, tb] = [ix.trackers.get(a), ix.trackers.get(b)]
   if (ta?.lane && ta.lane === tb?.lane) return true
-  if (ta?.formula?.includes(b) || tb?.formula?.includes(a)) return true
+  const uses = (t: Tracker | undefined, other: string) => [t?.formula, ...(t?.formulaWas ?? []).map((w) => w.formula)].some((f) => f?.includes(other))
+  if (uses(ta, b) || uses(tb, a)) return true
   if (related(a, b) || ta?.gives?.some((g) => related(g.tag, b)) || tb?.gives?.some((g) => related(g.tag, a))) return true
   // Also what stood on an earlier packet, since those days are still counted with it.
   const printed = (t: Tracker | undefined, other: string) => [t?.same, ...(t?.sameWas ?? []).map((w) => w.same)].some((l) => l?.some((s) => s.tag && related(s.tag, other)))

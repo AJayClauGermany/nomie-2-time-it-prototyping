@@ -2,7 +2,7 @@ import type { Context, Note, Noun, Span, Tracker } from './types'
 import { COMMON, covers, daysOf, episodesOf, isOf, isOn, nounsOf, timeIn, type Episode, type Mention } from './contexts'
 import { giveOfDay, through, together } from './about'
 import { oneOf, rises, wayOf, type Way } from './adding'
-import { derive, type Rule } from './derive'
+import { derive, givesAt, type Rule } from './derive'
 import { arithmetic, parse } from './formula'
 import { tokens, type Token, type Value } from './text'
 import { Days } from './days'
@@ -87,6 +87,7 @@ export class Index {
   /** The unit of what was never given one: the first that was written with it. */
   readonly #units: Map<string, string>
   readonly #rules = new Map<string, Rule[]>()
+  #changes = new Map<string, number[]>()
   readonly #asWritten: boolean
 
   constructor(
@@ -220,7 +221,7 @@ export class Index {
 
   /** How the amounts of something hang together: its packet first, then its formulas. */
   #rulesOf(tag: string, at: number): Rule[] {
-    const until = this.def(tag)?.sameWas?.find((w) => at < w.until)?.until
+    const until = this.until(tag, at)
     const key = until === undefined ? tag : `${tag} ${until}`
     let rules = this.#rules.get(key)
     if (rules) return rules
@@ -237,12 +238,25 @@ export class Index {
         if (n !== null) rules.push({ name: s.tag, is: { op: '*', a: PACKETS, b: n } })
       }
     }
-    for (const g of lineOf(tag).map((x) => this.trackers.get(x)?.gives).find(Boolean) ?? []) {
+    for (const g of lineOf(tag).map((x) => givesAt(this.trackers.get(x)?.gives, at)).find((l) => l.length) ?? []) {
       const is = parse(g.formula)
       if (is !== null) rules.push({ name: g.tag, is })
     }
     this.#rules.set(key, rules)
     return rules
+  }
+  /** When its packet or a formula was changed after `at`. Something logged then is still read with the ones from before. */
+  until(tag: string, at: number): number | undefined {
+    let all = this.#changes.get(tag)
+    if (!all) {
+      const line = lineOf(tag).map((x) => this.trackers.get(x)?.gives ?? [])
+      // One with formulas of its own does not go by the more general ones.
+      const own = line.findIndex((l) => givesAt(l).length)
+      const gives = (own < 0 ? line : line.slice(0, own + 1)).flat()
+      all = [...(this.def(tag)?.sameWas ?? []).map((w) => w.until), ...gives.flatMap((g) => [g.from ?? [], g.until ?? []].flat())].sort((a, b) => a - b)
+      this.#changes.set(tag, all)
+    }
+    return all.find((x) => at < x)
   }
   /**
    * Everything known about one thing that was logged: what is in its brackets, and whatever follows from that. Each part
@@ -331,15 +345,19 @@ export class Index {
     const give = new Map<string, number>()
     this.#give.set(tag, give)
     const tracker = this.trackers.get(tag)
+    const was = tracker?.formulaWas?.map((w) => ({ before: this.dayOf(w.until), formula: w.formula })) ?? []
     if (tracker?.formula) {
       for (const day of this.days) {
+        const earlier = was.find((w) => day < w.before)
+        const formula = earlier ? earlier.formula : tracker.formula
+        if (!formula) continue
         const value = (name: string) => {
           if (name === tag) return null
           const x = this.daily(name).get(day)
           if (x === undefined) return null
           return this.isTime(name) ? x / HOUR : x
         }
-        const work = (value: (name: string) => number | null) => arithmetic(tracker.formula!, value)
+        const work = (value: (name: string) => number | null) => arithmetic(formula, value)
         const v = work(value)
         if (v === null) continue
         out.set(day, v)
