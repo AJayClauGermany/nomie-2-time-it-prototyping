@@ -4,7 +4,7 @@ import { derive, type Rule } from '../../src/core/derive'
 import { parse } from '../../src/core/formula'
 import { Index, PACKETS } from '../../src/core/index'
 import { packs } from '../../src/core/library'
-import { countable, packetText, readPacket } from '../../src/core/packet'
+import { countable, packetText, readPacket, repack, unpack } from '../../src/core/packet'
 import { tokens } from '../../src/core/text'
 import type { Note, Tracker } from '../../src/core/types'
 import { counted, type Same } from '../../src/core/units'
@@ -117,6 +117,45 @@ describe('what stands on a packet', () => {
     const ix = index([{ ...cookies, gives: [{ tag: 'walk', formula: 'calories / 50' }] }, ...nutrients], '#cookies(#walk(6.4))')
     expect(ix.follows(tokens('#cookies(#walk(6.4))')[0]).get(PACKETS)!.value).toBeCloseTo(2)
     expect(total(ix, 'fat')).toBeCloseTo(14)
+  })
+})
+
+describe('a packet that changes', () => {
+  // Notes are a second apart, from here on.
+  const START = NOW - 3_600_000
+  const next: Same[] = [{ n: 1, unit: 'serving' }, { n: 2, unit: 'cookies' }, { n: 30, unit: 'g' }, { n: 200, unit: 'kcal', tag: 'calories' }]
+  const eaten = ['#cookies', '#cookies(2)', '#cookies(30g)', '#cookies(#calories(200))']
+  const each = (list: Tracker[], ...texts: string[]) => index(list, ...texts).of('calories').map((s) => Math.round(s.value))
+  it('leaves what was logged as it was', () => {
+    const now = { ...cookies, ...repack(cookies, next, START + 3500, false) }
+    expect(each([now, ...nutrients], ...eaten, ...eaten)).toEqual([...each(all, ...eaten), 200, 400, 200, 200])
+    const ix = index([now, ...nutrients], '#cookies(160kcal)', '#x', '#x', '#x', '#cookies(200kcal)')
+    // Three cookies then, and one serving now.
+    expect(ix.of('cookies').map((s) => s.value)).toEqual([3, 1])
+  })
+  it('changes that too if asked to, then or later', () => {
+    const want = [200, 400, 200, 200]
+    expect(each([{ ...cookies, ...repack(cookies, next, START + 9000, true) }, ...nutrients], ...eaten)).toEqual(want)
+    const kept = { ...cookies, ...repack(cookies, next, START + 9000, false) }
+    expect(each([{ ...kept, ...unpack(kept, START + 9000) }, ...nutrients], ...eaten)).toEqual(want)
+  })
+  it('keeps each one it ever was, and lets go of one without touching the others', () => {
+    const third: Same[] = [{ n: 1, unit: 'serving' }, { n: 300, unit: 'kcal', tag: 'calories' }]
+    const two = repack(cookies, next, START + 500, false)
+    const three = { ...cookies, ...repack(two, third, START + 1500, false) }
+    const eat = ['#cookies(1 serving)', '#cookies(1 serving)', '#cookies(1 serving)']
+    expect(each([three, ...nutrients], ...eat)).toEqual([160, 200, 300])
+    expect(each([{ ...three, ...unpack(three, START + 1500) }, ...nutrients], ...eat)).toEqual([160, 300, 300])
+    expect(each([{ ...three, ...unpack(three, START + 500) }, ...nutrients], ...eat)).toEqual([200, 200, 300])
+    // Without any from now on.
+    expect(each([{ ...three, ...repack(three, [], START + 2000, false) }, ...nutrients], ...eat)).toEqual([160, 200])
+  })
+  it('counts for its kinds as well, and one that gets its own keeps what it had until then', () => {
+    const now = { ...cookies, ...repack(cookies, next, START + 500, false) }
+    expect(each([now, ...nutrients], '#cookies.oreo(1 serving)', '#cookies.oreo(1 serving)')).toEqual([160, 200])
+    const ix = index([now, ...nutrients])
+    const oreo = { ...tracker('cookies.oreo', { type: 'tick' }), ...repack(ix.def('cookies.oreo')!, [{ n: 1, unit: 'serving' }, { n: 50, unit: 'kcal', tag: 'calories' }], START + 1500, false) }
+    expect(each([now, oreo, ...nutrients], '#cookies.oreo(1 serving)', '#cookies.oreo(1 serving)', '#cookies.oreo(1 serving)')).toEqual([160, 200, 50])
   })
 })
 

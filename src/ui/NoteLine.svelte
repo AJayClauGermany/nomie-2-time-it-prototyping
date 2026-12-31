@@ -19,7 +19,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the time beside it is the button) -->
   <div class="body" onclick={(e) => !(e.target as Element).closest('a, audio, input, button') && ui.show({ kind: 'note', id: note.id })}>
     {#if note.mark}<span class="dim small">{names[note.mark]}{note.text ? ' ' : ''}</span>{/if}
-    {#if note.text}<Md text={note.text} oncheck={(l) => store.put('note', note.id, { text: check(note.text, l) })} />{/if}
+    {#if note.text}<Md text={note.text} at={note.at} oncheck={(l) => store.put('note', note.id, { text: check(note.text, l) })} />{/if}
     {#if first}<span class="dim small">The same as at {when(first)}, not counted again</span>{/if}
     {#if later.length}<span class="dim small">Went on with it at {later.map(when).join(', ')}</span>{/if}
     {#each note.media ?? [] as m (m)}<Media id={m} />{/each}

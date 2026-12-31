@@ -138,3 +138,16 @@ export function packetText(same: Same[], label: (tag: string) => string): string
 }
 /** What a number alone can count, if there is a choice. */
 export const countable = (same: Same[] = []) => waysOf(same).filter((s) => !s.tag && !isMeasure(s.unit))
+
+type Printed = Pick<Tracker, 'same' | 'sameWas'>
+/** What to store when something else stands on a packet from now on. With `old`, what was logged with this one is read with the new one too. */
+export function repack({ same, sameWas = [] }: Printed, next: Same[] | undefined, now: number, old: boolean): Printed {
+  const was = old ? sameWas : [...sameWas.filter((w) => w.until < now), { until: now, same }]
+  // Both are always stored together, so that two devices never mix them up.
+  return { same: next?.length ? next : undefined, sameWas: was.length ? was : undefined }
+}
+/** Lets go of one that was kept: what was logged with it is read with the one that came after. */
+export function unpack({ same, sameWas = [] }: Printed, until: number): Printed {
+  const was = sameWas.filter((w) => w.until !== until)
+  return { same, sameWas: was.length ? was : undefined }
+}

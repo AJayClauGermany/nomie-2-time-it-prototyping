@@ -171,6 +171,8 @@ export interface Tracker {
    * any one of them follow the others. The first that is no measure is what a number alone counts, and a tap.
    */
   same?: Same[]
+  /** What stood on it before, up to a moment. Packets change, and what was eaten from the old one does not. In order. */
+  sameWas?: { until: number; same?: Same[] }[]
   /** For how long after it was logged one can go on with the same one, in milliseconds. */
   lasts?: number
   zen?: Zen

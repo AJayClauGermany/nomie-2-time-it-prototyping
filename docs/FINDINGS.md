@@ -122,7 +122,9 @@ Give any one amount, and the rest is worked out. There is one small solver, `der
 - **Kinds share a packet** until one has its own: `#cookies.oreo` is like `#cookies`
 - **A label is read from its text**, American or European. Phones copy text out of a photo, so that already works from a picture. A scanner in the app would only have to hand over the text
 
-To be decided, about how it is stored: a packet that is changed changes the past too, as formulas do. That is right for a typo, and wrong for a new recipe. It could be kept with a date, like units that were changed.
+- **A packet that changes leaves the past alone.** Recipes change, and what was eaten from the old one does not. The old one is kept with the moment it changed, `sameWas: [{ until, same }]`, like units that were changed, and every note is read with the one of its time
+- **It asks, if there is anything to change.** “You logged this 3 times with what stood here before. Change that too?” No is the first answer. Yes is for a typo, and can still be given later, for each packet that was kept. What a tap counts is asked about in the same way
+- The first packet something gets also counts for what was logged before, since nothing is lost by that
 
 Not done: reading the photo in the app, looking up a barcode, and choosing between packets of the same thing.
 

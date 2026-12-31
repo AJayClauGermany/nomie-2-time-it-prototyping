@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { atTime, button, expect, hold, open, test } from './app'
+import { atTime, button, expect, hold, later, open, test } from './app'
 
 const note = (page: Page) => page.getByRole('textbox', { name: 'Note' })
 const sheet = (page: Page) => page.getByRole('dialog')
@@ -57,4 +57,44 @@ test('a pasted label sets up everything that is on it', async ({ page }) => {
   await expect(page.getByText(/Granola: 1 cup = 1.5 servings, 82.5 g, 345 kcal/)).toBeVisible()
   await button(page, 'Save').click()
   await expect(tile(page, 'Granola')).toContainText('1.5 today')
+})
+
+test('a packet that changes asks whether what was logged changes too', async ({ page }) => {
+  await atTime(page)
+  await open(page)
+  await button(page, 'Add').first().click()
+  await button(page, /From the packet/).click()
+  await write(page, '#cookies(1 serving)')
+  await expect(tile(page, 'Calories')).toContainText('160 kcal')
+  await later(page, 60_000)
+  const settings = async () => {
+    await button(page, 'Cookies, details').click()
+    await sheet(page).getByText('On the packet').click()
+  }
+  await settings()
+  const field = sheet(page).getByLabel('What stands on the packet')
+  await field.fill('1 serving = 2 cookies = 30 g = 200 kcal')
+  await button(page, 'Use this').click()
+  await expect(sheet(page).getByText('You logged this once with what stood here before')).toBeVisible()
+  await expect(button(page, 'No, only from now on')).toBeInViewport({ ratio: 1 })
+  await button(page, 'No, only from now on').click()
+  await expect(sheet(page).getByText(/^Until .*160 kcal/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(tile(page, 'Calories')).toContainText('160 kcal')
+  await write(page, '#cookies(1 serving)')
+  await expect(tile(page, 'Calories')).toContainText('360 kcal')
+  await write(page, '#cookies.oreo(1 serving)')
+  await expect(tile(page, 'Calories')).toContainText('560 kcal')
+
+  // The old one is still opened with what it was made of then.
+  await page.getByRole('button', { name: /^Edit note from 18:00/ }).click()
+  await sheet(page).getByRole('button', { name: /Cookies: kind, amount/ }).click()
+  await expect(sheet(page).getByText(/^about 1 serving, 34 g, 160 kcal/)).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // It was only a typo after all.
+  await settings()
+  await button(page, 'Use the newer one for that too').click()
+  await page.keyboard.press('Escape')
+  await expect(tile(page, 'Calories')).toContainText('600 kcal')
 })

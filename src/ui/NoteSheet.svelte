@@ -41,7 +41,7 @@
   <div class="stack">
     {#each note.media ?? [] as m (m)}<Media id={m} />{/each}
     <textarea rows="3" aria-label="Note" bind:value={text}></textarea>
-    {#if /[*_#>\[`-]/.test(text)}<div class="preview"><Md {text} /></div>{/if}
+    {#if /[*_#>\[`-]/.test(text)}<div class="preview"><Md {text} at={note?.at} /></div>{/if}
     {#each things as t (t.name)}
       {const x = $derived(store.tracker(t.name))}
       <div class="row wrap">

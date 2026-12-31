@@ -9,7 +9,7 @@
   import { store } from '../state/store.svelte'
   import { ui, type SheetState } from './ui.svelte'
   let { ask }: { ask: Extract<SheetState, { kind: 'ask' }> } = $props()
-  let answers = $state<Answers>(untrack(() => (ask.note ? textToAnswers(store.get('note', ask.note)?.text ?? '') : {})))
+  let answers = $state<Answers>(untrack(() => (ask.note ? textToAnswers(store.get('note', ask.note)?.text ?? '', store.get('note', ask.note)?.at) : {})))
   const any = $derived(Object.values(answers).some((v) => v != null))
   onMount(() => {
     if (ask.tags.length > 1) lab.begin('answer questions')

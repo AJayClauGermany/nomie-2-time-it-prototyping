@@ -24,12 +24,20 @@ export function takesAfter(byTag: ReadonlyMap<string, Tracker>, tag: string): Tr
   const line = lineOf(tag).slice(1).flatMap((up) => byTag.get(up) ?? [])
   const t = own ?? (line[0] && heir(line[0], tag))
   // All cookies are like the one packet that was typed in, until one of them has its own.
-  const same = t && !t.same && line.find((x) => x.same)?.same
-  return same ? { ...t, same } : t
+  let { same, sameWas = [] } = t ?? {}
+  for (const x of line) {
+    if (same) break
+    if (!x.same && !x.sameWas) continue
+    same = x.same
+    // What it had itself counts for as long as it had it.
+    const own = sameWas.at(-1)?.until ?? -Infinity
+    sameWas = [...sameWas, ...(x.sameWas ?? []).filter((w) => w.until > own)]
+  }
+  return t && same !== t.same || t && sameWas.length !== (t.sameWas?.length ?? 0) ? { ...t, same, sameWas } : t
 }
 /** Its own thing, but asked, counted and coloured the same. What only makes sense once stays with the original. */
 export function heir(t: Tracker, tag: string): Tracker {
-  const { words: _w, formula: _f, gives: _g, same: _s, ...rest } = t
+  const { words: _w, formula: _f, gives: _g, same: _s, sameWas: _b, ...rest } = t
   return { ...rest, id: tag, tag, label: labelOf(tag) }
 }
 

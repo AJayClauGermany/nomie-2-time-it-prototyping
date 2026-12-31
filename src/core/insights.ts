@@ -1,6 +1,6 @@
 import { loosely, reach, together, trust } from './about'
 import type { Index } from './index'
-import type { Nudge } from './types'
+import type { Nudge, Tracker } from './types'
 import { addDays, clock, human, MIN, HOUR, medianMinute, minuteOf, mod, turnMinutes, weekday } from './time'
 import { life } from './span'
 import { leafOf, related } from './tree'
@@ -304,7 +304,9 @@ function sameThing(ix: Index, a: string, b: string): boolean {
   if (ta?.lane && ta.lane === tb?.lane) return true
   if (ta?.formula?.includes(b) || tb?.formula?.includes(a)) return true
   if (related(a, b) || ta?.gives?.some((g) => related(g.tag, b)) || tb?.gives?.some((g) => related(g.tag, a))) return true
-  if (ta?.same?.some((s) => s.tag && related(s.tag, b)) || tb?.same?.some((s) => s.tag && related(s.tag, a))) return true
+  // Also what stood on an earlier packet, since those days are still counted with it.
+  const printed = (t: Tracker | undefined, other: string) => [t?.same, ...(t?.sameWas ?? []).map((w) => w.same)].some((l) => l?.some((s) => s.tag && related(s.tag, other)))
+  if (printed(ta, b) || printed(tb, a)) return true
   const inside = (x: string, y: string) => {
     if (ix.wayOf(x) !== 'sum') return false
     const list = ix.of(x)

@@ -47,7 +47,7 @@
         <thead><tr><th>Lap</th><th>Time</th><th></th></tr></thead>
         <tbody>
           {#each [...life.laps, ...(life.current.active > 1000 ? [life.current] : [])] as l, i (l.from)}
-            <tr><td class="num">{i + 1}</td><td class="num">{hms(l.active)}</td><td>{#if l.note?.text}<Parts parts={inline(l.note.text)} />{:else if !l.note}<span class="dim small">since the last lap</span>{/if}</td></tr>
+            <tr><td class="num">{i + 1}</td><td class="num">{hms(l.active)}</td><td>{#if l.note?.text}<Parts parts={inline(l.note.text)} at={l.note.at} />{:else if !l.note}<span class="dim small">since the last lap</span>{/if}</td></tr>
           {/each}
         </tbody>
       </table>

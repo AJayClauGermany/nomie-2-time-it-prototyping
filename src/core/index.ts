@@ -11,7 +11,7 @@ import { addDays, HOUR, minuteOf, MIN } from './time'
 import { giveOfSpan, life } from './span'
 import { labelOf, lineOf, takesAfter } from './tree'
 import { isMeasure, share, unitOf } from './units'
-import { giveOf, ROUGHLY, rulesOf, unitFor, worth } from './worth'
+import { asOf, giveOf, ROUGHLY, rulesOf, unitFor, worth } from './worth'
 
 /** One value of a tracker, wherever it came from. */
 export interface Sample {
@@ -173,12 +173,12 @@ export class Index {
         continue
       }
       const facts = hidden ? NOTHING : this.follows(t, base.at)
-      const own = this.def(t.name)
+      const own = this.def(t.name, base.at)
       // "Cookies with 320 kcal" says how many it were, only in another way.
       const n = v.kind === 'none' && !goesOn && !this.#asWritten && (own?.type === 'tick' || own?.type === 'value') ? facts.get('n') : undefined
       if (n && n.value !== worth(v, t.raw, own)) v = countOf(n, unitFor(own!))
       for (const tag of hidden ? [] : line) {
-        let def = this.def(tag)
+        let def = this.def(tag, base.at)
         // What counts for cookies in general was on the packet of these.
         if (def && !def.same && own?.same) def = { ...def, same: own.same }
         const type = def?.type
@@ -207,7 +207,7 @@ export class Index {
       // A lunch of 800 kcal is one of 800, whatever would follow from what was in it.
       if (t.parts) this.#read(t.parts, base, push, false, hidden || apart, new Set([...around, ...known]))
       if (goesOn) continue
-      const gives = apart ? new Set(this.#rulesOf(t.name).map((r) => r.name)) : undefined
+      const gives = apart ? new Set(this.#rulesOf(t.name, base.at).map((r) => r.name)) : undefined
       for (const name of known) {
         const f = facts.get(name)!
         // What was said is read with the parts. If those are kept apart, only what it gives still counts.
@@ -219,11 +219,13 @@ export class Index {
   }
 
   /** How the amounts of something hang together: its packet first, then its formulas. */
-  #rulesOf(tag: string): Rule[] {
-    let rules = this.#rules.get(tag)
+  #rulesOf(tag: string, at: number): Rule[] {
+    const until = this.def(tag)?.sameWas?.find((w) => at < w.until)?.until
+    const key = until === undefined ? tag : `${tag} ${until}`
+    let rules = this.#rules.get(key)
     if (rules) return rules
     rules = []
-    const def = this.def(tag)
+    const def = this.def(tag, at)
     if (def?.same) {
       const unit = unitFor(def)
       const one = unit && share(1, unit, rulesOf(def))
@@ -239,17 +241,17 @@ export class Index {
       const is = parse(g.formula)
       if (is !== null) rules.push({ name: g.tag, is })
     }
-    this.#rules.set(tag, rules)
+    this.#rules.set(key, rules)
     return rules
   }
   /**
    * Everything known about one thing that was logged: what is in its brackets, and whatever follows from that. Each part
-   * is in its own unit, `n` is how much of it there was, and `PACKETS` how many times what stands on its packet.
+   * is in its own unit, `n` is how much of it there was, and `PACKETS` how many times what stood on its packet then.
    */
-  follows(t: Token, at = this.now): ReadonlyMap<string, Fact> {
-    const all = this.#rulesOf(t.name)
+  follows(t: Token, at = Infinity): ReadonlyMap<string, Fact> {
+    const all = this.#rulesOf(t.name, at)
     if (!all.length && !t.parts) return NOTHING
-    const def = this.def(t.name)
+    const def = this.def(t.name, at)
     const known = new Map<string, number>()
     const loose = new Map<string, number>()
     const add = (name: string, n: number | null, by?: number) => {
@@ -258,7 +260,7 @@ export class Index {
       if (by) loose.set(name, together([loose.get(name), by])!)
     }
     for (const p of t.parts ?? []) {
-      if (p.type === 'tracker') for (const tag of lineOf(p.name)) add(tag, worth(p.value, p.raw, this.#asPart(tag), at), giveOf(p.value, p.raw, this.#asPart(tag), at))
+      if (p.type === 'tracker') for (const tag of lineOf(p.name)) add(tag, worth(p.value, p.raw, this.#asPart(tag, at), at), giveOf(p.value, p.raw, this.#asPart(tag, at), at))
     }
     const v = t.value
     let rules = all
@@ -284,13 +286,14 @@ export class Index {
     }
     return out
   }
-  #asPart(tag: string): Tracker {
-    const def = this.def(tag)
+  #asPart(tag: string, at = Infinity): Tracker {
+    const def = this.def(tag, at)
     return def?.unit ? def : ({ ...def, tag, unit: this.unit(tag) } as Tracker)
   }
-  /** A tracker, or for `chips.lays` what it takes from `chips`. */
-  def(tag: string): Tracker | undefined {
-    return takesAfter(this.trackers, tag)
+  /** A tracker, or for `chips.lays` what it takes from `chips`. With `at`, as its packet was then. */
+  def(tag: string, at = Infinity): Tracker | undefined {
+    const t = takesAfter(this.trackers, tag)
+    return t && asOf(t, at)
   }
   unit(tag: string): string | undefined {
     return this.def(tag)?.unit ?? this.#units.get(tag)

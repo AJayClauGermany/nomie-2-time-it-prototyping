@@ -62,9 +62,9 @@ export function meaning(text: string, t: Tracker): { text: string; ok: boolean }
 }
 
 /** The same amount in every other way its packet knows, and whatever else follows from it: "2 servings", "320 kcal", "14 g fat". */
-export function rest(t: Token): string[] {
-  const def = store.ix.def(t.name)
-  const facts = store.ix.follows(t)
+export function rest(t: Token, at?: number): string[] {
+  const def = store.ix.def(t.name, at)
+  const facts = store.ix.follows(t, at)
   const packets = facts.get(PACKETS)
   const said = 'unit' in t.value && t.value.unit ? unitOf(t.value.unit) : undefined
   const ways = packets ? waysOf(def?.same).filter((s) => !s.tag && unitOf(s.unit) !== said).map((s) => loosely((n) => counted(neat(n), s.unit), packets.value * s.n, packets.by && packets.by * s.n)) : []

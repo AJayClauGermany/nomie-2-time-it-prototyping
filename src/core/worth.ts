@@ -6,6 +6,11 @@ import type { Tracker } from './types'
 import { convert, densityOf, dimensionOf, isMeasure, unitOf, type Rules } from './units'
 
 export const rulesOf = (t: Pick<Tracker, 'tag' | 'density' | 'sizes' | 'same'>): Rules => ({ density: t.density ?? densityOf(t.tag), sizes: t.sizes, same: t.same })
+/** The same tracker with what stood on its packet at a moment. */
+export function asOf<T extends Pick<Tracker, 'same' | 'sameWas'>>(t: T, at: number): T {
+  const was = t.sameWas?.find((w) => at < w.until)
+  return was ? { ...t, same: was.same } : t
+}
 /** What a number alone is a number of: its unit, or what its packet counts first, such as servings. */
 export const unitFor = (t: Pick<Tracker, 'unit' | 'same'>): string | undefined => t.unit ?? t.same?.find((s) => !s.tag && s.unit && !isMeasure(s.unit))?.unit
 
