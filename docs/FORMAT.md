@@ -107,11 +107,12 @@ A made-up year in Nomie, 6,304 logs:
 | --- | --- | --- | --- |
 | Backup of Nomie 6 | 243 | 1.53 MB | 174 kB |
 | **This file** | **168** | **1.02 MB** | **123 kB** |
-| What syncing sends | 295 | 1.79 MB | 221 kB |
+| What syncing sends | 191 | 1.16 MB | 151 kB |
+| What it sent before | 295 | 1.79 MB | 221 kB |
 
 `SHOW=1 npx vitest run --disable-console-intercept tests/unit/plain.test.ts` prints it again.
 
-Syncing needs more because each field has the time it was last set, so that two devices can change the same note at once. In nearly every note all of those times are the same, and saying it once would take about 40 % off. That is not done yet: older versions would not understand it, and would drop what they receive without a word. Recordings and pictures only ever travel once, and only to a device that lacks them.
+Syncing needs more because each field has the time it was last set, so that two devices can change the same note at once. In nearly every note all of those times are the same, so it is said once (`slim` in `src/core/rows.ts`). How devices find out what to send is in [FINDINGS.md](FINDINGS.md#how-much-to-send). Recordings and pictures only ever travel once, and only to a device that lacks them.
 
 ## As a database, later
 

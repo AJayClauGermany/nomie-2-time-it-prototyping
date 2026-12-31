@@ -39,7 +39,9 @@ function device(name: string) {
   }
   const put = (id: string, f: Record<string, unknown>) => rows.set(id, { row: write(rows.get(id)?.row, 'note', id, f, clock.stamp()), rev: ++rev })
   const texts = () => [...rows].sort().map(([id, r]) => `${id}=${r.row.f.text}`)
-  return { host, put, texts, blobs }
+  /** As after a crash: the last changes are gone, and their numbers are given out again. */
+  const lose = (id: string, last = rev) => (rows.delete(id), (rev = last))
+  return { host, put, texts, blobs, lose }
 }
 function box(): Box & { all: Map<string, Bytes> } {
   const all = new Map<string, Bytes>()
@@ -88,6 +90,51 @@ describe('letters', () => {
       }),
       { numRuns: 40 },
     )
+  })
+
+  describe('notice what got lost', () => {
+    /** Both read and answer until neither has anything to say, as the app does. */
+    const settle = async (a: ReturnType<typeof device>, b: ReturnType<typeof device>, shared: Box, mates: Mate[], rounds = 4) => {
+      let rows = 0
+      for (let i = 0; i < rounds * 2; i++) {
+        const d = [a, b][i % 2]
+        const got = await receive(shared, d.host, mates[i % 2])
+        if (got) mates[i % 2] = got.mate
+        rows = (await send(shared, d.host, mates[i % 2], { parts: got?.parts, ask: got?.same === false })).rows
+      }
+      return rows
+    }
+    const met = async () => {
+      const [a, b, shared, secret] = [device('phone'), device('laptop'), box(), randomKey()]
+      const mates: Mate[] = [{ secret, role: 'a' }, { secret, role: 'b' }]
+      for (let i = 0; i < 40; i++) a.put(`a${i}`, { text: `${i}` })
+      b.put('b', { text: 'b' })
+      await settle(a, b, shared, mates)
+      expect(a.texts()).toEqual(b.texts())
+      return { a, b, shared, mates }
+    }
+    it('on the side that read it', async () => {
+      const { a, b, shared, mates } = await met()
+      b.lose('a3')
+      expect(await settle(a, b, shared, mates)).toBe(0)
+      expect(b.texts()).toEqual(a.texts())
+      expect(b.texts()).toHaveLength(41)
+    })
+    it('and what a device wrote after a crash, with numbers it had used before', async () => {
+      const { a, b, shared, mates } = await met()
+      a.lose('a39', 39)
+      a.put('after', { text: 'the crash' })
+      await settle(a, b, shared, mates)
+      expect(a.texts()).toEqual(b.texts())
+      expect(a.texts()).toHaveLength(42)
+    })
+    it('and leave out what the other one said it has', async () => {
+      const [a, b, shared, secret] = [device('phone'), device('laptop'), box(), randomKey()]
+      for (let i = 0; i < 40; i++) a.put(`a${i}`, { text: `${i}` })
+      await send(shared, a.host, { secret, role: 'a' })
+      const got = (await receive(shared, b.host, { secret, role: 'b' }))!
+      expect((await send(shared, b.host, got.mate, { parts: got.parts })).rows).toBe(0)
+    })
   })
 
   it('carry recordings without showing which ones, and reject swapped ones', async () => {

@@ -345,6 +345,27 @@ Assistants use the same gate, plus names replaced with “person 1”, a yes for
 - A relay in the home network needs a certificate, because browsers only allow encryption, microphone and offline use over HTTPS. `tailscale serve 8787` is the shortest way.
 - “Capture only” lets a phone delete pictures and recordings once another device has confirmed them by checksum.
 
+### How much to send
+
+1. **A counter says what is new.** Each device numbers its changes, and remembers how far it has read the other one. That is one number, and all that is needed nearly always
+2. **A sum says whether that was enough.** A counter cannot notice what got lost: a phone that was full, a crash after which the same numbers are used again, a browser restored from a backup. Before, such an entry never came back. Ids alone would not tell either, since an older version of a note has the same one. So each entry is boiled down to a number made of its id and the time of each field, and everything is added up
+3. **Groups say where to look.** If the sums differ, or the two have not met, the ids are sorted into groups of about 16, and only groups with a different sum are sent
+
+A made-up year, 6,071 entries, in bytes over a direct connection, both ways:
+
+| | Before | Now |
+| --- | --- | --- |
+| The first time | 1,870,701 | 196,143 |
+| One new note | 851 | 949 |
+| The first time, but both have the same from a third device | 3,741,056 | 6,280 |
+| One entry got lost | never noticed | 7,538 |
+
+- Over a relay, the answer to the first letter went from 286 kB to 130 bytes. The first letter itself stays as large as it was, because its writer does not know yet what the reader understands
+- **A device with the version before** gets what it can read. It drops everything else without a word, so nothing new is sent before it has said that it knows it
+- Something that cannot be read by an older version is asked for three times at most, until the app is opened again. After an update the sum brings it
+- Adding up 48,700 entries takes 0.13 s once, on a fast computer, and 4 ms after that
+- **Files are as they were**: always everything, in the form every version reads
+
 ### Other networks, and the camera
 
 - **A page opened over `http://` never gets the camera, and the browser does not ask.** The app used to say “No camera found”, which was wrong. It now says why, and **More → Permissions** shows it. This is the most likely reason if an iPhone never asked, but I could not check it on one

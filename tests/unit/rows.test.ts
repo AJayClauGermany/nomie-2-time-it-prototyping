@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { alive, gone, Hlc, isRow, latest, madeOf, merge, write, type Row } from '../../src/core/rows'
+import { alive, full, gone, Hlc, isRow, latest, madeOf, merge, slim, write, type Row } from '../../src/core/rows'
 
 /** Random histories on three devices with clocks that disagree, then every way of exchanging them. */
 const change = fc.record({
@@ -76,6 +76,20 @@ describe('merging', () => {
     const late = write(row, 'note', 'n', { text: 'y' }, clock.stamp())
     const back = write(del, 'note', 'n', row.f, clock.stamp())
     for (const r of [merge(del, back), merge(back, del), merge(late, back), merge(back, late)]) expect(r).toBe(back)
+  })
+})
+
+describe('travelling', () => {
+  it('comes out as it went in, whatever happened to it', () => {
+    fc.assert(fc.property(fc.array(change, { minLength: 1, maxLength: 30 }), (changes) => {
+      for (const m of Object.values(play(changes).stores)) for (const row of m.values()) expect(full(JSON.parse(JSON.stringify(slim(row))))).toEqual(row)
+    }))
+  })
+  it('says a time once if it is the same for all, and leaves rows of older versions alone', () => {
+    const row = write(undefined, 'note', 'note:1', { text: 'x', at: 1, off: 60 }, '00000005k.0000.a', 200)
+    expect(slim(row)).toEqual({ id: 'note:1', kind: 'note', f: row.f, t: { '': '00000005k.0000.a' }, made: 0 })
+    expect(full(row)).toBe(row)
+    for (const junk of [null, 1, 'x', {}, { t: null }, { t: { '': 1 } }, { t: { '': 'x' }, f: null }]) expect(isRow(full(junk))).toBe(false)
   })
 })
 

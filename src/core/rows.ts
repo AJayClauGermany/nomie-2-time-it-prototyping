@@ -115,6 +115,32 @@ export function write(row: Row | undefined, kind: Kind, id: string, fields: Reco
   return next
 }
 
+/**
+ * A row as it travels. Nearly always, all fields were set at the same time, which is then said once: `''` stands for
+ * every field that is not named. `made` counts from there, and is mostly 0.
+ */
+export function slim(row: Row): Row {
+  const times = new Map<string, number>()
+  for (const k in row.t) times.set(row.t[k], (times.get(row.t[k]) ?? 0) + 1)
+  if (!times.size) return row
+  const [usual] = [...times].reduce((a, b) => (b[1] > a[1] ? b : a))
+  const t: Record<string, string> = { '': usual }
+  // A field that was cleared has no value, so it has to be named.
+  for (const k in row.t) if (row.t[k] !== usual || !(k in row.f)) t[k] = row.t[k]
+  return { ...row, t, ...(row.made === undefined ? {} : { made: row.made - stampMs(usual) }) }
+}
+/** Back to how it is kept. Leaves alone what never was slim, as from older versions. */
+export function full(x: unknown): unknown {
+  const r = x as Row
+  const usual = r?.t?.['']
+  if (typeof usual !== 'string' || typeof r.f !== 'object' || r.f === null) return x
+  const { '': _, ...named } = r.t
+  return { ...r, t: { ...Object.fromEntries(Object.keys(r.f).map((k) => [k, usual])), ...named }, ...(typeof r.made === 'number' ? { made: r.made + stampMs(usual) } : {}) }
+}
+
+/** Rows from outside, without those that make no sense. */
+export const readRows = (list: unknown[]): Row[] => list.map(full).filter(isRow)
+
 /** A row from outside: checked before it is trusted. */
 export function isRow(x: unknown): x is Row {
   if (typeof x !== 'object' || x === null) return false

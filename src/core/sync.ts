@@ -1,5 +1,6 @@
-import { aesKey, derive, join, open, seal, sha256, text, toBase64, utf8 } from './crypto'
-import { isRow, type Row } from './rows'
+import { partsOf, sumOf, unlike } from './compare'
+import { aesKey, derive, join, open, seal, sha256, text, toBase64, unzip, utf8, zip } from './crypto'
+import { readRows, slim, type Row } from './rows'
 
 type Bytes = Uint8Array<ArrayBuffer>
 
@@ -41,11 +42,21 @@ export interface Progress {
   error?: string
 }
 
+/** From 2 on: understands slim rows, and compares. Older ones drop what they do not know without a word, so they get nothing new. */
+export const VERSION = 2
+
 type Message =
-  | { t: 'hello'; v: 1; device: string; name: string; epoch: string }
-  | { t: 'since'; epoch: string; rev: number }
+  | { t: 'hello'; v: number; device: string; name: string; epoch: string }
+  /** `parts` if we do not know each other yet, or no longer: what is here already. */
+  | { t: 'since'; epoch: string; rev: number; parts?: string }
   | { t: 'rows'; rows: Row[] }
+  /** The same, slim and compressed, after the message. */
+  | { t: 'packed' }
   | { t: 'rows-end'; rev: number }
+  /** What is here once the rows of the other one are in. */
+  | { t: 'check'; sum: string }
+  | { t: 'compare'; parts: string }
+  | { t: 'compare-end' }
   | { t: 'want'; ids: string[] }
   | { t: 'blob'; id: string; type: string }
   | { t: 'gone'; id: string }
@@ -54,7 +65,10 @@ type Message =
 
 /**
  * Exchanges what the other side is missing, both ways at once. Rows merge by themselves, so interrupting this at
- * any point is harmless: the cursor only moves once a batch is stored, and the next run continues from there.
+ * any point is harmless: the cursor only moves once everything is stored.
+ *
+ * The cursor says how much to send. Whether that was enough is checked afterwards, with one number for everything.
+ * If the numbers differ, or there is no cursor yet, the devices compare in groups and send only those that differ.
  */
 export async function sync(pipe: Pipe, host: Host, secret: Bytes, role: 'a' | 'b', report: (p: Progress) => void = () => {}, timeout = 20_000): Promise<Progress> {
   const p: Progress = { state: 'connecting', sent: 0, received: 0, mediaSent: 0, mediaReceived: 0 }
@@ -71,6 +85,9 @@ export async function sync(pipe: Pipe, host: Host, secret: Bytes, role: 'a' | 'b
   }
   let peer = ''
   let peerEpoch = ''
+  let peerVersion = 1
+  let mySum: string | undefined
+  let theirSum: string | undefined
   let wanted = 0
   let mine = false
   let theirs = false
@@ -100,6 +117,33 @@ export async function sync(pipe: Pipe, host: Host, secret: Bytes, role: 'a' | 'b
       await channel.send({ t: 'finished' })
       finish()
     }
+    const sendRows = async (rows: Row[]) => {
+      for (let i = 0; i < rows.length; i += 400) {
+        const batch = rows.slice(i, i + 400)
+        if (peerVersion < 2) await channel.send({ t: 'rows', rows: batch })
+        else await channel.send({ t: 'packed' }, await zip(utf8(JSON.stringify(batch.map(slim)))))
+        tell({ sent: p.sent + batch.length })
+      }
+    }
+    const takeRows = async (list: unknown[]) => {
+      const good = readRows(list)
+      await host.apply(good, peer)
+      tell({ received: p.received + good.length })
+    }
+    const everything = () => host.changes(0, '').rows
+    const media = async () => {
+      const ids = await host.missing()
+      wanted = ids.length
+      if (!wanted) return doneWanting()
+      tell({ state: 'media' })
+      await channel.send({ t: 'want', ids })
+    }
+    /** Both look at the same two numbers, so both come to the same conclusion. */
+    const compare = async () => {
+      if (mySum === undefined || theirSum === undefined) return
+      if (mySum === theirSum) return media()
+      await channel.send({ t: 'compare', parts: partsOf(everything()) })
+    }
     pipe.onclose = () => fail(new Error('The connection was closed.'))
 
     // One message after the other, so that rows are stored before their pictures arrive.
@@ -114,32 +158,38 @@ export async function sync(pipe: Pipe, host: Host, secret: Bytes, role: 'a' | 'b
       if (m.t === 'hello') {
         peer = m.device
         peerEpoch = m.epoch
+        peerVersion = m.v
         if (peer === host.device) throw new Error('This is the same device.')
         tell({ state: 'rows', peer: m.name })
         const seen = host.cursor(peer)
-        await channel.send({ t: 'since', epoch: seen?.epoch ?? '', rev: seen?.epoch === m.epoch ? seen.rev : 0 })
+        // It may have had nothing of its own the last time. Then the number is 0, which would mean everything.
+        const met = seen?.epoch === m.epoch && seen.rev > 0
+        await channel.send({ t: 'since', epoch: seen?.epoch ?? '', rev: met ? seen.rev : 0, ...(met || peerVersion < 2 ? {} : { parts: partsOf(everything()) }) })
       } else if (m.t === 'since') {
         // If they remember a storage we no longer have, they get everything.
         const from = m.epoch === host.epoch ? m.rev : 0
         // Starting over includes what once came from them: a wiped phone gets its own data back.
         const { rows, rev } = host.changes(from, from ? peer : '')
-        for (let i = 0; i < rows.length; i += 400) {
-          const batch = rows.slice(i, i + 400)
-          await channel.send({ t: 'rows', rows: batch })
-          tell({ sent: p.sent + batch.length })
-        }
+        await sendRows(!from && m.parts ? unlike(rows, m.parts) : rows)
         await channel.send({ t: 'rows-end', rev })
       } else if (m.t === 'rows') {
-        const good = m.rows.filter(isRow)
-        await host.apply(good, peer)
-        tell({ received: p.received + good.length })
+        await takeRows(m.rows)
+      } else if (m.t === 'packed' && data) {
+        await takeRows(JSON.parse(text(await unzip(data))) as unknown[])
       } else if (m.t === 'rows-end') {
         await host.setCursor(peer, peerEpoch, m.rev)
-        const ids = await host.missing()
-        wanted = ids.length
-        if (!wanted) return doneWanting()
-        tell({ state: 'media' })
-        await channel.send({ t: 'want', ids })
+        if (peerVersion < 2) return media()
+        mySum = sumOf(everything())
+        await channel.send({ t: 'check', sum: mySum })
+        await compare()
+      } else if (m.t === 'check') {
+        theirSum = m.sum
+        await compare()
+      } else if (m.t === 'compare') {
+        await sendRows(unlike(everything(), m.parts))
+        await channel.send({ t: 'compare-end' })
+      } else if (m.t === 'compare-end') {
+        await media()
       } else if (m.t === 'want') {
         for (const id of m.ids) {
           const b = await host.blob(id)
@@ -164,7 +214,7 @@ export async function sync(pipe: Pipe, host: Host, secret: Bytes, role: 'a' | 'b
     }
     alive()
     tell()
-    void channel.send({ t: 'hello', v: 1, device: host.device, name: host.name, epoch: host.epoch }).catch(fail)
+    void channel.send({ t: 'hello', v: VERSION, device: host.device, name: host.name, epoch: host.epoch }).catch(fail)
   })
 }
 

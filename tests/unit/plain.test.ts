@@ -10,7 +10,7 @@ import { utf8 } from '../../src/core/crypto'
 import { migrate, study } from '../../src/core/migrate'
 import { readNomie } from '../../src/core/nomie'
 import { fromPlain, newsIn, pathOf, PlainError, toPlain, type Plain } from '../../src/core/plain'
-import { gone, Hlc, isRow, merge, write, type Row } from '../../src/core/rows'
+import { gone, Hlc, isRow, merge, slim, write, type Row } from '../../src/core/rows'
 import type { Kind } from '../../src/core/types'
 import { fromZip, toZip } from '../../src/core/zipfile'
 import { years } from '../nomie-years'
@@ -138,7 +138,7 @@ it('is smaller than the backup of Nomie it came from, and than what syncing need
   expect(file.notes!.length + file.spans!.length).toBeGreaterThan(logs * 0.9)
   const size = (x: string) => [x.length, gzipSync(x).length]
   const [plain, packed] = size(JSON.stringify(file))
-  if (process.env.SHOW) console.log({ logs, entries: rows.length, nomie: size(json), rows: size(JSON.stringify(rows)), plain: [plain, packed] })
+  if (process.env.SHOW) console.log({ logs, entries: rows.length, nomie: size(json), rows: size(JSON.stringify(rows)), sent: size(JSON.stringify(rows.map(slim))), plain: [plain, packed] })
   expect(plain).toBeLessThan(size(json)[0] * 0.7)
   expect(plain).toBeLessThan(size(JSON.stringify(rows))[0] * 0.6)
   expect(through(rows).rows.length).toBe(rows.length)

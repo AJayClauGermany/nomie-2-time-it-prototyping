@@ -1,5 +1,5 @@
 import { aesKey, derive, join, open, passphraseKey, seal, text, unzip, utf8, zip } from './crypto'
-import { isRow, type Row } from './rows'
+import { readRows, type Row } from './rows'
 
 /**
  * Everything, or everything since a moment, in one encrypted file. It needs nothing but a way to move a file, and
@@ -36,6 +36,7 @@ export async function pack(b: Bundle, pass: Lock, rounds?: number): Promise<Uint
     new DataView(size.buffer).setUint32(0, sealed.length)
     parts.push(size, sealed)
   }
+  // The rows as every version reads them: nobody knows which one will open this.
   const head = { device: b.device, name: b.name, rows: b.rows, media: b.media.map(({ id, type }) => ({ id, type })) }
   await add(await zip(utf8(JSON.stringify(head))), 'rows')
   // Recordings and pictures are compressed already.
@@ -62,7 +63,7 @@ export async function unpack(file: Uint8Array<ArrayBuffer>, pass: Lock, rounds?:
   }
   const media: Bundle['media'] = []
   for (const m of head.media) media.push({ ...m, data: await next(m.id) })
-  return { device: String(head.device), name: String(head.name), rows: head.rows.filter(isRow), media }
+  return { device: String(head.device), name: String(head.name), rows: readRows(head.rows), media }
 }
 
 /** Easy to read out loud, hard to guess: 48 random bits as made-up words, slowed down by PBKDF2. */

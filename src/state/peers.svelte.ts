@@ -1,5 +1,5 @@
 import { isPaired, pack, unpack } from '../core/bundle'
-import { fromBase64, join, randomKey, text, toBase64, utf8 } from '../core/crypto'
+import { fromBase64, join, randomKey, sha256, text, toBase64, utf8 } from '../core/crypto'
 import { receive, receiveMedia, send, sendMedia, type Mark, type Mate } from '../core/letters'
 import { roomOf, sync, type Host, type Pipe, type Progress } from '../core/sync'
 import { blobIds, dropBlob, getBlob, getLocal, putBlob, putLocal } from '../platform/db'
@@ -19,7 +19,10 @@ export interface Peer {
   /** Address of a relay. Without one, the devices sync when asked to. */
   relay?: string
   read?: Mark
-  sent?: { rev: number; read: number }
+  /** What the last letter was about. `answer` stands for the question it answered. */
+  sent?: { rev: number; read: number; ask?: boolean; answer?: string }
+  /** What the other device understands. */
+  v?: number
   /** Media left in the box. */
   left?: string[]
   last?: number
@@ -38,6 +41,8 @@ class Peers {
   /** This device lets go of recordings and pictures once another has them. */
   light = $state(load('light', false))
   #cursors: Record<string, Mark> = {}
+  /** By room: how often something was missing without the answer helping, as with an older version that cannot read some of it. */
+  #asked = new Map<string, number>()
   #loaded: Promise<void> | undefined
 
   open() {
@@ -253,14 +258,14 @@ class Peers {
   }
   async #exchange(room: string, box: RelayBox) {
     const p = () => this.list.find((x) => x.room === room)
-    const mate = (x: Peer): Mate => ({ secret: fromBase64(x.secret), role: x.role, device: x.device, name: x.name, read: x.read })
+    const mate = (x: Peer): Mate => ({ secret: fromBase64(x.secret), role: x.role, device: x.device, name: x.name, read: x.read, v: x.v })
     let peer = p()
     if (!peer) return
     const got = await receive(box, this.host, mate(peer))
     if (got) {
       // It may have been connected in another way before. This one replaces it.
       if (!peer.device) await this.#keep(this.list.filter((x) => x.room === room || x.device !== got.mate.device))
-      await this.#edit(room, { device: got.mate.device, name: got.mate.name, read: got.mate.read, last: Date.now() })
+      await this.#edit(room, { device: got.mate.device, name: got.mate.name, read: got.mate.read, v: got.mate.v, last: Date.now() })
       const files = await receiveMedia(box, this.host, mate(peer), (id) => store.get('media', id)?.type ?? '')
       if (files.length) await store.saved()
     }
@@ -280,11 +285,17 @@ class Peers {
     }
     const read = peer.device ? (this.#cursors[peer.device]?.rev ?? 0) : 0
     const { rev } = store.changes(Number.MAX_SAFE_INTEGER)
+    if (got?.same) this.#asked.delete(room)
+    const asked = this.#asked.get(room) ?? 0
+    const ask = got?.same === false && asked < 3
+    const answer = got?.parts && (await sha256(utf8(got.parts))).slice(0, 16)
     // Answering only when there is something to say keeps two devices from thanking each other forever.
-    if (peer.sent?.rev === rev && peer.sent.read === read) return this.letGo()
+    const { sent } = peer
+    if (sent?.rev === rev && sent.read === read && (!ask || sent.ask) && (!answer || sent.answer === answer)) return this.letGo()
+    if (ask) this.#asked.set(room, asked + 1)
     await store.saved()
-    await send(box, this.host, mate(peer))
-    await this.#edit(room, { sent: { rev, read } })
+    await send(box, this.host, mate(peer), { parts: got?.parts, ask })
+    await this.#edit(room, { sent: { rev, read, ask, answer } })
     await this.letGo()
   }
 }
