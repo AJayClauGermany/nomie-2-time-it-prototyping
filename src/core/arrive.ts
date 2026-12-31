@@ -46,8 +46,11 @@ export function arrive(r: Result, there: There): { write: Change[]; drop: { kind
   const placed = new Set(there.tiles.map((t) => t.tag))
   const timers = new Set(r.trackers.filter((t) => t.type === 'timer').map((t) => t.tag))
   const tiles = again ? [] : r.tiles.filter((t) => !placed.has(t)).map((tag): Tile => ({ tag, size: timers.has(tag) ? 2 : 1 }))
+  // A card that is here already is the person's own.
+  const cards = (['noun', 'context'] as const).flatMap((kind) => r[`${kind}s`].filter((c) => !there.has(kind, c.name)).map((fields) => ({ kind, id: fields.name, fields }) as Change))
   const write: Change[] = [
     ...trackers,
+    ...cards,
     ...r.notes.filter(fresh('note')).map(({ id, ...fields }): Change => ({ kind: 'note', id, fields })),
     ...r.spans.filter(fresh('span')).map(({ id, ...fields }): Change => ({ kind: 'span', id, fields })),
   ]

@@ -286,6 +286,8 @@ class Store {
     return { rows: rows.map((s) => s.row).filter((r) => latest(r) !== SEED), rev: this.#rev }
   }
   raw = (id: string) => this.#rows.get(id)
+  /** Also what every device begins with. */
+  everything = (): Row[] => Array.from(this.#rows.values(), (s) => s.row)
   /**
    * When something was really written down, whatever time it says it was, and when it was last changed. By the clock of
    * the device, which the time machine in the Lab does not move.

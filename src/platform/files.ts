@@ -1,8 +1,12 @@
 import { readMarkdown, toCsv, toMarkdown } from '../core/export'
 import type { demo } from '../core/demo'
 import { newId } from '../core/id'
+import { sha256, text, utf8 } from '../core/crypto'
+import { fromPlain, isPlain, newsIn, pathOf, PlainError, toPlain } from '../core/plain'
+import { fromZip, isZip, toZip } from '../core/zipfile'
 import type { Note, Span } from '../core/types'
 import { store } from '../state/store.svelte'
+import { blobIds, getBlob, putBlob } from './db'
 import { shareFile } from './device.svelte'
 
 type Loose = ReturnType<typeof demo>
@@ -42,3 +46,54 @@ export async function exportMarkdown() {
   return files.size
 }
 export const exportCsv = () => shareFile(new File([toCsv(store.ix)], 'time-it.csv', { type: 'text/csv' }))
+
+/** Everything, for any program to read. With recordings or pictures it is a zip, with the same file in it. */
+export async function exportPlain(): Promise<{ missing: number }> {
+  const here = new Set(await blobIds())
+  const media = store.all('media')
+  const have = new Set(media.filter((m) => here.has(m.id)).map((m) => m.id))
+  const json = utf8(JSON.stringify(toPlain(store.everything(), Date.now(), have)))
+  if (!have.size) await shareFile(new File([json], 'time-it.json', { type: 'application/json' }))
+  else {
+    const files = []
+    for (const m of media) {
+      const b = have.has(m.id) && (await getBlob(m.id))
+      if (b) files.push({ name: pathOf(m.id, m.type), data: new Uint8Array(b.data), stored: true })
+    }
+    await shareFile(new File([await toZip([{ name: 'time-it.json', data: json }, ...files])], 'time-it.zip', { type: 'application/zip' }))
+  }
+  return { missing: media.length - have.size }
+}
+
+/** A `.json` or `.zip` as above. Nothing is changed unless all of it could be read. */
+export async function importPlain(file: Blob): Promise<{ rows: number; media: number; deleted: number; bad: number }> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const zip = isZip(bytes) ? await fromZip(bytes) : undefined
+  // Some systems add a folder around everything, or files of their own.
+  const at = zip && [...zip.keys()].filter((n) => /(^|\/)time-it\.json$/.test(n)).sort((a, b) => a.length - b.length)[0]
+  if (zip && at === undefined) throw new PlainError('There is no time-it.json in this zip.')
+  let data: unknown
+  try {
+    data = JSON.parse(text(zip ? await zip.get(at!)!() : bytes))
+  } catch {
+    throw new PlainError('This file ends too early or is damaged.')
+  }
+  if (!isPlain(data)) throw new PlainError('This is not a Time It file. For a backup of Nomie, use “From Nomie”.')
+  const { rows, files, bad } = fromPlain(data, Date.now())
+  const here = new Set(await blobIds())
+  const blobs = []
+  let broken = 0
+  for (const f of files) {
+    const get = zip?.get(at!.replace(/time-it\.json$/, '') + f.file)
+    if (!get || here.has(f.id)) continue
+    const data = await get()
+    // The id is the hash of the contents, so nothing damaged or swapped gets in.
+    if ((await sha256(data)) === f.id) blobs.push({ id: f.id, type: f.type, data: data.buffer })
+    else broken++
+  }
+  const news = newsIn(rows, (id) => store.raw(id)?.row)
+  for (const b of blobs) if (!store.raw(`media:${b.id}`)?.row.del) await putBlob(b)
+  await store.take(news.rows, 'file')
+  await store.saved()
+  return { rows: news.rows.length, media: blobs.length, deleted: news.deleted, bad: bad + broken }
+}

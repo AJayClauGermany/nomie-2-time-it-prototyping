@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
+import { partsOf, sumOf, unlike } from '../../src/core/compare'
 import { randomKey, sha256, utf8 } from '../../src/core/crypto'
-import { Hlc, latest, merge, write, type Row } from '../../src/core/rows'
+import { gone, Hlc, latest, merge, write, type Row } from '../../src/core/rows'
 import { sync, type Host, type Pipe } from '../../src/core/sync'
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -147,6 +148,113 @@ describe('two devices', () => {
     await new Promise((r) => setTimeout(r, 120))
     await Promise.all([first, sync(y, laptop, key, 'b', undefined, 2000)])
     expect(laptop.view()).toBe(phone.view())
+  })
+})
+
+describe('what got lost', () => {
+  const met = async (n = 500) => {
+    const [phone, laptop] = [new Device('phone'), new Device('laptop')]
+    for (let i = 0; i < n; i++) phone.put(`p${i}`, { text: `#coffee ${i}` })
+    await run(phone, laptop)
+    return [phone, laptop] as const
+  }
+  it('comes back, with only its neighbours, after a device could not save it', async () => {
+    const [phone, laptop] = await met()
+    laptop.rows.delete('p7')
+    const [p] = await run(phone, laptop)
+    expect(laptop.view()).toBe(phone.view())
+    expect(p.sent).toBeLessThan(60)
+  })
+  it('is noticed when a device counts the same numbers again after a crash', async () => {
+    const [phone, laptop] = await met(20)
+    phone.rows.delete('p19')
+    phone.rev = 19
+    phone.put('new', { text: 'after the crash' })
+    await run(phone, laptop)
+    expect(laptop.view()).toBe(phone.view())
+    expect(phone.rows.size).toBe(21)
+  })
+  it('includes an older version of the same entry, and a deletion', async () => {
+    const [phone, laptop] = await met(50)
+    const before = laptop.rows.get('p1')!
+    phone.put('p1', { text: 'changed' })
+    phone.rows.set('p2', { row: gone(phone.rows.get('p2')!.row, phone.clock.stamp()), rev: ++phone.rev })
+    const two = laptop.rows.get('p2')!
+    await run(phone, laptop)
+    laptop.rows.set('p1', before)
+    laptop.rows.set('p2', two)
+    await run(phone, laptop)
+    expect(laptop.view()).toBe(phone.view())
+    expect(laptop.rows.get('p2')!.row.del).toBeDefined()
+  })
+  it('is all that is sent when two devices meet for the first time, but have the same from a third', async () => {
+    const [phone, laptop] = await met()
+    const tablet = new Device('tablet')
+    await run(tablet, laptop)
+    phone.put('extra', { text: 'only on the phone' })
+    const [p] = await run(phone, tablet)
+    expect(tablet.view()).toBe(phone.view())
+    expect(p.sent + p.received).toBeLessThan(60)
+  })
+  it('is nothing if one of them had nothing of its own the first time', async () => {
+    const [phone, laptop] = await met()
+    const [p] = await run(phone, laptop)
+    expect(p.sent + p.received).toBe(0)
+  })
+  it('is all that is sent after the first time was cut off', async () => {
+    const [phone, laptop] = [new Device('phone'), new Device('laptop')]
+    for (let i = 0; i < 2000; i++) phone.put(`p${i}`, { text: `${i}` })
+    const [x, y] = wire()
+    const take = laptop.apply.bind(laptop)
+    let n = 0
+    laptop.apply = async (rows, from) => {
+      if (++n === 4) throw new Error('full')
+      await take(rows, from)
+    }
+    const key = randomKey()
+    await Promise.allSettled([sync(x, phone, key, 'a', undefined, 3000), sync(y, laptop, key, 'b', undefined, 3000)])
+    expect(laptop.rows.size).toBe(1200)
+    laptop.apply = take
+    const [p] = await run(phone, laptop)
+    expect(laptop.view()).toBe(phone.view())
+    expect(p.sent).toBeLessThan(1000)
+  })
+  it('is found in any two sets, and nothing is sent if there is none', () => {
+    const clock = new Hlc('a')
+    const all = Array.from({ length: 300 }, (_, i) => write(undefined, 'note', `n${i}`, { text: `${i}` }, clock.stamp()))
+    expect(sumOf(all.toReversed())).toBe(sumOf(all))
+    expect(unlike(all, partsOf(all))).toEqual([])
+    for (let i = 0; i < 300; i += 37) {
+      const some = all.filter((_, k) => k !== i)
+      expect(sumOf(some)).not.toBe(sumOf(all))
+      expect(unlike(all, partsOf(some))).toContain(all[i])
+    }
+    expect(() => unlike(all, 'AAA')).toThrow('does not understand')
+  })
+})
+
+describe('a device with the version before', () => {
+  it('gets rows it can read, and no questions', async () => {
+    const [phone, laptop] = [new Device('phone'), new Device('laptop')]
+    for (let i = 0; i < 5; i++) phone.put(`p${i}`, { text: `${i}` })
+    laptop.put('l', { text: 'old' })
+    const said: string[] = []
+    const real = JSON.stringify
+    // Both greet as the old one did, so both have to speak as it did.
+    const spy = vi.spyOn(JSON, 'stringify').mockImplementation(((x: { t?: unknown; v?: number }, ...a: []) => {
+      if (typeof x?.t === 'string') {
+        said.push(x.t)
+        if (x.t === 'hello') x = { ...x, v: 1 }
+      }
+      return real(x, ...a)
+    }) as typeof JSON.stringify)
+    try {
+      await run(phone, laptop)
+    } finally {
+      spy.mockRestore()
+    }
+    expect(laptop.view()).toBe(phone.view())
+    expect(new Set(said)).toEqual(new Set(['hello', 'since', 'rows', 'rows-end', 'finished']))
   })
 })
 

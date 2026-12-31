@@ -50,6 +50,10 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 5. **Keep it**, or **Throw it away**. A newer backup later adds only what is new.
 6. If something is off, **Copy the report** has counts and shapes, but no notes, values, people or dates.
 
+## Take your data out
+
+**More → Your data → Everything (JSON)** is one file that any program can read, with recordings and pictures next to it. [docs/FORMAT.md](docs/FORMAT.md) says what is in it, and what becomes of Nomie's data.
+
 ## Publish
 
 Merge to `main` with **Settings → Pages → Source** set to **GitHub Actions**. The workflow does the rest.

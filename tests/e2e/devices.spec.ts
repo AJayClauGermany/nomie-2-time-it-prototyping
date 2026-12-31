@@ -126,6 +126,49 @@ test('over a relay: by itself, even when one is asleep, and the relay cannot rea
   }
 })
 
+test('over a relay: an entry that got lost on one side comes back', async ({ browser }) => {
+  const data = await mkdtemp(join(tmpdir(), 'time-it-'))
+  const relay = await start({ port: 0, data })
+  const url = `http://localhost:${relay.port}`
+  try {
+    const [a, b] = await Promise.all([device(browser, 'Laptop', url), device(browser, 'Phone', url)])
+    await note(a.page, 'Almost forgotten')
+    await open(a.page, 'more/devices')
+    await button(a.page, /^Over your own relay/).click()
+    await button(a.page, 'Use this relay').click()
+    await b.page.goto(await copied(a.page))
+    await button(b.page, 'Yes, connect').click()
+    await expect(a.page.getByText('Connected with Phone.')).toBeVisible()
+    await open(b.page)
+    await has(b.page, 'Almost forgotten')
+    await b.page.waitForTimeout(2500)
+
+    // Behind the back of the app, as if it had never been saved. The phone still believes that it has read everything.
+    await b.page.goto(`${url}/icon-192.png`)
+    const lost = await b.page.evaluate(() => new Promise<number>((ok) => {
+      const r = indexedDB.open('time-it')
+      r.onsuccess = () => {
+        let n = 0
+        const tx = r.result.transaction(['rows', 'packs'], 'readwrite')
+        const isIt = (x: { row: { f: { text?: string } } }) => x.row.f.text === 'Almost forgotten' && ++n > 0
+        const rows = tx.objectStore('rows')
+        rows.getAll().onsuccess = (e) => (e.target as IDBRequest).result.filter(isIt).forEach((x: { id: string }) => rows.delete(x.id))
+        const packs = tx.objectStore('packs')
+        packs.getAll().onsuccess = (e) => (e.target as IDBRequest).result.forEach((p: { rows: [] }) => packs.put({ ...p, rows: p.rows.filter((x) => !isIt(x)) }))
+        tx.oncomplete = () => (r.result.close(), ok(n))
+      }
+    }))
+    expect(lost).toBe(1)
+    await open(b.page)
+    await has(b.page, 'Almost forgotten')
+    expect([...a.errors, ...b.errors]).toEqual([])
+    await Promise.all([a.context.close(), b.context.close()])
+  } finally {
+    relay.stop()
+    await rm(data, { recursive: true })
+  }
+})
+
 test('capture only: the phone lets go of a picture once the laptop has it', async ({ browser }) => {
   const data = await mkdtemp(join(tmpdir(), 'time-it-'))
   const relay = await start({ port: 0, data })
