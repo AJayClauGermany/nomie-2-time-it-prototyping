@@ -113,6 +113,24 @@ A made-up year in Nomie, 6,304 logs:
 
 Syncing needs more because each field has the time it was last set, so that two devices can change the same note at once. In nearly every note all of those times are the same, and saying it once would take about 40 % off. That is not done yet: older versions would not understand it, and would drop what they receive without a word. Recordings and pictures only ever travel once, and only to a device that lacks them.
 
+## As a database, later
+
+JSON is the format. The same things also fit into SQLite without a change to any of them, which was tried with 6,765 notes and spans: everything went in, and came out again as it was. Nothing in the app does this yet.
+
+```sql
+CREATE TABLE notes (id TEXT PRIMARY KEY, at INTEGER NOT NULL, off INTEGER, text TEXT NOT NULL, span TEXT, mark TEXT, more TEXT,
+  lat REAL, lng REAL, acc REAL, place TEXT, "by" TEXT, said TEXT, written INTEGER, changed INTEGER);
+CREATE TABLE spans (id TEXT PRIMARY KEY, tag TEXT NOT NULL, start INTEGER NOT NULL, off INTEGER, "end" INTEGER, endOff INTEGER,
+  about, aim INTEGER, "by" TEXT, said TEXT, written INTEGER, changed INTEGER);
+CREATE TABLE media (id TEXT PRIMARY KEY, type TEXT NOT NULL, bytes INTEGER, seconds REAL, thumb TEXT, file TEXT, written INTEGER, changed INTEGER);
+CREATE TABLE attached (note TEXT NOT NULL, media TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY (note, position));
+CREATE TABLE things (kind TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id));
+```
+
+- `place` becomes four columns, and the list of `media` a table of its own. Everything about how things are shown stays JSON, in `things`
+- **Values are in the text**, so SQL can add up spans, but not `#mood(4)`. That takes one more table, `(note, tag, value, unit)`, filled by the parser of the app. It is worked out from the notes and can be thrown away, so the text stays what counts
+- It is no smaller to send: 860 kB instead of 988 kB as it is, but 215 kB instead of 133 kB compressed
+
 ## From Nomie
 
 It goes one way, from Nomie to here. Backups of Nomie 4, 5 and 6 and its CSV are read. Nothing has to be converted by hand.
