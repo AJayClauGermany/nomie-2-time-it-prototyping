@@ -1,6 +1,7 @@
-import type { Place } from './types'
+import type { Context, Noun, Place } from './types'
 import { offsetAt } from './time'
 import { arithmetic } from './formula'
+import { tokens, toTag } from './text'
 
 /**
  * Reads what Nomie writes, exactly as Nomie would read it. What it becomes here is decided in `migrate.ts`.
@@ -24,6 +25,9 @@ export interface Backup {
   tiles: string[]
   /** Timers that were running when it was made. */
   running: { tag: string; since: number }[]
+  /** What Nomie knows about people and places, for the cards behind an @, and about contexts. */
+  nouns: Omit<Noun, 'id'>[]
+  contexts: Omit<Context, 'id'>[]
   /** What could not be read, by reason. */
   bad: { empty: number; undated: number; broken: number; again: number }
   /** Things of Nomie that Time It has no place for. */
@@ -77,6 +81,7 @@ export function readNomie(input: string): Backup {
   }
   if (Array.isArray(data) && data.some(isLog)) return backup('', 'older', data, {})
   if (!isRecord(data)) throw new ImportError('This file is not a Nomie backup.')
+  if ('timeit' in data) throw new ImportError('This file is from Time It itself. Bring it in under More → Your data.')
   if (isRecord(data.files)) return fromFiles(text(data.version), data.files)
   if (isRecord(data.nomie)) {
     const version = text(data.nomie.number)
@@ -109,7 +114,7 @@ function fromFiles(version: string, files: Record<string, unknown>): Backup {
 }
 
 function backup(version: string, form: Backup['form'], raw: unknown[], data: Record<string, unknown>): Backup {
-  const out: Backup = { version, form, logs: [], trackers: new Map(), tiles: [], running: [], bad: { empty: 0, undated: 0, broken: 0, again: 0 }, other: [] }
+  const out: Backup = { version, form, logs: [], trackers: new Map(), tiles: [], running: [], nouns: [], contexts: [], bad: { empty: 0, undated: 0, broken: 0, again: 0 }, other: [] }
   for (const [key, t] of Object.entries(isRecord(data.trackers) ? data.trackers : {})) {
     if (!isRecord(t)) continue
     const tag = nameOf(`#${text(t.tag) || key}`)
@@ -163,12 +168,42 @@ function backup(version: string, form: Backup['form'], raw: unknown[], data: Rec
   const boards = Array.isArray(data.boards) ? data.boards.filter(isRecord) : []
   const tiles = boards.flatMap((b) => [b.elements, b.trackers].flatMap((l) => (Array.isArray(l) ? l.map(String) : [])))
   out.tiles = [...new Set(tiles.filter((t) => !/^[@+]/.test(t)).map((t) => nameOf(t.startsWith('#') ? t : `#${t}`)))].filter(Boolean)
-  for (const [what, x] of [['goals', data.goals], ['dashboards', data.dashboards], ['plugins', data.plugins], ['saved searches', data.searches], ['writing prompts', data['writing-prompts']], ['profiles of people', data.people]] as const) {
+  for (const [what, x] of [['goals', data.goals], ['dashboards', data.dashboards], ['plugins', data.plugins], ['saved searches', data.searches], ['writing prompts', data['writing-prompts']]] as const) {
     if (size(x)) out.other.push({ what, n: size(x) })
   }
-  const adding = [...out.trackers.values()].filter((t) => t.include).length
-  if (adding) out.other.push({ what: 'trackers that add text to each log', n: adding })
+  const list = (x: unknown) => (Array.isArray(x) ? x : isRecord(x) ? Object.values(x) : []).filter(isRecord)
+  const [people, contexts, places] = [list(data.people), list(data.context), list(data.locations)]
+  for (const p of people) {
+    const name = mentioned(text(p.username) || text(p.displayName))
+    const [label, about, emoji] = [text(p.displayName).trim(), text(p.notes).trim(), text(p.emoji)]
+    // Nomie has an entry for everybody who was ever mentioned. Without anything in it, it says nothing new.
+    if (name && (about || emoji || (label && mentioned(label) !== name))) out.nouns.push({ name, label: label || pretty(name), what: 'person', ...(emoji ? { emoji } : {}), ...(about ? { about } : {}) })
+  }
+  for (const p of places) {
+    const [lat, lng, label] = [num(p.lat), num(p.lng), text(p.name).trim()]
+    const name = mentioned(label)
+    if (name && lat !== undefined && lng !== undefined && !out.nouns.some((n) => n.name === name)) out.nouns.push({ name, label, what: 'place', place: { lat, lng, name: label } })
+  }
+  for (const c of contexts) {
+    const name = mentioned(text(c.tag))
+    const emoji = text(c.emoji)
+    if (name && !out.contexts.some((x) => x.name === name)) out.contexts.push({ name, label: text(c.label).replace(/^\+/, '').trim() || pretty(name), ...(emoji ? { emoji } : {}) })
+  }
+  const logs = raw.filter(isRecord)
+  for (const [what, n] of [
+    ['trackers that add text to each log', [...out.trackers.values()].filter((t) => t.include).length],
+    ['pictures of people', people.filter((p) => p.avatar).length],
+    ['contexts that last for days by themselves', contexts.filter((c) => (num(c.duration) ?? 1) > 1).length],
+    ['pinned logs', logs.filter((e) => e.pinned === true).length],
+    ['logs with a positivity score', logs.filter((e) => num(e.score)).length],
+  ] as const) if (n) out.other.push({ what, n })
   return out
+}
+/** A name as `migrate` writes it behind an @ or a +, so that a card and its mentions find each other. */
+function mentioned(name: string): string {
+  const own = nameOf(`@${name.replace(/^[@+]/, '')}`)
+  const t = tokens(`@${own}`)[0]
+  return t?.name === own && t.to === own.length + 1 ? own : toTag(own)
 }
 
 function moment(x: unknown): number | undefined {

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { arrive } from '../../src/core/arrive'
 import { Index } from '../../src/core/index'
 import { check, migrate, study, type Plan, type Role } from '../../src/core/migrate'
 import { ImportError, nomieTokens, readNomie } from '../../src/core/nomie'
@@ -74,7 +75,7 @@ it('reads the CSV with one line for each note', () => {
   expect(got.spans).toMatchObject([{ tag: 'sleep', end: 1740819600000, off: 60 }])
   expect(got.notes).toMatchObject([{ text: 'Slept well so "good"' }, { text: '#mood(4)', off: -300, place: { name: 'Berlin, Mitte' } }])
 })
-it.each([['', 'not a Nomie backup'], ['{}', 'not a Nomie backup'], ['{"version":"6', 'damaged'], ['{"nomie":{"number":"3.1"}}', 'Nomie 3.1'], ['date,mood\n2025-01-01,3', 'Backup Now'], ['{"type":"template","trackables":{}}', 'template']])('refuses %j and says why', (x, why) => {
+it.each([['', 'not a Nomie backup'], ['{}', 'not a Nomie backup'], ['{"version":"6', 'damaged'], ['{"nomie":{"number":"3.1"}}', 'Nomie 3.1'], ['date,mood\n2025-01-01,3', 'Backup Now'], ['{"type":"template","trackables":{}}', 'template'], ['{"timeit":1,"notes":[]}', 'Time It itself']])('refuses %j and says why', (x, why) => {
   expect(() => readNomie(x)).toThrow(ImportError)
   expect(() => readNomie(x)).toThrow(why)
 })
@@ -151,6 +152,35 @@ describe('surveys', () => {
     const got = bring(json, (p) => (p.cards[0].skipOnes = true))
     expect(got.text).toEqual(['#survey #energy(3)'])
     expect(got.checked.every((d) => d.ok)).toBe(true)
+  })
+})
+
+describe('what Nomie knows besides the logs', () => {
+  const at = day(0, '10:00')
+  const file = backup([{ at, note: 'Tea with @mary-jane at @home_office +exam_week', pinned: true, score: 2 }], {}, {
+    'people.json': { 'mary-jane': { username: 'mary-jane', displayName: 'Mary Jane', notes: 'Likes oolong', avatar: 'data:x' }, bob: { username: 'bob', displayName: 'Bob', notes: '' } },
+    'context.json': [{ tag: 'exam_week', label: 'Exam week', emoji: '📚', duration: 7 }],
+    'locations.json': [{ id: 'l1', name: 'Home Office', lat: 52.5, lng: 13.4 }],
+  })
+  const got = bring(file)
+  it('becomes cards, under the names the notes use', () => {
+    expect(got.nouns).toEqual([
+      { name: 'mary-jane', label: 'Mary Jane', what: 'person', about: 'Likes oolong' },
+      { name: 'home_office', label: 'Home Office', what: 'place', place: { lat: 52.5, lng: 13.4, name: 'Home Office' } },
+    ])
+    expect(got.contexts).toEqual([{ name: 'exam_week', label: 'Exam week', emoji: '📚' }])
+    expect([...got.ix.people.keys()]).toEqual(['mary-jane', 'home_office'])
+    expect([...got.ix.contexts.keys()]).toEqual(['exam_week'])
+  })
+  it('does not replace cards that are here already', () => {
+    const cards = (has: string[]) => arrive(got, { notes: [], spans: [], trackers: [], tiles: [], has: (kind, id) => has.includes(`${kind}:${id}`) }).write.filter((c) => c.kind === 'noun' || c.kind === 'context').map((c) => `${c.kind}:${c.id}`)
+    expect(cards([])).toEqual(['noun:mary-jane', 'noun:home_office', 'context:exam_week'])
+    expect(cards(['noun:mary-jane'])).toEqual(['noun:home_office', 'context:exam_week'])
+  })
+  it('is said if it has no place here', () => {
+    expect(got.s.backup.other).toEqual([
+      { what: 'pictures of people', n: 1 }, { what: 'contexts that last for days by themselves', n: 1 }, { what: 'pinned logs', n: 1 }, { what: 'logs with a positivity score', n: 1 },
+    ])
   })
 })
 

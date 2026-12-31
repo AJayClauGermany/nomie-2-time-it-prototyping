@@ -362,6 +362,9 @@ export interface Result {
   spans: Span[]
   trackers: Omit<Tracker, 'id'>[]
   tiles: string[]
+  /** What Nomie knew about people, places and contexts. */
+  nouns: Backup['nouns']
+  contexts: Backup['contexts']
   tallies: Tally[]
   /** Tags that have another name now. */
   renamed: [string, string][]
@@ -611,7 +614,7 @@ export function migrate(s: Study, plan: Plan): Result {
   ]
   const have = new Set(trackers.map((t) => t.tag))
   return {
-    notes, spans, trackers, tiles: [...new Set(shown)].filter((t) => have.has(t)), tallies: [...tallies.values()].sort((a, b) => b.nomie.n - a.nomie.n || b.here.n - a.here.n),
+    notes, spans, trackers, nouns: backup.nouns, contexts: backup.contexts, tiles: [...new Set(shown)].filter((t) => have.has(t)), tallies: [...tallies.values()].sort((a, b) => b.nomie.n - a.nomie.n || b.here.n - a.here.n),
     renamed: [...s.seen.keys()].filter((t) => name(t) !== t).map((t) => [t, name(t)]), lengths, became,
   }
 }

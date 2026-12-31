@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { erase } from '../platform/db'
-  import { exportCsv, exportMarkdown, importMarkdown } from '../platform/files'
+  import { exportCsv, exportMarkdown, exportPlain, importMarkdown, importPlain } from '../platform/files'
+  import { PlainError } from '../core/plain'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import { newId } from '../core/id'
@@ -24,6 +25,13 @@
   async function bringIn(files: FileList | null) {
     error = ''
     try {
+      const plain = [...(files ?? [])].filter((f) => /\.(json|zip)$/i.test(f.name))
+      for (const f of plain) {
+        const r = await importPlain(f)
+        const more = [r.media && `${r.media} ${r.media === 1 ? 'recording or picture' : 'recordings and pictures'}`, r.deleted && `${r.deleted} stay deleted, as they are here`, r.bad && `${r.bad} could not be read`].filter(Boolean)
+        say([r.rows ? `${r.rows} added or changed` : 'Nothing new in it', ...more].join('. '))
+      }
+      if (plain.length) return
       const list = await Promise.all([...(files ?? [])].map(async (f) => ({ name: f.name, text: await f.text() })))
       const md = list.filter((f) => /\.(md|markdown|txt)$/i.test(f.name))
       if (md.length) {
@@ -31,10 +39,14 @@
         await store.saved()
         say(`${r.text} added`, r.undo)
       }
-      else error = 'This is not Markdown.'
-    } catch {
-      error = 'This file could not be read.'
+      else error = 'This is neither a Time It file nor Markdown.'
+    } catch (e) {
+      error = e instanceof PlainError ? e.message : 'This file could not be read.'
     }
+  }
+  async function takeOut() {
+    const { missing } = await exportPlain()
+    if (missing) say(missing === 1 ? 'One recording or picture is only on another device, and not in it' : `${missing} recordings and pictures are only on another device, and not in it`)
   }
   let sure = $state('')
   async function wipe() {
@@ -56,13 +68,14 @@
 </section>
 <section class="card stack">
   <h2>Take it with you</h2>
-  <div class="row wrap"><button type="button" class="button" onclick={exportMarkdown}>Markdown, one part a day</button><button type="button" class="button" onclick={exportCsv}>Table (CSV)</button></div>
-  <p class="small dim">Both can be read without this app. Markdown can also be brought back in.</p>
+  <div class="row wrap"><button type="button" class="button main" onclick={takeOut}>Everything (JSON)</button><button type="button" class="button" onclick={exportMarkdown}>Markdown, one part a day</button><button type="button" class="button" onclick={exportCsv}>Table (CSV)</button></div>
+  <p class="small dim">All of them can be read without this app. JSON has everything, with recordings and pictures next to it in a zip, and can be brought back in. So can Markdown, to the minute and without places. None is encrypted: for that, use <a href="#/more/devices">Devices → As a file</a>.</p>
 </section>
 <section class="card stack">
   <h2>Bring something in</h2>
   <div class="row wrap">
     <a class="button" href="#/more/nomie">From Nomie</a>
+    <label class="button">Time It file<input class="sr" type="file" accept=".json,.zip,application/json,application/zip" onchange={(e) => (void bringIn(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
     <label class="button">Markdown<input class="sr" type="file" accept=".md,.markdown,.txt,text/markdown" multiple onchange={(e) => (void bringIn(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
   </div>
   {#if error}<p class="warn">{error}</p>{/if}
