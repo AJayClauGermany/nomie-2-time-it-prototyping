@@ -1,7 +1,7 @@
 <script lang="ts">
   import Among from '../charts/Among.svelte'
   import { isWhere } from '../core/contexts'
-  import { ago } from '../core/time'
+  import { ago, dateOf } from '../core/time'
   import { below, isUnder } from '../core/tree'
   import type { Noun } from '../core/types'
   import { here } from '../platform/place'
@@ -34,7 +34,7 @@
     if (place) editNoun(name, { place })
     else say('Could not find out where this is. See More → Permissions')
   }
-  const dayName = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  const dayName = (ms: number) => dateOf(ms)
 </script>
 
 <div class="stack">

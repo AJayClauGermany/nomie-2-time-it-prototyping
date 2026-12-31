@@ -103,6 +103,33 @@ Everything still lives in the text of the note, so none of this needed a new kin
 
 Not done: a database of food, recipes with a name of their own, and units inside formulas.
 
+## One value from others
+
+Give any one amount, and the rest is worked out. There is one small solver, `derive.ts`, for the simple cases and for nutrition facts.
+
+| Known                                                        | Follows                                            |
+| ------------------------------------------------------------ | -------------------------------------------------- |
+| `caffeine = grounds * 10`, and the grounds                   | The caffeine, as before                            |
+| The same, and the caffeine                                   | The grounds                                        |
+| `speed = distance / time`, and any two                       | The third                                          |
+| 1 serving = 3 cookies = 34 g = 160 kcal, and any one of them | All others, with fat, sugar, sodium and the rest   |
+
+- **A packet is a list of amounts that are all the same**, and is stored like that on the tracker: `same: [{ n: 3, unit: 'cookies' }, { n: 34, unit: 'g' }, { n: 160, unit: 'kcal', tag: 'calories' }]`. An entry with a tag also counts for that tracker. The note only has what was said, `#cookies(68g)`
+- **What was said wins.** `#cookies(3 #calories(150))` has 150 kcal, whatever the packet says, and the fat still follows. It is counted once. Before, a coffee with its caffeine written in it had it twice
+- **A meal that was given calories keeps them.** What is in a lunch of 800 kcal is not added to it
+- **“10 g” is never 10 g of the fat in it**, always of the thing itself. For the fat, write `#cookies(#fat(10g))`
+- **A tap is one of whatever is chosen**, a cookie or a serving. If the packet cannot say how much something was, nothing is made up
+- **Kinds share a packet** until one has its own: `#cookies.oreo` is like `#cookies`
+- **A label is read from its text**, American or European. Phones copy text out of a photo, so that already works from a picture. A scanner in the app would only have to hand over the text
+
+- **A packet that changes leaves the past alone.** Recipes change, and what was eaten from the old one does not. The old one is kept with the moment it changed, `sameWas: [{ until, same }]`, like units that were changed, and every note is read with the one of its time
+- **It asks, if there is anything to change.** “You logged this 3 times with what stood here before. Change that too?” No is the first answer. Yes is for a typo, and can still be given later, for each packet that was kept. What a tap counts is asked about in the same way
+- **Formulas do the same**, without a table of versions. There are only ever a few, so they stay with their tracker: a formula that was changed gets `until`, the new one gets `from`. A formula for whole days keeps the ones before it in `formulaWas`. An entry stores nothing about it, since its time says which one it goes by
+- An entry that goes by an earlier one says so when it is opened, and leads to what changed
+- The first packet something gets also counts for what was logged before, since nothing is lost by that
+
+Not done: reading the photo in the app, looking up a barcode, and choosing between packets of the same thing.
+
 ## What goes in the brackets
 
 Whatever people write should do. What it is taken for is shown while they write it, so the reading can be bold.

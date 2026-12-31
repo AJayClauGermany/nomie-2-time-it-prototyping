@@ -5,7 +5,7 @@
   import { clock as clockText, human } from '../core/time'
   import { lineOf } from '../core/tree'
   import { amount, neat, unitOf } from '../core/units'
-  import { giveOf, lengthOf, worth, yesNo } from '../core/worth'
+  import { asOf, giveOf, lengthOf, worth, yesNo } from '../core/worth'
   import { loosely } from '../core/about'
   import { COMMON, timeIn } from '../core/contexts'
   import { titleOf, whenWords } from '../state/contexts'
@@ -13,10 +13,10 @@
   import { store } from '../state/store.svelte'
   import { ui } from './ui.svelte'
   /** Without `links`, an address is only text: words from a model could otherwise carry something out with one tap. */
-  let { parts, links = true }: { parts: Inline[]; links?: boolean } = $props()
+  let { parts, links = true, at = Infinity }: { parts: Inline[]; links?: boolean; /** When it was written, since packets change. */ at?: number } = $props()
 
   const shown = (t: Token): { text: string; also?: string; odd?: boolean } => {
-    const tr = store.ix.def(t.name)
+    const tr = store.ix.def(t.name, at)
     const v = t.value
     // "Chips › Lays": each with the name it was given, if it was.
     const path = lineOf(t.name).toReversed().map((x) => store.byTag.get(x)?.label ?? (x.includes('.') ? store.tracker(x).label : tr ? store.tracker(x).label : x.replaceAll('_', ' '))).join(' › ')
@@ -47,7 +47,7 @@
     }
     const text = `${label} ${amount(v.n, v.unit ?? unit)}${word ? ` · ${word}` : ''}`
     if (!v.unit || !unit || unitOf(v.unit) === unitOf(unit)) return { text }
-    const n = worth(v, t.raw, { ...store.tracker(t.name), unit })
+    const n = worth(v, t.raw, { ...asOf(store.tracker(t.name), at), unit })
     return n === null ? { text, odd: true } : { text, also: n === v.n ? undefined : amount(neat(n), unit) }
   }
 </script>

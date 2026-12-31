@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { arithmetic, flat, insideOf, prose, toTag, token, tokens } from '../../src/core/text'
+import { arithmetic } from '../../src/core/formula'
+import { flat, insideOf, prose, toTag, token, tokens } from '../../src/core/text'
 import { HOUR, MIN } from '../../src/core/time'
 
 const read = (s: string) => tokens(s).map((t) => [t.type[0] + ':' + t.name, t.value] as const)

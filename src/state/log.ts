@@ -1,8 +1,10 @@
 import { flat, insideOf, readValue, tokens, type Token } from '../core/text'
 import { below, isUnder, lineOf } from '../core/tree'
 import type { Note, Tracker } from '../core/types'
-import { amount, convert, dimensionOf, neat, unitOf } from '../core/units'
-import { rulesOf, worth } from '../core/worth'
+import { loosely } from '../core/about'
+import { PACKETS } from '../core/index'
+import { amount, convert, counted, dimensionOf, neat, unitOf, waysOf } from '../core/units'
+import { rulesOf, unitFor, worth } from '../core/worth'
 import { clock } from './clock.svelte'
 import { store } from './store.svelte'
 
@@ -48,13 +50,31 @@ export function recipe(tag: string): { name: string; inside: string } | undefine
 /** Says what a typed amount comes to in the unit of the tracker, or why it does not. */
 export function meaning(text: string, t: Tracker): { text: string; ok: boolean } | undefined {
   const v = readValue(text)
-  if (v.kind !== 'number' || !v.unit || !t.unit || unitOf(v.unit) === unitOf(t.unit)) return
+  const unit = unitFor(t)
+  if (v.kind !== 'number' || !v.unit || !unit || unitOf(v.unit) === unitOf(unit)) return
   const n = worth(v, text, t)
-  if (n !== null && convert(v.n, v.unit, t.unit, rulesOf(t)) !== null) return { text: `= ${amount(neat(n), t.unit)}`, ok: true }
+  if (n !== null && convert(v.n, v.unit, unit, rulesOf(t)) !== null) return { text: `= ${counted(neat(n), unit)}`, ok: true }
+  if (!t.unit) return
   const [a, b] = [dimensionOf(v.unit), dimensionOf(t.unit)]
   if ([a, b].includes('mass') && [a, b].includes('volume')) return { text: `To turn ${v.unit} into ${t.unit}, say in the settings of ${t.label} how much a millilitre weighs`, ok: false }
   if (!a || !b) return { text: `Say in the settings of ${t.label} how much one ${unitOf(a ? t.unit : v.unit)} is`, ok: false }
   return { text: `${v.unit} cannot become ${t.unit}, so it will not be added up`, ok: false }
+}
+
+/** The same amount in every other way its packet knows, and whatever else follows from it: "2 servings", "320 kcal", "14 g fat". */
+export function rest(t: Token, at?: number): string[] {
+  const def = store.ix.def(t.name, at)
+  const facts = store.ix.follows(t, at)
+  const packets = facts.get(PACKETS)
+  const said = 'unit' in t.value && t.value.unit ? unitOf(t.value.unit) : undefined
+  const ways = packets ? waysOf(def?.same).filter((s) => !s.tag && unitOf(s.unit) !== said).map((s) => loosely((n) => counted(neat(n), s.unit), packets.value * s.n, packets.by && packets.by * s.n)) : []
+  const gives = [...facts].flatMap(([tag, f]) => {
+    if (f.said || tag === 'n' || tag === PACKETS) return []
+    const unit = store.ix.unit(tag)
+    const n = loosely((x) => amount(neat(x), unit), f.value, f.by)
+    return [dimensionOf(unit ?? '') === 'energy' ? n : `${n} ${store.tracker(tag).label.toLowerCase()}`]
+  })
+  return [...ways, ...gives]
 }
 
 /** How often each part was used with it, so that the usual ones come first. */

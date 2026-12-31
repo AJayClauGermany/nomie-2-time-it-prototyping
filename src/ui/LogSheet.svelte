@@ -1,18 +1,18 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { insideOf, readValue, token, tokens, toTag } from '../core/text'
-  import { arithmetic } from '../core/text'
   import { clock as clockText, minuteOf } from '../core/time'
   import { inline } from '../core/markdown'
-  import { isUnder, lineOf } from '../core/tree'
-  import { amount, isMeasure, neat } from '../core/units'
+  import { isUnder } from '../core/tree'
+  import { isMeasure } from '../core/units'
+  import { asOf } from '../core/worth'
   import Amount from '../inputs/Amount.svelte'
   import type { Answer } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answerOf, withUnit } from '../state/asks.svelte'
   import { slotsOf, split } from '../core/brackets'
   import { world } from '../state/reading'
-  import { follow, kindsOf, meaning, open, partsOf, recipe, usedWith } from '../state/log'
+  import { follow, kindsOf, meaning, open, partsOf, recipe, rest, usedWith } from '../state/log'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -30,12 +30,14 @@
   const read = (inside: string) => tokens(inside).filter((t) => t.type === 'tracker').map((t) => ({ tag: t.name, text: t.raw ?? '', inside: insideOf(inside, t) }))
 
   let name = $state(old?.name ?? top)
-  let value = $state<Answer>(old ? answerOf(old) : null)
+  let value = $state<Answer>(old ? answerOf(old, note?.at) : null)
   let parts = $state(old && note ? read(insideOf(note.text, old)) : [])
   let more = $state(untrack(() => log.more ?? note?.more))
   let other = $state('')
 
-  const t = $derived(store.tracker(name))
+  /** What was logged before a packet changed is still from the old one. */
+  const then = (tag: string) => asOf(store.tracker(tag), note?.at ?? Infinity)
+  const t = $derived(then(name))
   // One that was logged with a quick tap can still turn out to be the same as before. Not if others already go on with it.
   const before = note?.more ? store.get('note', note.more) : note && follow(note.id).length ? undefined : open(top, note)
   const last = recipe(top)
@@ -68,7 +70,7 @@
     const s = line.trim() ? split(line.trim(), t, world) : undefined
     odd = s?.left.length ? `“${s.left.join(' ')}” fits nowhere in it` : ''
     if (!s || s.left.length) return
-    if (s.own !== undefined) value = answerOf(tokens(token(name, s.own))[0])
+    if (s.own !== undefined) value = answerOf(tokens(token(name, s.own))[0], note?.at)
     const now = new Map(s.parts.map((p) => [p.tag, p.text]))
     parts = [...parts.map((p) => (now.has(p.tag) ? { ...p, text: now.get(p.tag)! } : p)), ...s.parts.filter((p) => !has(p.tag)).map((p) => ({ ...p, inside: '' }))]
   }
@@ -77,21 +79,16 @@
     const inside = [...parts.map((p) => {
       // A number alone gets its unit, so that it still means the same if the unit is changed one day.
       const v = readValue(p.text)
-      return token(p.tag, v.kind === 'number' ? (v.unit ? p.text : (withUnit(store.tracker(p.tag), v.n) as string | number)) : p.text, p.inside)
+      return token(p.tag, v.kind === 'number' ? (v.unit ? p.text : (withUnit(then(p.tag), v.n) as string | number)) : p.text, p.inside)
     }), kept].filter(Boolean).join(' ')
     if (t.type === 'text') return `${value ?? ''} ${token(name, null, inside)}`.trim()
     if (Array.isArray(value)) return value.map((v, i) => token(name, v, i ? '' : inside)).join(' ')
     return token(name, withUnit(t, value) as string | number | null, inside)
   })
-  /** What follows from what is in it, such as caffeine. */
+  /** What follows from all that, such as caffeine, or everything that stands on the packet. */
   const follows = $derived.by(() => {
-    const gives = lineOf(name).map((x) => store.byTag.get(x)?.gives).find(Boolean) ?? []
-    const [own] = tokens(text).filter((x) => x.name === name)
-    const amounts = own && store.ix.amounts(own)
-    return gives.flatMap((g) => {
-      const n = amounts ? arithmetic(g.formula, (x) => amounts.get(x) ?? null) : null
-      return n === null ? [] : [`about ${amount(neat(n), store.ix.unit(g.tag))} ${store.tracker(g.tag).label.toLowerCase()}`]
-    })
+    const own = tokens(text).find((x) => x.name === name)
+    return own && !more ? rest(own, note?.at) : []
   })
   const needs = $derived(!['tick', 'text'].includes(t.type) && !parts.length)
 
@@ -109,7 +106,7 @@
     <div class="stack tight" role="radiogroup" aria-label="A new one?">
       <button type="button" class="pick" role="radio" aria-checked={!more} onclick={() => (more = undefined)}><b>A new one</b></button>
       <button type="button" class="pick" role="radio" aria-checked={more === before.id} onclick={() => (more = before.id)}>
-        <b>The same as at {clockText(minuteOf(before.at, before.off), store.settings.hour12)}</b> <span class="small dim">Not counted again</span><br /><span class="small"><Parts parts={inline(before.text)} links={false} /></span>
+        <b>The same as at {clockText(minuteOf(before.at, before.off), store.settings.hour12)}</b> <span class="small dim">Not counted again</span><br /><span class="small"><Parts parts={inline(before.text)} at={before.at} links={false} /></span>
       </button>
     </div>
   {/if}
@@ -128,7 +125,7 @@
       {#if slots.length > 1}<input bind:value={line} oninput={fill} aria-label="All in one line" placeholder="All in one line: {example}" aria-invalid={!!odd} autocapitalize="off" autocomplete="off" />{#if odd}<p class="small warn" role="status">{odd}</p>{/if}{/if}
       <div class="row wrap">{#each offered as p (p)}<button type="button" class="chip" aria-pressed={has(p)} onclick={() => toggle(p)}>{store.tracker(p).emoji} {store.tracker(p).label}</button>{/each}</div>
       {#each parts as p (p.tag)}
-        {const x = $derived(store.tracker(p.tag))}
+        {const x = $derived(then(p.tag))}
         {const says = $derived(meaning(p.text, x))}
         <div class="part">
           <span class="grow cut">{x.emoji} {x.label}</span>
@@ -139,9 +136,9 @@
       {/each}
       <form class="row" onsubmit={addOther}><input class="grow" bind:value={other} list="things" placeholder="Something else" aria-label="Something else" maxlength="60" autocomplete="off" /><button class="button small" disabled={!other.trim()}>Add</button></form>
       <datalist id="things">{#each names as x (x.tag)}<option value={x.label}></option>{/each}</datalist>
-      {#if follows.length}<p class="small" role="status">{follows.join(', ')}</p>{/if}
     </section>
   {/if}
+  {#if follows.length}<p class="small" role="status">about {follows.join(', ')}</p>{/if}
 
   <div class="row spread">
     <button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tracker', tag: store.byTag.has(name) ? name : top })}><Icon name="gear" size={16} /> Settings</button>

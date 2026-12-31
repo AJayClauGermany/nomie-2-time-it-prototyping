@@ -1,3 +1,4 @@
+import { arithmetic } from './formula'
 import { parseLength, readLength } from './time'
 
 /**
@@ -230,50 +231,3 @@ export function token(tag: string, value?: number | string | null, inside = ''):
 }
 /** What is in the brackets of a token, as it was written. */
 export const insideOf = (text: string, t: Token) => (t.parts ?? []).map((p) => text.slice(p.from, p.to)).join(' ')
-
-/** + - * / and brackets, nothing else. Null when it is not arithmetic. */
-export function arithmetic(text: string, names: (name: string) => number | null = () => null): number | null {
-  const parts = text.match(/\d+(?:\.\d+)?|\.\d+|[\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{N}_]*)*|[-+*/()]|\S/gu)
-  if (!parts) return null
-  let i = 0
-  const fail = () => {
-    throw new SyntaxError('not arithmetic')
-  }
-  const one = (): number => {
-    const p = parts[i++]
-    if (p === undefined) return fail()
-    if (p === '-') return -one()
-    if (p === '(') {
-      const v = add()
-      return parts[i++] === ')' ? v : fail()
-    }
-    if (/^[\d.]/.test(p)) {
-      const n = Number(p)
-      // 8h and 30m are lengths, in hours.
-      if (parts[i] === 'h') i++
-      else if (parts[i] === 'm') {
-        i++
-        return n / 60
-      }
-      return n
-    }
-    if (/^[\p{L}_]/u.test(p)) return names(p) ?? fail()
-    return fail()
-  }
-  const times = (): number => {
-    let v = one()
-    while (parts[i] === '*' || parts[i] === '/') v = parts[i++] === '*' ? v * one() : v / one()
-    return v
-  }
-  const add = (): number => {
-    let v = times()
-    while (parts[i] === '+' || parts[i] === '-') v = parts[i++] === '+' ? v + times() : v - times()
-    return v
-  }
-  try {
-    const v = add()
-    return i === parts.length && Number.isFinite(v) ? v : null
-  } catch {
-    return null
-  }
-}

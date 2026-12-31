@@ -1,6 +1,6 @@
 <script lang="ts">
   import { cue } from './feedback.svelte'
-  import { amount, convert, dimensionOf, neat, unitOf } from '../core/units'
+  import { amount, convert, dimensionOf, neat, unitOf, waysOf } from '../core/units'
   import { rulesOf } from '../core/worth'
   import type { InputProps } from './shared'
   let { tracker, value, usual, set }: InputProps = $props()
@@ -19,7 +19,7 @@
     const d = dimensionOf(own)
     const near = d ? OTHERS[d] : []
     const pours = rulesOf(tracker).density ? (d === 'mass' ? ['ml'] : d === 'volume' ? ['g'] : []) : []
-    const all = [own, ...near, ...pours, ...(tracker.sizes ?? []).map((s) => s.name)].filter((u) => u && convert(1, u, own, rulesOf(tracker)) !== null)
+    const all = [own, ...near, ...pours, ...(tracker.sizes ?? []).map((s) => s.name), ...waysOf(tracker.same).map((s) => s.unit)].filter((u) => u && convert(1, u, own, rulesOf(tracker)) !== null)
     return all.filter((u, i) => all.findIndex((x) => unitOf(x) === unitOf(u)) === i)
   })
   function tell() {

@@ -1,4 +1,4 @@
-import type { Size } from './units'
+import type { Same, Size } from './units'
 
 /**
  * What Time It stores. Three ideas carry everything:
@@ -119,6 +119,12 @@ export type ZenPart = 'name' | 'laps' | 'length' | 'clock' | 'stop' | 'lap' | 'p
 export type TrackerType = 'timer' | 'tick' | 'value' | 'range' | 'choice' | 'yesno' | 'text' | 'form'
 export type Colour = 'blue' | 'orange' | 'aqua' | 'yellow' | 'magenta' | 'green' | 'violet' | 'red'
 
+export interface Give {
+  tag: string
+  formula: string
+  from?: number
+  until?: number
+}
 export interface Tracker {
   id: string
   tag: string
@@ -148,6 +154,8 @@ export interface Tracker {
   lane?: string
   /** Computed instead of asked for, for example `8h - sleep`. */
   formula?: string
+  /** The formulas before it, for the days up to a moment. */
+  formulaWas?: { until: number; formula?: string }[]
   /** Which direction the person considers good. Insights stay neutral without it. */
   good?: 'up' | 'down'
   /** Words people say for it, to recognise it in speech. */
@@ -164,8 +172,15 @@ export interface Tracker {
   parts?: string[]
   /** What is in its brackets counts only here, and not for the day's total of each part. */
   apart?: boolean
-  /** Worked out from what is in it, each time: caffeine from the grounds. */
-  gives?: { tag: string; formula: string }[]
+  /** Worked out from what is in it, each time: caffeine from the grounds. Also the other way round, see `derive.ts`. One that was changed stays, for what was logged until then. */
+  gives?: Give[]
+  /**
+   * What stands on its packet: 1 serving, 3 cookies, 34 g, 160 kcal and 7 g of fat are all the same amount of it. From
+   * any one of them follow the others. The first that is no measure is what a number alone counts, and a tap.
+   */
+  same?: Same[]
+  /** What stood on it before, up to a moment. Packets change, and what was eaten from the old one does not. In order. */
+  sameWas?: { until: number; same?: Same[] }[]
   /** For how long after it was logged one can go on with the same one, in milliseconds. */
   lasts?: number
   zen?: Zen

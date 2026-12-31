@@ -41,7 +41,7 @@
             <span class="grow"><span aria-hidden="true">{t.emoji}</span> <b>{t.label}</b> <span class="num">{loosely(human, l.active, giveOfSpan(s, l.active))}</span></span>
             <span class="num dim small">{s.end === undefined ? 'running' : clockText(minuteOf(s.end, s.endOff ?? s.off), h12)}</span>
           </button>
-          {#if l.laps.length}<p class="small laps">{#each l.laps as lap, i (lap.from)}{#if lap.note?.text}<span><span class="dim num">{i + 1}</span> <Parts parts={inline(lap.note.text)} /></span>{/if}{/each}</p>{/if}
+          {#if l.laps.length}<p class="small laps">{#each l.laps as lap, i (lap.from)}{#if lap.note?.text}<span><span class="dim num">{i + 1}</span> <Parts parts={inline(lap.note.text)} at={lap.note.at} /></span>{/if}{/each}</p>{/if}
           {#each notes.filter((n) => (n.text || n.media) && n.mark !== 'lap') as n (n.id)}<NoteLine note={n} />{/each}
         </div>
       {/if}

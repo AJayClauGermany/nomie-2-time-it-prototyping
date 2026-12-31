@@ -8,6 +8,7 @@ export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.ma
 export const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Minutes east of UTC at a moment, on this device. */
+export const dateOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 export const offsetAt = (ms: number) => -new Date(ms).getTimezoneOffset()
 
 /**

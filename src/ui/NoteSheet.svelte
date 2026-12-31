@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { settleContexts } from '../core/contexts'
-  import { clock as clockText, MIN, minuteOf, offsetAt } from '../core/time'
+  import { clock as clockText, dateOf, MIN, minuteOf, offsetAt } from '../core/time'
   import Media from '../now/Media.svelte'
   import { forget } from '../state/actions'
   import { tokens } from '../core/text'
@@ -22,6 +22,8 @@
   const near = $derived(note ? store.ix.spans.filter((s) => s.id === note.span || (s.start - 60 * MIN < note.at && (s.end ?? Infinity) + 60 * MIN > note.at)) : [])
   /** What the sheet for one thing can change better than a keyboard. Not while the text is being changed by hand. */
   const things = $derived(note && text === note.text ? tokens(note.text).filter((t, i, all) => t.type === 'tracker' && (t.parts || store.byTag.has(t.name) && asksMore(store.tracker(t.name)) || store.ix.def(t.name)?.lasts) && all.findIndex((x) => x.name === t.name) === i) : [])
+  /** What is read with an earlier packet or formula, so that nobody wonders why two of the same differ. */
+  const earlier = $derived(note ? [...new Set(tokens(note.text).filter((t) => t.type === 'tracker').map((t) => t.name))].flatMap((tag) => { const until = store.ix.until(tag, note.at); return until === undefined ? [] : [{ tag, until }] }) : [])
   function save() {
     if (!note) return
     const ms = new Date(at).getTime()
@@ -41,7 +43,7 @@
   <div class="stack">
     {#each note.media ?? [] as m (m)}<Media id={m} />{/each}
     <textarea rows="3" aria-label="Note" bind:value={text}></textarea>
-    {#if /[*_#>\[`-]/.test(text)}<div class="preview"><Md {text} /></div>{/if}
+    {#if /[*_#>\[`-]/.test(text)}<div class="preview"><Md {text} at={note?.at} /></div>{/if}
     {#each things as t (t.name)}
       {const x = $derived(store.tracker(t.name))}
       <div class="row wrap">
@@ -49,6 +51,7 @@
         {#if x.lasts && !note.more}<button type="button" class="button small" onclick={() => ui.show({ kind: 'log', tag: t.name, more: id })}><Icon name="plus" size={16} /> Had more of it</button>{/if}
       </div>
     {/each}
+    {#each earlier as e (e.tag)}<p class="small dim">{store.tracker(e.tag).label} is worked out here as it was until {dateOf(e.until)}. <button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tracker', tag: e.tag })}>See what changed</button></p>{/each}
     <label class="small dim">When<input type="datetime-local" bind:value={at} /></label>
     {#if near.length && !note.mark}
       <div class="row wrap" role="radiogroup" aria-label="Belongs to">

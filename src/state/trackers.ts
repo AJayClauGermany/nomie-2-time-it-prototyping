@@ -69,7 +69,7 @@ export function addPack(pack: Pack) {
       if (!old) store.put('tracker', t.tag, { ...t })
       else {
         // What someone has already set up stays as they left it. Only what it could not do before is added.
-        const more = Object.fromEntries((['parts', 'gives', 'lasts', 'sizes'] as const).filter((k) => t[k] && !old[k]).map((k) => [k, t[k]]))
+        const more = Object.fromEntries((['parts', 'gives', 'same', 'lasts', 'sizes'] as const).filter((k) => t[k] && !old[k]).map((k) => [k, t[k]]))
         if (old.type === t.type && Object.keys(more).length) store.put('tracker', t.tag, more)
       }
     }

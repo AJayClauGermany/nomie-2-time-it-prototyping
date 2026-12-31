@@ -50,10 +50,31 @@ export interface Size {
   n: number
   unit: string
 }
+/** One way to say how much of something there is. `tag` is what it counts for, if that is not the thing itself: `fat`. */
+export interface Same {
+  n: number
+  unit?: string
+  tag?: string
+}
 export interface Rules {
   /** Grams in a millilitre. */
   density?: number
   sizes?: Size[]
+  same?: Same[]
+}
+
+/** The ways to say how much of the thing itself there is. "10 g" are never 10 g of the fat in it, but "300 kcal" can only be one thing. */
+export const waysOf = (same: Same[] = []) => same.filter((s): s is Same & { unit: string } => !!s.unit && s.n > 0 && (!s.tag || dimensionOf(s.unit) === 'energy'))
+/** How many times what stands on the packet an amount is. Null if there is no way to tell. */
+export function share(n: number, unit: string, { same, ...rules }: Rules): number | null {
+  // What is printed on it comes before what things usually weigh.
+  for (const how of [{ sizes: rules.sizes }, rules]) {
+    for (const s of waysOf(same)) {
+      const k = convert(n, unit, s.unit, how)
+      if (k !== null) return k / s.n
+    }
+  }
+  return null
 }
 
 /** The same amount in another unit. Null if there is no way from one to the other. */
@@ -72,8 +93,12 @@ export function convert(n: number, from: string, to: string, rules: Rules = {}):
   // An ounce is a weight, but of something that is poured it means a fluid ounce.
   const x = WHERE.get(a === 'oz' && WHERE.get(b)?.d === 'volume' ? 'floz' : a)
   const y = WHERE.get(b === 'oz' && x?.d === 'volume' ? 'floz' : b)
+  if (x && y && x.d === y.d) return (n * x.n) / y.n
+  if (rules.same?.length) {
+    const [k, one] = [share(n, a, rules), share(1, b, rules)]
+    if (k !== null && one) return k / one
+  }
   if (!x || !y) return null
-  if (x.d === y.d) return (n * x.n) / y.n
   if (!rules.density) return null
   if (x.d === 'mass' && y.d === 'volume') return (n * x.n) / rules.density / y.n
   if (x.d === 'volume' && y.d === 'mass') return (n * x.n * rules.density) / y.n
@@ -88,4 +113,10 @@ export function amount(n: number, unit?: string): string {
   const v = String(Math.round(n * 100) / 100)
   if (!unit) return v
   return /^[$€£¥]$/.test(unit) ? unit + v : unit === '%' || unit === '×' ? v + unit : `${v} ${NAMES[unit] ?? unit}`
+}
+/** The same for what is counted, whichever way its unit was written: "1 cookie", "2 servings". */
+export function counted(n: number, unit: string): string {
+  if (isMeasure(unit) || !/^\p{L}+$/u.test(unit)) return amount(n, unit)
+  const one = unitOf(unit)
+  return amount(n, n === 1 ? one : one + (/(?:s|x|z|ch|sh)$/.test(one) ? 'es' : 's'))
 }

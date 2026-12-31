@@ -1,13 +1,19 @@
 <script lang="ts">
-  import { arithmetic, toTag } from '../core/text'
+  import { givesAt, regive, ungive } from '../core/derive'
+  import { arithmetic } from '../core/formula'
+  import { toTag } from '../core/text'
   import { HOUR, human, MIN, parseLength } from '../core/time'
-  import { parentOf } from '../core/tree'
-  import type { Tracker } from '../core/types'
-  import { amount, densityOf, dimensionOf, isMeasure, unitOf } from '../core/units'
+  import { lineOf, parentOf } from '../core/tree'
+  import type { Give, Tracker } from '../core/types'
+  import { amount, counted, densityOf, dimensionOf, isMeasure, neat, unitOf, waysOf } from '../core/units'
+  import { clock } from '../state/clock.svelte'
   import { kindsOf } from '../state/log'
   import { store } from '../state/store.svelte'
+  import { say } from '../state/toast.svelte'
   import { setUp } from '../state/trackers'
   import Icon from './Icon.svelte'
+  import Packet from './Packet.svelte'
+  import Past from './Past.svelte'
   import { ui } from './ui.svelte'
   /** The kinds something comes in, what it is made of, and how its units turn into each other. Folded until needed. */
   let { t }: { t: Tracker } = $props()
@@ -41,15 +47,29 @@
     const now = parts.includes(tag) ? parts.filter((x) => x !== tag) : [...parts, tag]
     edit({ parts: now.length ? now : undefined })
   }
-  const gives = $derived(t.gives ?? [])
+  const every = $derived(t.gives ?? [])
+  const gives = $derived(givesAt(every))
   const ok = (formula: string) => arithmetic(formula, (n) => (n === 'n' || store.ix.def(n) ? 1.5 : null)) !== null
   let to = $state('')
   let formula = $state('')
   function addGives(e: SubmitEvent) {
     e.preventDefault()
     if (!to || !ok(formula)) return
-    edit({ gives: [...gives, { tag: to, formula: formula.trim() }] })
+    edit({ gives: [...every, { tag: to, formula: formula.trim() }] })
     to = formula = ''
+  }
+  /** How often it was logged while a formula counted. Kinds with formulas of their own do not go by it. */
+  const logged = (g: Give) => new Set(store.ix.of(t.tag).filter((s) => s.note && s.at >= (g.from ?? -Infinity) && lineOf(s.full ?? s.tag).find((x) => store.byTag.get(x)?.gives) === t.tag).map((s) => s.note!.id)).size
+  /** Waits for an answer to whether what was logged changes too. Without a formula, it is to be removed. */
+  let waiting = $state.raw<{ g: Give; formula?: string }>()
+  const change = (g: Give, formula?: string) => {
+    waiting = { g, formula }
+    if (!logged(g)) answer(true)
+  }
+  function answer(old: boolean) {
+    const { g, formula } = waiting!
+    waiting = undefined
+    say('Changed', store.step(() => edit({ gives: regive(every, g, formula, clock.now(), old) })))
   }
   const lasts = (text: string) => (/^\s*[\d.]+\s*$/.test(text) ? Number(text) * HOUR : (parseLength(text) ?? 0))
 
@@ -90,6 +110,13 @@
   </div>
 </details>
 
+{#if ['tick', 'value'].includes(t.type)}
+  <details>
+    <summary><b>On the packet</b><span class="small dim">{waysOf(store.tracker(t.tag).same).map((s) => counted(neat(s.n), s.unit)).join(' = ') || 'Its nutrition facts. From the grams follow the calories, and the other way round'}</span></summary>
+    <div class="in"><Packet {t} /></div>
+  </details>
+{/if}
+
 {#if !['timer', 'form', 'text'].includes(t.type)}
   <details>
     <summary><b>Made of</b><span class="small dim">{parts.length ? parts.map((p) => store.tracker(p).label).join(', ') : 'Such as a sandwich: bread, tomato'}</span></summary>
@@ -101,12 +128,13 @@
         <label class="row small"><input type="checkbox" checked={t.apart ?? false} onchange={(e) => edit({ apart: e.currentTarget.checked || undefined })} /><span>Keep the parts out of their own totals<br /><span class="dim">Off: water in a {t.label.toLowerCase()} also counts as water</span></span></label>
       {/if}
       <h3>Worked out from it</h3>
-      {#each gives as g, i (i)}<div class="row spread"><span>{store.tracker(g.tag).label} = {g.formula}</span><button type="button" class="chip" aria-label="Remove" onclick={() => edit({ gives: gives.length > 1 ? gives.filter((_, j) => j !== i) : undefined })}><Icon name="x" size={14} /></button></div>{/each}
+      {#each gives as g, i (i)}<div class="row spread"><label class="row grow"><span>{store.tracker(g.tag).label} =</span><input class="grow" value={g.formula} aria-label="How {store.tracker(g.tag).label.toLowerCase()} is worked out" autocapitalize="off" autocomplete="off" oninput={(e) => e.currentTarget.setAttribute('aria-invalid', String(!ok(e.currentTarget.value)))} onchange={(e) => { const next = e.currentTarget.value.trim(); if (next !== g.formula && ok(next)) change(g, next) }} /></label><button type="button" class="chip" aria-label="Remove" onclick={() => change(g)}><Icon name="x" size={14} /></button></div>{/each}
+      <Past ask={waiting && `You logged this ${logged(waiting.g) === 1 ? 'once' : `${logged(waiting.g)} times`} with the formula before.`} {answer} kept={every.filter((g) => g.until !== undefined).map((g) => ({ until: g.until!, text: `${store.tracker(g.tag).label} = ${g.formula}`, drop: () => say('Changed', store.step(() => edit({ gives: ungive(every, g) }))) }))} />
       <form class="size gives" onsubmit={addGives}>
         <select bind:value={to} aria-label="What to work out"><option value="">Choose…</option>{#each others as o (o.tag)}<option value={o.tag}>{o.label}</option>{/each}</select><span>=</span>
         <input bind:value={formula} aria-label="How to work it out" placeholder={parts[0] ? `${parts[0]} * 10` : 'n * 80'} aria-invalid={!!formula && !ok(formula)} autocapitalize="off" autocomplete="off" /><button class="button small" disabled={!to || !ok(formula)}>Add</button>
       </form>
-      <p class="small dim">Use the names of the parts, or <code>n</code> for how many. An estimate, and marked as one.</p>
+      <p class="small dim">Use the names of the parts, or <code>n</code> for how many. It works the other way round too: from {gives[0] ? store.tracker(gives[0].tag).label.toLowerCase() : 'the caffeine'} to what it is worked out from.</p>
     </div>
   </details>
   <details>
