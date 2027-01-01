@@ -63,7 +63,7 @@
 
   agents.offer()
   // Going back on a phone. Chrome closes dialogs by itself then, Safari does not.
-  addEventListener('hashchange', () => ui.close())
+  addEventListener('hashchange', () => ui.moved())
   const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair, look: Look, back: Back, places: Places, search: Search, goals: Goals, dashboards: Dashboards, streaks: Streaks }
   /** Which of the five a screen belongs to, if it is none of them. */
   const under: Record<string, string> = { look: 'insights', goals: 'insights', dashboards: 'insights', streaks: 'insights', back: 'days', places: 'days', search: 'days', lab: 'more', pair: 'more' }

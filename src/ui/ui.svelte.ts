@@ -22,14 +22,21 @@ export type SheetState =
 
 class Ui {
   sheet = $state.raw<SheetState | null>(null)
+  /** Where the sheet was opened. */
+  #where = ''
   /** Text to put into the composer, from a link or a prompt. */
   draft = $state('')
   /** Which thing Now is scrolled to, after starting it elsewhere. */
   show(sheet: SheetState) {
+    this.#where = location.hash
     this.sheet = sheet
   }
   close() {
     this.sheet = null
+  }
+  /** The address is known at once, but that it changed is only heard a moment later. What was opened in between belongs here. */
+  moved() {
+    if (this.#where !== location.hash) this.close()
   }
 }
 export const ui = new Ui()
