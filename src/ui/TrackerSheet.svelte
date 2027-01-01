@@ -93,6 +93,7 @@
     </div>
     <Spark tag={t.tag} />
     {#if store.ix.of(t.tag).length || t.formula}<a class="button small quiet start" href="#/look/{encodeURIComponent(t.tag)}"><Icon name="insights" size={16} /> Look back on it</a>{/if}
+    {#if store.settings.goals && !['form', 'text'].includes(t.type)}<button type="button" class="button small quiet start" onclick={() => ui.show({ kind: 'goal', of: t.tag })}><Icon name="check" size={16} /> Set a goal</button>{/if}
 
     {#if !t.formula && !['timer', 'form', 'tick'].includes(t.type)}
       <section>

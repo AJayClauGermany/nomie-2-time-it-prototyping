@@ -12,6 +12,8 @@ export type SheetState =
   | { kind: 'said'; id: string }
   | { kind: 'tabs' }
   | { kind: 'library' }
+  | { kind: 'goal'; id?: string; of?: string }
+  | { kind: 'widget'; board: string; id?: string }
   | { kind: 'nudge'; id?: string; from?: Record<string, unknown> }
 
 class Ui {

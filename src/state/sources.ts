@@ -18,6 +18,8 @@ export const focused = () => store.trackers.some((t) => t.focus?.length)
 /** Everything there is something to see about. `words`: also what has no number. */
 export function sources(): { of: string; text: string; group: string }[] {
   const out = store.trackers.filter((t) => t.type !== 'form' && (t.formula || store.ix.of(t.tag).length)).map((t) => ({ of: t.tag, text: `${t.emoji} ${t.label}`, group: 'Trackers' }))
+  // What was only ever written counts as well.
+  for (const tag of store.ix.samples.keys()) if (!store.byTag.has(tag)) out.push({ of: tag, text: textOf(tag), group: 'Only written so far' })
   for (const n of nouns()) if (n.times) out.push({ of: `@${n.noun.name}`, text: textOf(`@${n.noun.name}`), group: 'People, places, things' })
   for (const c of contexts(false)) if (c.times) out.push({ of: `+${c.name}`, text: `${signOf(contextOf(c.name))} ${contextOf(c.name).label}`, group: 'What goes on' })
   if (scored()) out.push({ of: '=good', text: textOf('=good'), group: 'Worked out' })
@@ -25,3 +27,9 @@ export function sources(): { of: string; text: string; group: string }[] {
   return out
 }
 export type { Source }
+/** What a goal can be about: everything that can be counted, also before the first time. */
+export function targets(): { of: string; text: string; group: string }[] {
+  const known = sources().filter((s) => s.of !== '=good')
+  const more = store.trackers.filter((t) => !['form', 'text'].includes(t.type) && !known.some((s) => s.of === t.tag)).map((t) => ({ of: t.tag, text: `${t.emoji} ${t.label}`, group: 'Trackers' }))
+  return [...known, ...more].sort((a, b) => Number(b.group === 'Trackers') - Number(a.group === 'Trackers'))
+}

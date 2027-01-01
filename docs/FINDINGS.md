@@ -301,7 +301,7 @@ What the import changed in the app:
 - A filled-in card writes its own name into the note, as Nomie does, so it is known when it was filled in
 - Insights look at the last months before the latest entry, not before today
 
-People, locations and contexts become cards, if there is more in them than a name. Nothing here takes over goals, dashboards, saved searches, prompts and plugins of Nomie, pinned logs and scores, or trackers that add text of their own to each log. The import says so. [FORMAT.md](FORMAT.md) has it field by field. A timer that still runs in Nomie has to be stopped there first.
+People, locations and contexts become cards, if there is more in them than a name. Goals, dashboards, saved searches, prompts, pinned logs, scores and added text come along since each has a place here. Plugins do not, and the import says so. [FORMAT.md](FORMAT.md) has it field by field. A timer that still runs in Nomie has to be stopped there first.
 
 ## Alerts
 

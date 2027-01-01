@@ -5,6 +5,7 @@
   import { tooLong } from '../core/insights'
   import { clock as clockText, dayOf, daysBetween, human, HOUR, minuteOf, turnMinutes } from '../core/time'
   import type { Tile as TileRow } from '../core/types'
+  import { load, save } from '../platform/local'
   import { lab } from '../lab/experiments.svelte'
   import Composer from '../now/Composer.svelte'
   import Sorted from '../now/Sorted.svelte'
@@ -22,12 +23,18 @@
   import { isTime } from '../core/tabs'
   import { tabs } from '../state/tabs.svelte'
   import { token } from '../core/text'
+  import { goals } from '../state/goals'
+  import { awards } from '../core/streaks'
+  import GoalLine from '../ui/GoalLine.svelte'
   import Icon from '../ui/Icon.svelte'
   import ContextStrip from '../ui/ContextStrip.svelte'
   import Stream from '../ui/Stream.svelte'
   import { ui } from '../ui/ui.svelte'
 
   const today = $derived(store.today)
+  /** On this device only, since a phone has less room. */
+  let goalsShut = $state(load('goals-shut', false))
+  const shut = (v: boolean) => (save('goals-shut', v), (goalsShut = v))
   // A link can open a tab, such as a shortcut on a phone's home screen.
   $effect(() => {
     const id = route.query.get('board')
@@ -73,6 +80,7 @@
   const still = $derived(going().filter((e) => e.last === undefined && today >= askAfter(e, habit(e.name).length, contextOf(e.name).still)))
   const later = $derived(asks.waiting.filter((w) => w.mark === 'end' && !(lab.pick('stop') === 'inline' && tiles.some((t) => t.tag === w.tracker.tag))))
   const theme = $derived(store.all('theme').find((t) => t.from <= today && today <= t.until))
+  const earned = $derived(store.settings.streaks ? awards(store.ix).filter((a) => a.day === today) : [])
   const fresh = $derived(store.ix.spans.length === 0 && store.ix.notes.length === 0)
   const long = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
   /** At one in the morning, the calendar and the person disagree about what day it is. */
@@ -162,6 +170,15 @@
 
 <Sorted />
 
+{#if goals().length}
+  <details class="card goals" open={!goalsShut} ontoggle={(e) => shut(!e.currentTarget.open)}>
+    <summary><h2>Goals</h2></summary>
+    {#each goals() as g (g.id)}<GoalLine goal={g} short />{/each}
+    <a class="small" href="#/goals">How it went before</a>
+  </details>
+{/if}
+{#if earned.length && !fresh}<a class="card award" href="#/streaks">{#each earned as a (a.id)}<span>{a.emoji} <b>{a.name}</b></span>{/each}</a>{/if}
+
 {#if layout === 'focus' && focus}
   <TimerTile tracker={store.tracker(focus)} big />
   <div class="strip">
@@ -207,6 +224,20 @@
 <div class="dock"><Composer /></div>
 
 <style>
+  .goals summary {
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .goals h2 {
+    display: inline;
+  }
+  .award {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: inherit;
+    text-decoration: none;
+  }
   .top {
     min-height: 44px;
   }

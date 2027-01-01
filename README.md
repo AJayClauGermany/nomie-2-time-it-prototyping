@@ -31,6 +31,7 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | Now → **+** under the date | What is going on for days: `+travel(until friday)`, `+travel(to Niagara Falls, 5 days)`. It shows in charts, and what was different then. Tap it for its places and people, how places and people compare, and for what it puts away on Now |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
+| **If you want it**    | Goals, dashboards, streaks and awards. Off until someone switches them on          |
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |
 | **More → Alerts**     | What this device may tell you, how, and what works while it is locked              |
 | **More → Settings**   | Whether a new day begins after you sleep, at midnight or at another hour           |

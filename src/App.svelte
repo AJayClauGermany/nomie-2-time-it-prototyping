@@ -26,6 +26,8 @@
   import LogSheet from './ui/LogSheet.svelte'
   import NoteSheet from './ui/NoteSheet.svelte'
   import NounSheet from './ui/NounSheet.svelte'
+  import GoalSheet from './ui/GoalSheet.svelte'
+  import WidgetSheet from './ui/WidgetSheet.svelte'
   import NudgeSheet from './ui/NudgeSheet.svelte'
   import Ringing from './ui/Ringing.svelte'
   import SaidSheet from './ui/SaidSheet.svelte'
@@ -36,6 +38,9 @@
   import TrackerSheet from './ui/TrackerSheet.svelte'
   import { ui } from './ui/ui.svelte'
   import Days from './screens/Days.svelte'
+  import Dashboards from './screens/Dashboards.svelte'
+  import Goals from './screens/Goals.svelte'
+  import Streaks from './screens/Streaks.svelte'
   import Insights from './screens/Insights.svelte'
   import Lab from './screens/Lab.svelte'
   import Look from './screens/Look.svelte'
@@ -52,9 +57,9 @@
   agents.offer()
   // Going back on a phone. Chrome closes dialogs by itself then, Safari does not.
   addEventListener('hashchange', () => ui.close())
-  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair, look: Look, back: Back, places: Places, search: Search }
+  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair, look: Look, back: Back, places: Places, search: Search, goals: Goals, dashboards: Dashboards, streaks: Streaks }
   /** Which of the five a screen belongs to, if it is none of them. */
-  const under: Record<string, string> = { look: 'insights', back: 'days', places: 'days', search: 'days', lab: 'more', pair: 'more' }
+  const under: Record<string, string> = { look: 'insights', goals: 'insights', dashboards: 'insights', streaks: 'insights', back: 'days', places: 'days', search: 'days', lab: 'more', pair: 'more' }
   const tabs: [string, string, IconName][] = [['now', 'Now', 'now'], ['days', 'Days', 'days'], ['insights', 'Insights', 'insights'], ['theme', 'Theme', 'theme'], ['more', 'More', 'more']]
   const Screen = $derived(screens[route.screen] ?? Now)
   const title = $derived.by(() => {
@@ -70,6 +75,8 @@
     if (s.kind === 'log') return `${store.tracker(s.tag).emoji} ${store.tracker(s.tag).label}`
     if (s.kind === 'noun') return `@${s.name}`
     if (s.kind === 'context') return s.name ? titleOf(s.name) : 'What is going on'
+    if (s.kind === 'goal') return s.id ? 'Goal' : 'New goal'
+    if (s.kind === 'widget') return s.id ? 'On the dashboard' : 'Add to the dashboard'
     return { note: 'Note', library: 'Add', nudge: 'Something to try', tabs: 'Arrange', said: 'What you said' }[s.kind]
   })
   shared()
@@ -150,6 +157,8 @@
       {:else if s.kind === 'note'}<NoteSheet id={s.id} />
       {:else if s.kind === 'library'}<Library />
       {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
+      {:else if s.kind === 'goal'}<GoalSheet id={s.id} of={s.of} />
+      {:else if s.kind === 'widget'}<WidgetSheet board={s.board} id={s.id} />
       {:else if s.kind === 'log'}<LogSheet log={s} />
       {:else if s.kind === 'noun'}<NounSheet name={s.name} />
       {:else if s.kind === 'context'}{#if s.name}<ContextSheet name={s.name} />{:else}<Contexts />{/if}

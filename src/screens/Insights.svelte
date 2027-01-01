@@ -14,6 +14,7 @@
   import { lab } from '../lab/experiments.svelte'
   import { store } from '../state/store.svelte'
 
+  const also = $derived(([['dashboards', 'Dashboards'], ['goals', 'Goals'], ['streaks', 'Streaks and awards']] as const).filter(([id]) => store.settings[id]))
   // The heading is on screen before the work starts, so that a tap is answered at once, also on slow phones.
   let painted = $state(false)
   onMount(() => void requestAnimationFrame(() => setTimeout(() => (painted = true))))
@@ -41,6 +42,7 @@
 </script>
 
 <h1>Insights</h1>
+{#if also.length}<div class="scroll">{#each also as [id, name] (id)}<a class="chip" href="#/{id}">{name}</a>{/each}</div>{/if}
 {#if painted}
 {#if store.until}<p class="dim">Nothing new since {new Date(store.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, so this is about the months before that.</p>{/if}
 

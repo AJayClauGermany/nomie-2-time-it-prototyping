@@ -155,6 +155,6 @@ It goes one way, from Nomie to here. Backups of Nomie 4, 5 and 6 and its CSV are
 | Contexts | `contexts` |
 | `source` | `by: "nomie"` |
 
-Without a place here, and said with numbers before anything is brought in: goals, dashboards, saved searches, writing prompts, plugins, pinned logs, positivity scores, pictures of people, text that trackers add to each log, and contexts that last for days by themselves. The last ones only count for the day they were written on. `+vacation(10 days)` says the same here.
+Without a place here, and said with numbers before anything is brought in: plugins, awards, which are worked out again, and pictures that are only addresses.
 
 Nomie has no recordings or pictures in its logs, so there are none to bring.

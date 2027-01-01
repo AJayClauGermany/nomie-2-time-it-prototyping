@@ -12,6 +12,7 @@
   import Settings from '../more/Settings.svelte'
   import Sorting from '../more/Sorting.svelte'
   import Todos from '../more/Todos.svelte'
+  import { store } from '../state/store.svelte'
   import { route } from '../state/route.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   const parts: { id: string; name: string; about: string; icon: IconName; view: Component }[] = [
@@ -28,6 +29,8 @@
     { id: 'permissions', name: 'Permissions', about: 'Camera, microphone, location: what is allowed, and switches', icon: 'lock', view: Permissions },
     { id: 'settings', name: 'Settings', about: 'Clock, start of the day, places', icon: 'gear', view: Settings },
   ]
+  /** Each of these is only there for those who turned it on. */
+  const extra = $derived(([['goals', 'Goals', 'What you want to reach', 'check'], ['dashboards', 'Dashboards', 'Pages that you put together', 'insights'], ['streaks', 'Streaks and awards', 'Days in a row', 'lap']] as const).filter(([id]) => store.settings[id]))
   const part = $derived(parts.find((p) => p.id === route.parts[1]))
 </script>
 
@@ -37,6 +40,9 @@
   <View />
 {:else}
   <h1>More</h1>
+  {#each extra as [id, name, about, icon] (id)}
+    <a class="card row item" href="#/{id}"><Icon name={icon} size={24} /><span class="grow"><b>{name}</b><br /><span class="small dim">{about}</span></span><Icon name="right" size={18} /></a>
+  {/each}
   {#each parts as p (p.id)}
     <a class="card row item" href="#/more/{p.id}"><Icon name={p.icon} size={24} /><span class="grow"><b>{p.name}</b><br /><span class="small dim">{p.about}</span></span><Icon name="right" size={18} /></a>
   {/each}

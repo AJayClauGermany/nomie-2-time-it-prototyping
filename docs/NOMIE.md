@@ -4,7 +4,7 @@ Where this prototype does what Nomie does, where it goes further, where it does 
 
 **The rule for the next version:** someone who comes from Nomie finds everything Nomie could do, except [two things left out on purpose](#decided). Spans, contexts and the rest are added on top, and nobody has to use them to get what they had.
 
-**Where it stands:** not there yet. Logging, units, contexts, search by day, import and sync are as good as Nomie's or better. Goals, dashboards, the ways of looking back, and about a dozen options and settings are missing. [What to build](#what-to-build-to-be-a-superset) lists them in order.
+**Where it stands:** not there yet. Logging, units, contexts, search by day, import and sync are as good as Nomie's or better. So are the ways of looking back, and goals, dashboards and streaks for those who switch them on. Languages, a lock, templates and a few settings are missing. [What to build](#what-to-build-to-be-a-superset) lists them in order.
 
 | To find out | Read |
 | --- | --- |
@@ -101,9 +101,9 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | Moving averages, running totals, trends, log scale | **Same** | |
 | Map of where something was logged | **Same** | Offline, with streets once allowed |
 | Calendar of one tracker | **Further** | Darker for more |
-| Several dashboards, 12 widgets, time ranges | **Opt-in** | Insights chooses what to say. Nobody can arrange their own |
-| Goals: at least, at most or exactly so much a day | **Opt-in** | A theme for a season instead |
-| Streaks and awards | **Opt-in** | Never counts days in a row, or days missed |
+| Several dashboards, 12 widgets, time ranges | **Opt-in, same** | Also goals, and what a day was spent on |
+| Goals: at least, at most or exactly so much a day | **Opt-in, further** | Also by week and month, for how long something took, and for when it began or ended. Says at once how often it would have been reached before |
+| Streaks and awards | **Opt-in, further** | Days kept apart, such as being ill, do not end a row. Nothing is stored, so awards are the same after an import |
 
 Nomie's widgets are: value, latest note, bar chart, line chart, lowest and highest, map, todos, Mind/Body/Spirit, positivity, last used, text, and plugins.
 
@@ -243,9 +243,9 @@ First, because whoever moves over early cannot easily catch up: a later backup a
 
 ### 4. Opt-in
 
-- [ ] **4.1** Goals: at least, at most or exactly so much. Also by week and month, and for spans: “at least 7 hours of sleep”, “in bed before 23:00”
-- [ ] **4.2** Dashboards: several, with Nomie's widgets and ranges, where a span is as good a source as a number. Needs 2.7, 3.4, 3.6, 3.7 and 3.8 for all of the widgets
-- [ ] **4.3** Streaks and awards
+- [x] **4.1** Goals: at least, at most or exactly so much. Also by week and month, and for spans: “at least 7 hours of sleep”, “in bed before 23:00”
+- [x] **4.2** Dashboards: several, with Nomie's widgets and ranges, where a span is as good a source as a number. Needs 2.7, 3.4, 3.6, 3.7 and 3.8 for all of the widgets
+- [x] **4.3** Streaks and awards
 
 ### 5. Settings
 
@@ -275,15 +275,13 @@ In these the prototype disagrees with Nomie on purpose, so “a superset” and 
 
 ### Decided
 
-**Goals, streaks and awards, and dashboards come back, as opt-in.** The prototype has none of them.
+**Goals, streaks and awards, and dashboards come back, as opt-in,** and are built like that.
 
 | | The prototype's way, which stays | Nomie's way, to switch on |
 | --- | --- | --- |
 | Goals | A theme cannot be failed | A target for each day |
 | Streaks and awards | Days in a row are never counted | Counted and celebrated |
 | Dashboards | Insights chooses, and stays quiet when unsure | Everyone builds their own, on a screen of its own |
-
-How that could work is a suggestion, and not decided:
 
 - Each has its own switch. Off means it is nowhere to be seen, and nothing asks to switch it on
 - They only look at notes and spans that are there anyway. So switching one on covers the past too, and switching it off loses nothing

@@ -4,6 +4,7 @@
   import { permissions } from '../platform/permissions.svelte'
   import { canListen, mayStay, where } from '../platform/speech'
   import { store, type Settings } from '../state/store.svelte'
+  import Switch from '../ui/Switch.svelte'
   const s = $derived(store.settings)
   const list = hosts()
   function begin(v: string) {
@@ -31,6 +32,13 @@
 <section class="card">
   {@render toggle('places', 'Remember where', 'Adds the place to new notes, only to about 100 m. Never leaves in anything a plugin or assistant can read')}
   {@render toggle('listen', 'Turn speech into text', speech === 'none' ? 'This browser cannot. The microphone on your keyboard does the same' : speech === 'here' ? 'Happens on this device' : !s.listen && mayStay() ? 'Your browser can do this on the device if it has your language. Otherwise it may send the sound to its maker' : 'Your browser may send the sound to its maker to do this. The recording itself stays here', speech === 'none')}
+</section>
+<section class="card">
+  <h2>If you want it</h2>
+  <p class="small dim">Off, there is no trace of them anywhere. On, they show what is there already.</p>
+  <Switch name="Goals" about="At least seven hours of sleep, in bed before eleven" checked={s.goals} onchange={(v) => store.set('goals', v)} />
+  <Switch name="Dashboards" about="Pages of numbers and charts that you put together" checked={s.dashboards} onchange={(v) => store.set('dashboards', v)} />
+  <Switch name="Streaks and awards" about="Days in a row, and something for the hundredth hour" checked={s.streaks} onchange={(v) => store.set('streaks', v)} />
 </section>
 {#if list.length}
   <section class="card stack">
