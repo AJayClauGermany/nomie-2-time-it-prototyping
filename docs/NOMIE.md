@@ -248,9 +248,11 @@ In these the prototype disagrees with Nomie on purpose, so “a superset” and 
 | Streaks and awards | Days in a row are never counted | Counted and celebrated |
 | Dashboards | Insights chooses, and stays quiet when unsure | Everyone builds their own, on a screen of its own |
 
+How that could work is a suggestion, and not decided:
+
 - Each has its own switch. Off means it is nowhere to be seen, and nothing asks to switch it on
 - They only look at notes and spans that are there anyway. So switching one on covers the past too, and switching it off loses nothing
-- Suggested, not decided: they start switched on for someone whose Nomie backup uses them
+- They start switched off, except for someone whose Nomie backup uses them
 
 ### Still open
 
