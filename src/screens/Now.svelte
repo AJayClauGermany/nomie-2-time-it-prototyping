@@ -17,7 +17,8 @@
   import { clock } from '../state/clock.svelte'
   import { route, go } from '../state/route.svelte'
   import { store } from '../state/store.svelte'
-  import { editGroup } from '../state/trackers'
+  import { editGroup, isName, signFor, tilesOf } from '../state/trackers'
+  import NameTile from '../now/NameTile.svelte'
   import { isTime } from '../core/tabs'
   import { tabs } from '../state/tabs.svelte'
   import { token } from '../core/text'
@@ -40,16 +41,17 @@
   const timely = (hours: typeof board.hours) => !!hours && isTime({ hours }, minuteOf(clock.minute), new Date(clock.minute).getDay())
   const layout = $derived(lab.pick('board'))
   const tiles = $derived.by(() => {
-    const have = new Set(board.tiles.map((t) => t.tag))
+    const list = tilesOf(board)
+    const have = new Set(list.map((t) => t.tag))
     // Something that runs is always in sight, even if it was started elsewhere.
     const extra: TileRow[] = [...new Set(store.running.map((s) => s.tag))].filter((t) => !have.has(t)).map((tag) => ({ tag, size: 2 }))
-    return [...extra, ...board.tiles].filter((t) => (store.byTag.has(t.tag) && !tabs.hidden.has(t.tag)) || store.running.some((s) => s.tag === t.tag))
+    return [...extra, ...list].filter((t) => ((store.byTag.has(t.tag) || isName(t.tag)) && !tabs.hidden.has(t.tag)) || store.running.some((s) => s.tag === t.tag))
   })
   /** Makes room while something goes on, such as work on holiday. */
   const away = $derived(board.tiles.filter((t) => store.byTag.has(t.tag) && tabs.hidden.has(t.tag) && !tiles.includes(t)))
   let showAway = $state(false)
   const groups = $derived([...new Set(tiles.map((t) => t.group).filter((g) => g !== undefined))])
-  const isTimer = (tag: string) => store.tracker(tag).type === 'timer'
+  const isTimer = (tag: string) => !isName(tag) && store.tracker(tag).type === 'timer'
 
   /** For the layout with one big timer: what runs, or what usually starts around now. */
   const focus = $derived.by(() => {
@@ -88,7 +90,7 @@
 </header>
 
 {#snippet one(t: TileRow, small = false)}
-  {#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} {small} />{/if}
+  {#if isName(t.tag)}<NameTile tag={t.tag} size={t.size} row={layout === 'list'} {small} />{:else if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} {small} />{/if}
 {/snippet}
 
 {#if !fresh}<ContextStrip />{/if}
@@ -164,7 +166,7 @@
   <TimerTile tracker={store.tracker(focus)} big />
   <div class="strip">
     {#each tiles.filter((t) => t.tag !== focus) as t (t.tag)}
-      <div class={{ timer: isTimer(t.tag) }}>{#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} />{:else}<Tile tracker={store.tracker(t.tag)} />{/if}</div>
+      <div class={{ timer: !isName(t.tag) && isTimer(t.tag) }}>{#if isName(t.tag)}<NameTile tag={t.tag} />{:else if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} />{:else}<Tile tracker={store.tracker(t.tag)} />{/if}</div>
     {/each}
     <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /><span><b>Add something to track</b><br /><span class="small dim">A stopwatch, a countdown, mood, coffee, …</span></span></button>
   </div>
@@ -175,7 +177,7 @@
       {const look = $derived(board.groups?.[g])}
       {const list = $derived(tiles.filter((t) => t.group === g))}
       <section class="group" aria-label={g}>
-        <button type="button" class="head row" aria-expanded={!look?.closed} onclick={() => editGroup(g, { closed: !look?.closed || undefined }, board.id)}><h2 class="cut">{g}</h2><Icon name={look?.closed ? 'right' : 'down'} size={18} />{#if look?.closed}<span class="small dim cut">{list.map((t) => store.tracker(t.tag).emoji).join(' ')}</span>{/if}</button>
+        <button type="button" class="head row" aria-expanded={!look?.closed} onclick={() => editGroup(g, { closed: !look?.closed || undefined }, board.id)}><h2 class="cut">{g}</h2><Icon name={look?.closed ? 'right' : 'down'} size={18} />{#if look?.closed}<span class="small dim cut">{list.map((t) => signFor(t.tag).emoji).join(' ')}</span>{/if}</button>
         <!-- What runs stays in sight. -->
         {const seen = $derived(look?.closed ? list.filter((t) => store.running.some((s) => s.tag === t.tag)) : list)}
         {#if seen.length}<div class={['board', layout, { small: look?.small && layout !== 'list' }]}>{#each seen as t (t.tag)}{@render one(t, look?.small)}{/each}</div>{/if}

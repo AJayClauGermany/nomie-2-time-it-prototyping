@@ -12,7 +12,7 @@
   import { answerOf, withUnit } from '../state/asks.svelte'
   import { slotsOf, split } from '../core/brackets'
   import { world } from '../state/reading'
-  import { follow, kindsOf, meaning, open, partsOf, recipe, rest, usedWith } from '../state/log'
+  import { follow, kindsOf, withAdds, meaning, open, partsOf, recipe, rest, usedWith } from '../state/log'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -30,7 +30,7 @@
   const read = (inside: string) => tokens(inside).filter((t) => t.type === 'tracker').map((t) => ({ tag: t.name, text: t.raw ?? '', inside: insideOf(inside, t) }))
 
   let name = $state(old?.name ?? top)
-  let value = $state<Answer>(old ? answerOf(old, note?.at) : null)
+  let value = $state<Answer>(old ? answerOf(old, note?.at) : (store.tracker(top).preset ?? null))
   let parts = $state(old && note ? read(insideOf(note.text, old)) : [])
   let more = $state(untrack(() => log.more ?? note?.more))
   let other = $state('')
@@ -96,7 +96,7 @@
     if (note && old) {
       const undo = store.step(() => store.put('note', note.id, { text: note.text.slice(0, old.from) + text + note.text.slice(old.to), more }))
       say('Changed', undo)
-    } else write(text, more ? { more } : {})
+    } else write(more ? text : withAdds(text), more ? { more } : {})
     ui.close()
   }
 </script>

@@ -7,7 +7,7 @@ import { newId } from '../core/id'
 import { labelOf, takesAfter } from '../core/tree'
 import { RESTED, SLEEP } from '../core/library'
 import { alive, gone, Hlc, latest, madeOf, merge, stampMs, write, type Row } from '../core/rows'
-import type { Board, Kind, Rows, Setting, Tracker } from '../core/types'
+import type { Board, Kind, Prompt, Rows, Setting, Tracker } from '../core/types'
 import * as db from '../platform/db'
 import { load, save } from '../platform/local'
 import { trying } from '../platform/space'
@@ -35,6 +35,18 @@ export const settingDefaults = {
   listen: false,
   agents: false,
   onboarded: false,
+  /** The first day of a week, as JavaScript counts them. */
+  weekStart: 1 as 0 | 1 | 6,
+  units: 'metric' as 'metric' | 'imperial',
+  /** How large everything is, in percent. */
+  size: 100,
+  opens: 'now' as string,
+  /** Each of these is off until someone wants it, and then shows what is there already. */
+  goals: false,
+  dashboards: false,
+  streaks: false,
+  prompts: [] as Prompt[],
+  searches: [] as string[],
   colours: 'auto' as 'auto' | 'light' | 'dark',
 }
 export type Settings = typeof settingDefaults

@@ -8,12 +8,15 @@
   import type { Exact } from '../inputs/shared'
   import { contextOf, editContext, going, titleOf } from '../state/contexts'
   import { store } from '../state/store.svelte'
-  import { changeUnit, place, removeTracker } from '../state/trackers'
+  import { changeUnit, duplicate, place, removeTracker } from '../state/trackers'
   import { setUp } from '../state/trackers'
   import { asksMore } from '../state/log'
   import Formula from './Formula.svelte'
   import Icon from './Icon.svelte'
   import MadeOf from './MadeOf.svelte'
+  import Logging from './Logging.svelte'
+  import Picture from './Picture.svelte'
+  import Worth from './Worth.svelte'
   import ScaleWords from './ScaleWords.svelte'
   import Spark from './Spark.svelte'
   import { ui } from './ui.svelte'
@@ -82,7 +85,7 @@
 {:else if t}
   <div class="stack" style:--c="var(--{t.colour})">
     <div class="row">
-      <input class="emoji" aria-label="Emoji" value={t.emoji} maxlength="8" onchange={(e) => edit({ emoji: e.currentTarget.value || '•' })} />
+      <Picture emoji={t.emoji} picture={t.picture} set={(f) => edit('emoji' in f ? { emoji: f.emoji ?? '•' } : f)} />
       <input class="grow" aria-label="Name" value={t.label} maxlength="40" onchange={(e) => e.currentTarget.value.trim() && edit({ label: e.currentTarget.value.trim() })} />
     </div>
     <div class="row colours" role="radiogroup" aria-label="Colour">
@@ -125,7 +128,7 @@
       </label>
     {/if}
     {#if t.type === 'choice'}
-      <label class="small dim">Choices, one a line<textarea rows="3" value={(t.picks ?? []).join('\n')} onchange={(e) => edit({ picks: [...new Set(e.currentTarget.value.split('\n').map((x) => x.replace(/[()]/g, '').trim()).filter(Boolean))] })}></textarea></label>
+      <label class="small dim">Choices, one a line. With a colon at its end, a line is a heading. <code>#run</code> or <code>@sam</code> is logged itself<textarea rows="3" value={(t.picks ?? []).join('\n')} onchange={(e) => edit({ picks: [...new Set(e.currentTarget.value.split('\n').map((x) => x.replace(/[()]/g, '').trim()).filter(Boolean))] })}></textarea></label>
       <label class="row"><input type="checkbox" checked={t.many ?? false} onchange={(e) => edit({ many: e.currentTarget.checked || undefined })} /> Several can be chosen at once</label>
     {/if}
 
@@ -183,10 +186,12 @@
         <span class="row">{#each [['up', 'more'], ['down', 'less'], [undefined, 'neither']] as const as [g, n] (n)}<button type="button" class="chip" aria-pressed={t.good === g} onclick={() => edit({ good: g })}>{n}</button>{/each}</span>
       </div>
     {/if}
+    <Logging {t} />
+    <Worth {t} />
     {#if !t.formula}<MadeOf {t} />{/if}
     <section>
       <div class="row spread"><h3>On Now</h3><button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tabs' })}>Arrange…</button></div>
-      {#each store.boards as b (b.id)}
+      {#each store.boards.filter((b) => !b.all) as b (b.id)}
         {const size = $derived(b.tiles.find((x) => x.tag === t.tag)?.size ?? 0)}
         {#if store.boards.length > 1}<span class="small dim">{b.name}</span>{/if}
         <div class={['sizes', { timer: t.type === 'timer' }]} role="radiogroup" aria-label={store.boards.length > 1 ? `On ${b.name}` : 'On Now'}>
@@ -204,8 +209,9 @@
     {#each new Set(going().map((e) => e.name)) as name (name)}
       <label class="row"><input type="checkbox" checked={contextOf(name).hides?.includes(t.tag) ?? false} onchange={() => { const now = contextOf(name).hides ?? []; const next = toggle(now, t.tag); editContext(name, { hides: next.length ? next : undefined }) }} /> Put away while this goes on: {titleOf(name)}</label>
     {/each}
-    <div class="row spread">
+    <div class="row spread wrap">
       <button type="button" class="button small danger" onclick={() => (ui.close(), removeTracker(t))}><Icon name="trash" size={16} /> Remove</button>
+      <button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tracker', tag: duplicate(t) })}>Make another like it</button>
       <span class="small dim">Written as <code>#{t.tag}</code></span>
     </div>
   </div>
@@ -217,11 +223,6 @@
 {/if}
 
 <style>
-  .emoji {
-    width: 58px !important;
-    text-align: center;
-    padding: 0 !important;
-  }
   .colours {
     justify-content: space-between;
   }

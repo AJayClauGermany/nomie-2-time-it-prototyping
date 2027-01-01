@@ -56,19 +56,19 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | --- | --- | --- |
 | Tap a tracker to log it | **Further** | Every tap can be undone |
 | Tally, value, range, pick list, timer, combo | **Further** | Also yes/no and words, 17 controls to choose from, and words along a scale |
-| Pick lists that contain `#`, `@` or `+` | **Missing** | Only plain words. The import drops the others |
+| Pick lists that contain `#`, `@` or `+` | **Same** | Chosen ones count as themselves too. Headings as well |
 | Free text with `#`, `@`, `+` and completion | **Further** | Also Markdown, voice and pictures, and text that is sorted into entries afterwards |
 | Sum or mean for a day | **Further** | Also last, highest, lowest, and how far a meter rose |
 | About 60 units, as labels | **Further** | Units are converted: `#water(12oz)` counts in ml. Anything else works as a name |
-| A default value | **Partly** | Offers the usual one or the last one. None can be set |
-| Save on Tap | **Partly** | Ticks save at once, others ask. It cannot be chosen per tracker |
-| Also Include: adds text to each log | **Missing** | |
-| Ignore zeros when averaging | **Missing** | |
+| A default value | **Further** | Where none is set, the usual or the last one is offered |
+| Save on Tap | **Same** | Holding the tile still asks |
+| Also Include: adds text to each log | **Further** | Also for stopwatches, with how long it took |
+| Ignore zeros when averaging | **Same** | |
 | Arithmetic: `#pages(10+5)` | **Same** | |
 | Log for another time | **Same** | And keeps when it was really written down |
-| Where it was logged, map picker, favourite places | **Partly** | Can remember where, and places have cards. No map, and no choosing another place while logging |
-| Todos with `[ ]` anywhere | **Partly** | Only as list items: `- [ ] call mum` |
-| Pin a log to the top of its day | **Missing** | |
+| Where it was logged, map picker, favourite places | **Further** | Any place with a card can be chosen. The map works without the internet and shows no streets until someone allows OpenStreetMap |
+| Todos with `[ ]` anywhere | **Same** | All of them under More → To do |
+| Pin a log to the top of its day | **Same** | |
 | Positivity score, by rule or by hand | **Missing** | |
 | Mind, Body and Spirit per tracker | **Missing** | |
 | Writing prompts, own ones, by time of day | **Partly** | One fixed question a day, under Theme |
@@ -78,15 +78,15 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | Nomie | Here | What is different |
 | --- | --- | --- |
 | Name, emoji, colour, scale with labels | **Same** | Eight colours instead of any |
-| A picture instead of an emoji | **Missing** | For trackers, people and contexts |
-| Duplicate a tracker, share it as a file | **Missing** | |
+| A picture instead of an emoji | **Same** | |
+| Duplicate a tracker, share it as a file | **Partly** | No sharing yet |
 | Tabs, sorted by hand | **Further** | Also groups, sizes, and tabs that open at their time of day |
-| People and contexts on a tab | **Missing** | They have their own lists under More |
-| Tabs for all trackers, people or contexts | **Missing** | |
+| People and contexts on a tab | **Same** | A context that goes on says which day it is |
+| Tabs for all trackers, people or contexts | **Same** | |
 | A tracker library | **Partly** | 10 ready-made sets. Single ones are made by hand |
 | Templates with trackers, tabs, dashboards and goals, also from a link | **Missing** | |
 | People with notes and when they were last mentioned | **Further** | Also places and things, and how they compare |
-| Contexts with a length in days | **Further** | See [Contexts](#contexts-that-last). But a card cannot hold a usual length |
+| Contexts with a length in days | **Further** | See [Contexts](#contexts-that-last) |
 | Several timers at once, with a list | **Further** | See [Spans](#spans) |
 
 ### Looking back
@@ -209,26 +209,26 @@ Every row above that says **Partly**, **Missing** or **Opt-in** is in here once,
 
 First, because whoever moves over early cannot easily catch up: a later backup adds what is new, and does not go back to what is already there.
 
-- [ ] **1.1** Keep the original backup next to what it became, so a later version can pick up what had no place yet
-- [ ] **1.2** Name everything that is left out. Today nothing is said about: which tab a tracker was on, people and contexts on tabs, pick list entries with `#`, `@` or `+`, templates, awards and own units. Of trackers: picture, default value, Save on Tap, Ignore zeros, focus and scoring rules
-- [ ] **1.3** Bring in tabs as tabs. All trackers end up on the first one today
+- [x] **1.1** Keep the original backup next to what it became, so a later version can pick up what had no place yet
+- [x] **1.2** Name everything that is left out. That is now only plugins, awards (worked out again), layouts of tables, and pictures that are not in the backup
+- [x] **1.3** Bring in tabs as tabs
 - [ ] **1.4** Go back to the kept original whenever something below gets a place. Each of those is only done when the import fills it: goals, dashboards, templates, awards, saved searches, prompts, pinned notes, scores, pictures, added text, own units, and the length of contexts
 
 ### 2. Logging and trackers
 
-- [ ] **2.1** A default value
-- [ ] **2.2** Save on Tap, for each tracker
-- [ ] **2.3** Also Include: text added to each log, with its value
-- [ ] **2.4** Ignore zeros when averaging
-- [ ] **2.5** `#`, `@` and `+` in pick lists
-- [ ] **2.6** Pinned notes, at the top of their day
-- [ ] **2.7** Todos with `[ ]` anywhere in a note, and all of them in one list
-- [ ] **2.8** People and contexts as tiles
-- [ ] **2.9** Tabs for all trackers, all people and all contexts
-- [ ] **2.10** A usual length on the card of a context
-- [ ] **2.11** Duplicate a tracker
-- [ ] **2.12** Pictures for trackers, people and contexts
-- [ ] **2.13** Choose another place while logging, from a map or from known ones
+- [x] **2.1** A default value
+- [x] **2.2** Save on Tap, for each tracker
+- [x] **2.3** Also Include: text added to each log, with its value
+- [x] **2.4** Ignore zeros when averaging
+- [x] **2.5** `#`, `@` and `+` in pick lists
+- [x] **2.6** Pinned notes, at the top of their day
+- [x] **2.7** Todos with `[ ]` anywhere in a note, and all of them in one list
+- [x] **2.8** People and contexts as tiles
+- [x] **2.9** Tabs for all trackers, all people and all contexts
+- [x] **2.10** A usual length on the card of a context
+- [x] **2.11** Duplicate a tracker
+- [x] **2.12** Pictures for trackers, people and contexts
+- [x] **2.13** Choose another place while logging, from a map or from known ones
 
 ### 3. Looking back
 

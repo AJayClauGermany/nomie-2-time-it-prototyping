@@ -24,7 +24,11 @@
 
   const trackers = $derived(tags.map((t) => store.tracker(t)))
   // Fixed while the form is open, so the marker does not move when saving something else.
-  const usual = untrack(() => Object.fromEntries(tags.map((t) => [t, latest ? store.ix.last(t)?.value : store.ix.usual(t)])))
+  const usual = untrack(() => Object.fromEntries(tags.map((t) => [t, latest ? store.ix.last(t)?.value : startOf(t)])))
+  function startOf(tag: string): number | undefined {
+    const { preset } = store.tracker(tag)
+    return typeof preset === 'number' ? preset : store.ix.usual(tag)
+  }
   let step = $state(0)
   let gap = $state<string | null>(null)
   const OneTap = ['chips', 'faces', 'scale', 'yesno', 'select']

@@ -123,10 +123,12 @@ export function understood(token: string, nouns: Named[]): { what: string; when:
   return { what: `${signOf(c)} ${c.label}${some('place', c.name.startsWith('travel') ? ' to ' : ' in ')}${some('person', nouns.some((n) => n.what === 'place') || isWhere(c.name) ? ' with ' : ': ')}`, when }
 }
 
+/** How long it goes on without saying more. */
+export const usualDays = (name: string) => daysText(contextOf(name).days ?? 1)
 /** What can be said about how long with one tap. */
 export function lengths(name: string): { name: string; raw: string }[] {
   const on = goingOf(name)
-  const usual = habit(name).length
+  const usual = contextOf(name).days ?? habit(name).length
   const some = [...new Set([...(usual && usual > 1 ? [usual] : []), 3, 7])].slice(0, 3).map((n) => ({ name: n === usual ? `${daysText(n)}, as usual` : daysText(n), raw: daysText(n) }))
   return on ? [{ name: 'It is over', raw: 'end' }, { name: 'Still going on', raw: '' }, { name: 'Until tomorrow', raw: 'until tomorrow' }] : [{ name: 'Today', raw: '' }, { name: 'Until I say it is over', raw: 'start' }, ...some]
 }

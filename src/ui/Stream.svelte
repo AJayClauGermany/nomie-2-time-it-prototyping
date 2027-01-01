@@ -16,14 +16,16 @@
   const items = $derived.by(() => {
     const { spans, notes: all } = store.ix.on(day)
     const inside = new Set(spans.map((s) => s.id))
-    const notes = all.filter((n) => !(n.span && inside.has(n.span)))
+    const notes = all.filter((n) => !(n.span && inside.has(n.span)) && !n.pinned)
     return ([...spans.map((span) => ({ at: span.start, id: span.id, span })), ...notes.map((note) => ({ at: note.at, id: note.id, note }))] as Item[]).sort((a, b) => a.at - b.at)
   })
+  const pinned = $derived(store.ix.on(day).notes.filter((n) => n.pinned))
   /** The first thing after midnight, if the day went on for that long. */
   const past = $derived(items.find((x) => dayOf(x.at, (x.span ?? x.note)!.off, 0) > day)?.id)
   const h12 = $derived(store.settings.hour12)
 </script>
 
+{#if pinned.length}<div class="pinned" role="group" aria-label="At the top">{#each pinned as n (n.id)}<NoteLine note={n} />{/each}</div>{/if}
 <ol>
   {#each items as x (x.id)}
     <li>
@@ -42,16 +44,22 @@
             <span class="num dim small">{s.end === undefined ? 'running' : clockText(minuteOf(s.end, s.endOff ?? s.off), h12)}</span>
           </button>
           {#if l.laps.length}<p class="small laps">{#each l.laps as lap, i (lap.from)}{#if lap.note?.text}<span><span class="dim num">{i + 1}</span> <Parts parts={inline(lap.note.text)} at={lap.note.at} /></span>{/if}{/each}</p>{/if}
-          {#each notes.filter((n) => (n.text || n.media) && n.mark !== 'lap') as n (n.id)}<NoteLine note={n} />{/each}
+          {#each notes.filter((n) => (n.text || n.media) && n.mark !== 'lap' && !n.pinned) as n (n.id)}<NoteLine note={n} />{/each}
         </div>
       {/if}
     </li>
   {:else}
-    <li class="dim">Nothing here.</li>
+    {#if !pinned.length}<li class="dim">Nothing here.</li>{/if}
   {/each}
 </ol>
 
 <style>
+  .pinned {
+    padding: 4px 10px;
+    margin: 0 -10px 8px;
+    border-radius: 10px;
+    background: var(--sunk);
+  }
   ol {
     display: grid;
     gap: 6px;

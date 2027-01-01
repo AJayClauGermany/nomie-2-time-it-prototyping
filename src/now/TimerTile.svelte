@@ -14,6 +14,7 @@
   import { go } from '../state/route.svelte'
   import { store } from '../state/store.svelte'
   import Icon from '../ui/Icon.svelte'
+  import Sign from '../ui/Sign.svelte'
   import { ui } from '../ui/ui.svelte'
   import Face from './Face.svelte'
 
@@ -74,7 +75,7 @@
   {#if flash}{#key flash}<i class="flash"></i>{/key}{/if}
   <header class="row">
     <button type="button" class="title grow row" onclick={() => (span ? ui.show({ kind: 'span', id: span.id }) : ui.show({ kind: 'tracker', tag: tracker.tag }))} aria-label="{tracker.label}, details">
-      <span class="emoji" aria-hidden="true">{tracker.emoji}</span>
+      <span class="emoji"><Sign of={tracker} size="1.2em" /></span>
       <span class="grow">
         <b class="cut">{tracker.label}</b>
         {#if span}<small class="dim num">since {clockText(minuteOf(span.start, span.off), store.settings.hour12)}</small>

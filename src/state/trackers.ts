@@ -2,6 +2,8 @@ import { newId } from '../core/id'
 import type { Pack } from '../core/library'
 import { heir } from '../core/tree'
 import type { Board, Group, Tile, Tracker } from '../core/types'
+import { contextOf, contexts, signOf } from './contexts'
+import { faceOf, nounOf, nouns } from './nouns'
 import { convert, unitOf } from '../core/units'
 import { rulesOf } from '../core/worth'
 import { clock } from './clock.svelte'
@@ -11,6 +13,28 @@ import { say } from './toast.svelte'
 
 /** A tab of Now. Without an id, the one that is open. */
 export const board = (id = tabs.current.id): Board => store.get('board', id) ?? tabs.current
+
+/** Whether a tile is someone or something that goes on, and no tracker. */
+export const isName = (tag: string) => /^[@+]/.test(tag)
+/** What a tile is called, whatever it stands for. */
+export function signFor(tag: string): { emoji: string; label: string; picture?: string } {
+  const name = tag.slice(1)
+  if (tag[0] === '@') return { ...nounOf(name), emoji: faceOf(nounOf(name)) }
+  if (tag[0] === '+') return { ...contextOf(name), emoji: signOf(contextOf(name)) }
+  return store.tracker(tag)
+}
+/** What is on a tab. Some fill themselves. */
+export function tilesOf(b: Board): Tile[] {
+  if (b.all === 'trackers') return store.trackers.map((t) => ({ tag: t.tag, size: t.type === 'timer' ? 2 : 1 }))
+  if (b.all === 'people') return nouns().map((n) => ({ tag: `@${n.noun.name}`, size: 1 }))
+  if (b.all === 'contexts') return contexts().map((c) => ({ tag: `+${c.name}`, size: 1 }))
+  return b.tiles
+}
+export function addAll(all: NonNullable<Board['all']>) {
+  const id = newId()
+  store.put('board', id, { name: { trackers: 'All', people: 'People', contexts: 'Going on' }[all], order: Math.max(0, ...store.boards.map((b) => b.order)) + 1, tiles: [], all })
+  tabs.pick(id)
+}
 
 export function place(tag: string, size: 0 | 1 | 2, id = tabs.current.id) {
   const b = board(id)
@@ -84,6 +108,23 @@ export function addPack(pack: Pack) {
 export function setUp(tag: string, f: Partial<Tracker> = {}) {
   const { id: _, ...t } = heir(store.tracker(tag), tag)
   store.put('tracker', tag, { ...t, ...f })
+}
+
+/** The same again under another name, beside it on the tab. What was logged stays with the first. */
+export function duplicate(t: Tracker): string {
+  const base = `${t.tag.replace(/_\d+$/, '')}`
+  let n = 2
+  while (store.byTag.has(`${base}_${n}`)) n++
+  const tag = `${base}_${n}`
+  const { id: _i, words: _w, was: _u, sameWas: _s, formulaWas: _f, ...rest } = t
+  const undo = store.step(() => {
+    store.put('tracker', tag, { ...rest, tag, label: `${t.label} ${n}` })
+    const b = board()
+    const at = b.tiles.findIndex((x) => x.tag === t.tag)
+    if (at >= 0) store.put('board', b.id, { tiles: b.tiles.toSpliced(at + 1, 0, { ...b.tiles[at], tag }) })
+  })
+  say(`${t.label} ${n} is set up like ${t.label}`, undo)
+  return tag
 }
 
 /** Numbers without a unit keep meaning what they meant, if the new unit measures the same thing. */

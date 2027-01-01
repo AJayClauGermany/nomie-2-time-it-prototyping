@@ -2,18 +2,19 @@
   import { untrack } from 'svelte'
   import { wayOf } from '../core/adding'
   import { show, showDay } from '../core/insights'
-  import { token } from '../core/text'
-  import { ago } from '../core/time'
+    import { ago } from '../core/time'
   import type { Tracker } from '../core/types'
   import { amount } from '../core/units'
   import { cue } from '../inputs/feedback.svelte'
   import { longPress } from '../inputs/gestures'
+  import { pickText } from '../inputs/picks'
   import { controlFor } from '../inputs/registry'
   import type { Exact } from '../inputs/shared'
   import { write } from '../state/actions'
   import { answer } from '../state/asks.svelte'
-  import { asksMore, open } from '../state/log'
+  import { asksMore, atOnce, open, withAdds } from '../state/log'
   import { store } from '../state/store.svelte'
+  import Sign from '../ui/Sign.svelte'
   import { ui } from '../ui/ui.svelte'
 
   /** Everything that is not a stopwatch. Double width puts the control itself on the board. */
@@ -31,18 +32,18 @@
       return s ? `${show(store.ix, tracker.tag, s.value)}, ${ago(s.at, store.ix.now)}` : ''
     }
     if (!samples.length) return ''
-    if (tracker.type === 'choice') return samples.at(-1)!.word ?? ''
+    if (tracker.type === 'choice') return samples.at(-1)!.word?.split(' ').length === 1 ? pickText(samples.at(-1)!.word!) : (samples.at(-1)!.word ?? '')
     if (tracker.type === 'yesno') return samples.at(-1)!.value ? 'Yes' : 'No'
     if (tracker.type === 'tick') return `${amount(samples.reduce((a, s) => a + s.value, 0))} today`
     if (way === 'rise' && !store.ix.daily(tracker.tag).has(today)) return `from ${show(store.ix, tracker.tag, samples.at(-1)!.value)}`
     return showDay(store.ix, tracker.tag, today) ?? show(store.ix, tracker.tag, samples.at(-1)!.value)
   })
   const computed = $derived(tracker.formula ? showDay(store.ix, tracker.tag, today) : undefined)
-  const embedded = $derived(size === 2 && !row && !small && !asksMore(tracker) && !['form', 'text', 'tick'].includes(tracker.type) && !tracker.formula)
+  const embedded = $derived(size === 2 && !row && !small && !asksMore(tracker) && !['form', 'text', 'tick'].includes(tracker.type) && !tracker.formula && !tracker.tap)
 
   let value = $state<Exact>(null)
   let timer: ReturnType<typeof setTimeout> | undefined
-  const usual = untrack(() => store.ix.usual(tracker.tag))
+  const usual = untrack(() => (typeof tracker.preset === 'number' ? tracker.preset : store.ix.usual(tracker.tag)))
   /** On the board there is no save button: a value that has settled is kept, and can be undone. */
   function settle(v: Exact) {
     value = v
@@ -54,17 +55,20 @@
     }, 1400)
   }
   function more() {
-    if (tracker.formula || ['form', 'text'].includes(tracker.type)) return tap()
+    if (tracker.formula || ['form', 'text'].includes(tracker.type)) return ask()
     ui.show({ kind: 'log', tag: tracker.tag })
   }
   const hold = () => (cue('press'), more())
   function tap() {
-    if (tracker.formula) ui.show({ kind: 'tracker', tag: tracker.tag })
-    else if (tracker.type === 'tick') {
+    if (tracker.type === 'tick' || (tracker.tap && !tracker.formula && tracker.type !== 'form')) {
       // Logged at once, whatever could be said about it. Holding, or the message that follows, leads to the rest.
-      write(token(tracker.tag), asksMore(tracker) ? { details: (note) => ui.show({ kind: 'log', tag: tracker.tag, note }) } : {})
+      write(withAdds(atOnce(tracker)), asksMore(tracker) ? { details: (note) => ui.show({ kind: 'log', tag: tracker.tag, note }) } : {})
       cue('up')
-    } else if (asksMore(tracker)) more()
+    } else ask()
+  }
+  function ask() {
+    if (tracker.formula) ui.show({ kind: 'tracker', tag: tracker.tag })
+    else if (asksMore(tracker)) ui.show({ kind: 'log', tag: tracker.tag })
     else ui.show({ kind: 'ask', tags: tracker.type === 'form' ? (tracker.items ?? []) : [tracker.tag], title: tracker.label, ...(tracker.type === 'form' ? { card: tracker.tag } : {}) })
   }
 </script>
@@ -73,7 +77,7 @@
   {const View = $derived(controlFor(tracker).view)}
   <article class={['tile', 'wide', { settling: value !== null }]} style:--c="var(--{tracker.colour})">
     <button type="button" class="row spread title" {@attach longPress(hold)} onclick={() => ui.show({ kind: 'tracker', tag: tracker.tag })}>
-      <span class="cut"><span aria-hidden="true">{tracker.emoji}</span> <b>{tracker.label}</b></span><span class="num dim small">{now}</span>
+      <span class="cut"><Sign of={tracker} /> <b>{tracker.label}</b></span><span class="num dim small">{now}</span>
     </button>
     <View {tracker} {value} {usual} set={settle} />
     <i class="wait"></i>
@@ -83,7 +87,7 @@
   {const going = $derived(open(tracker.tag))}
   <div class={['tile', { wide: size === 2 && !small, row, small: small && !row }]} style:--c="var(--{tracker.colour})">
     <button type="button" class="main" {@attach longPress(hold)} onclick={tap}>
-      <span class="emoji" aria-hidden="true">{tracker.emoji}</span>
+      <span class="emoji"><Sign of={tracker} size="1.2em" /></span>
       <b class="cut">{tracker.label}</b>
       <small class="dim num cut">{computed ?? (now || ' ')}{#if going && !small}{' '}· still going{/if}</small>
     </button>

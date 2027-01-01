@@ -11,6 +11,7 @@
   import Plugins from '../more/Plugins.svelte'
   import Settings from '../more/Settings.svelte'
   import Sorting from '../more/Sorting.svelte'
+  import Todos from '../more/Todos.svelte'
   import { route } from '../state/route.svelte'
   import Icon, { type IconName } from '../ui/Icon.svelte'
   const parts: { id: string; name: string; about: string; icon: IconName; view: Component }[] = [
@@ -19,6 +20,7 @@
     { id: 'sorting', name: 'Just talk', about: 'Speak freely, and it is sorted on this device', icon: 'mic', view: Sorting },
     { id: 'nouns', name: 'People, places, things', about: 'A card for each @ in your notes', icon: 'people', view: Nouns },
     { id: 'contexts', name: 'What is going on', about: 'Travelling, ill, exams: days that belong together', icon: 'days', view: Contexts },
+    { id: 'todos', name: 'To do', about: 'Every [ ] in your notes, in one list', icon: 'check', view: Todos },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
     { id: 'nomie', name: 'From Nomie', about: 'Bring your years with you, and try it first', icon: 'clock', view: Nomie },
     { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },

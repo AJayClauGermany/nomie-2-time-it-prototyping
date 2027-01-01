@@ -2,8 +2,11 @@
   import { clock as clockText, medianMinute } from '../core/time'
   import type { Board, Tile } from '../core/types'
   import { store } from '../state/store.svelte'
-  import { addTab, board, editGroup, place, putInGroup, removeTab, renameGroup, shiftTab, shiftTile } from '../state/trackers'
+  import { addTab, board, editGroup, isName, place, signFor, putInGroup, removeTab, renameGroup, shiftTab, shiftTile } from '../state/trackers'
   import { tabs } from '../state/tabs.svelte'
+  import { contextOf, contexts, signOf } from '../state/contexts'
+  import { faceOf, nouns } from '../state/nouns'
+  import EveryTab from './EveryTab.svelte'
   import Icon from './Icon.svelte'
 
   /** Everything about where things stand on Now: tabs, groups, sizes, order. Seen at once, so that it needs no learning. */
@@ -21,8 +24,9 @@
 
   const names = $derived([...new Set(b.tiles.map((t) => t.group).filter((g) => g !== undefined))])
   const parts = $derived<(string | undefined)[]>([undefined, ...names])
-  const inPart = (g: string | undefined) => b.tiles.filter((t) => t.group === g && store.byTag.has(t.tag))
+  const inPart = (g: string | undefined) => b.tiles.filter((t) => t.group === g && (store.byTag.has(t.tag) || isName(t.tag)))
   const absent = $derived(store.trackers.filter((t) => !b.tiles.some((x) => x.tag === t.tag)))
+  const others = $derived([...nouns().map(({ noun: n }) => ({ tag: `@${n.name}`, text: `${faceOf(n)} ${n.label}` })), ...contexts().map(({ name }) => ({ tag: `+${name}`, text: `${signOf(contextOf(name))} ${contextOf(name).label}` }))].filter((n) => !b.tiles.some((t) => t.tag === n.tag)))
   let naming = $state('')
   let name = $state('')
 
@@ -51,6 +55,7 @@
       <div class="row wrap" role="radiogroup" aria-label="Tab">{#each store.boards as x (x.id)}<button type="button" class="chip" role="radio" aria-checked={x.id === b.id} onclick={() => tabs.pick(x.id)}>{x.name}</button>{/each}</div>
     {:else}<p class="small dim">One page is enough for most. With more, the morning can have its own, and the gym too.</p>{/if}
     <form class="row" onsubmit={add}><input class="grow" bind:value={fresh} placeholder={several ? 'Another tab' : 'Morning'} aria-label="New tab" maxlength="24" /><button class="button small" disabled={!fresh.trim()}>Add tab</button></form>
+    <EveryTab />
   </section>
 
   {#if several}
@@ -76,6 +81,8 @@
     </section>
   {/if}
 
+  {#if b.all}<p class="dim small">This tab fills itself: {b.all === 'trackers' ? 'everything you track' : b.all === 'people' ? 'everyone and everything with an @' : 'everything that can go on'} is on it.</p>
+  {:else}
   {#each parts as g (g ?? '')}
     {const list = $derived(inPart(g))}
     {#if list.length || g === undefined}
@@ -86,7 +93,7 @@
             <label class="row small"><input type="checkbox" checked={b.groups?.[g]?.small ?? false} onchange={(e) => editGroup(g, { small: e.currentTarget.checked || undefined }, b.id)} /> Small tiles</label></div>
         {/if}
         {#each list as t, i (t.tag)}
-          {const x = $derived(store.tracker(t.tag))}
+          {const x = $derived(signFor(t.tag))}
           <div class="tile">
             <span class="grow cut">{x.emoji} {x.label}</span>
             <button type="button" class="chip" aria-label="Move {x.label} up" disabled={i === 0} onclick={() => shiftTile(t.tag, -1, b.id)}><Icon name="up" size={16} /></button>
@@ -94,7 +101,7 @@
             <button type="button" class="chip" aria-label="Take {x.label} off this page" onclick={() => place(t.tag, 0, b.id)}><Icon name="x" size={16} /></button>
             <div class="how">
               <select aria-label="Group of {x.label}" value={t.group ?? ''} onchange={(e) => { const to = e.currentTarget.value; move(t, to); if (to === '+') e.currentTarget.value = t.group ?? '' }}><option value="">No group</option>{#each names as n (n)}<option value={n}>{n}</option>{/each}<option value="+">New group…</option></select>
-              {#if x.type !== 'timer'}<select aria-label="Size of {x.label}" value={String(t.size)} onchange={(e) => place(t.tag, Number(e.currentTarget.value) as 1 | 2, b.id)}><option value="1">Small</option><option value="2">Wide</option></select>{/if}
+              {#if isName(t.tag) || store.tracker(t.tag).type !== 'timer'}<select aria-label="Size of {x.label}" value={String(t.size)} onchange={(e) => place(t.tag, Number(e.currentTarget.value) as 1 | 2, b.id)}><option value="1">Small</option><option value="2">Wide</option></select>{/if}
             </div>
             {#if naming === t.tag}
               <!-- svelte-ignore a11y_autofocus (a new group was just chosen) -->
@@ -110,6 +117,12 @@
       <div class="row wrap">{#each absent as t (t.tag)}<button type="button" class="chip" onclick={() => place(t.tag, t.type === 'timer' ? 2 : 1, b.id)}><Icon name="plus" size={14} /> {t.emoji} {t.label}</button>{/each}</div>
     </section>
   {/if}
+  {#if others.length}
+    <details><summary>Someone, somewhere, or something that goes on</summary>
+      <div class="row wrap">{#each others.slice(0, 60) as n (n.tag)}<button type="button" class="chip" onclick={() => place(n.tag, 1, b.id)}><Icon name="plus" size={14} /> {n.text}</button>{/each}</div>
+    </details>
+  {/if}
+  {/if}
 </div>
 
 <style>
@@ -123,6 +136,11 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
+  }
+  summary {
+    min-height: 44px;
+    align-content: center;
+    cursor: pointer;
   }
   .start {
     justify-self: start;

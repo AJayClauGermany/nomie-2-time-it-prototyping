@@ -54,6 +54,8 @@ A reader that only knows `notes` and `spans` already has what happened. Everythi
 | `more` | | The id of an earlier note this goes on with. Do not count its values again |
 | `by` | | What wrote it, if not the person: `nomie`, `plugin:…`, `agent` |
 | `said` | | The id of the words it was taken from |
+| `pinned` | | `true` stands at the top of its day |
+| `score` | | How good it was, from -2 to 2, if someone said so by hand |
 
 **`spans`**: something with a length.
 
@@ -84,7 +86,7 @@ As in Nomie: `#coffee` is one, `#water(2)` is two, `@sam` is someone or somewher
 
 ## The rest
 
-`trackers` (what a tag means), `nouns` and `contexts` (cards behind `@` and `+`), `themes`, `days`, `nudges`, `boards` and `settings` are written as in `src/core/types.ts`. A reader can ignore any of them.
+`trackers` (what a tag means), `nouns` and `contexts` (cards behind `@` and `+`), `themes`, `days`, `nudges`, `boards`, `goals`, `dashboards`, `templates` and `settings` are written as in `src/core/types.ts`. A reader can ignore any of them.
 
 Not in the file: code of plugins, which device has which picture, keys, and settings that allow something. A file from someone else can therefore switch nothing on.
 
@@ -146,7 +148,8 @@ It goes one way, from Nomie to here. Backups of Nomie 4, 5 and 6 and its CSV are
 | `lat`, `lng`, `location` | `place` |
 | A timer or a length, such as `#sleep(7:45:00)` | A span if it was logged when it ended, otherwise a length in the text |
 | Trackers | `trackers`. Units and scales stay, colours become the nearest of eight |
-| Boards | Tiles on the first tab |
+| Boards | `boards`, one tab each, with people and contexts on them |
+| Goals, dashboards, templates | `goals`, `dashboards`, `templates` |
 | People with a note, an emoji or a name of their own | `nouns` |
 | Locations | `nouns`, with their place |
 | Contexts | `contexts` |

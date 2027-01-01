@@ -229,5 +229,8 @@ export function token(tag: string, value?: number | string | null, inside = ''):
   const all = [own, inside.trim()].filter(Boolean).join(' ')
   return all ? `#${tag}(${all})` : `#${tag}`
 }
+/** What was chosen from a list. That can be someone or another tracker, as in `#with(@sam)`. */
+export const pickIn = (t: Token) => t.raw ?? (t.parts?.map((p) => `${SIGNS[p.type]}${p.name}`).join(' ') || undefined)
+const SIGNS = { tracker: '#', person: '@', context: '+' }
 /** What is in the brackets of a token, as it was written. */
 export const insideOf = (text: string, t: Token) => (t.parts ?? []).map((p) => text.slice(p.from, p.to)).join(' ')

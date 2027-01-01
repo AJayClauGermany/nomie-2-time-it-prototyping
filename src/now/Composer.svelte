@@ -31,6 +31,8 @@
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from '../ui/Icon.svelte'
+  import Where from '../ui/Where.svelte'
+  import type { Place } from '../core/types'
   import { ui } from '../ui/ui.svelte'
 
   /** One place for anything: words, #values, a voice, a picture. `span` ties it to a stopwatch. */
@@ -42,6 +44,8 @@
   let media = $state<Kept[]>([])
   let at = $state('')
   let showTime = $state(false)
+  /** Chosen by hand, for what happened somewhere else. */
+  let spot = $state<Place | undefined>()
   /** undefined: not chosen, so time decides. null: chosen to stand alone. */
   let chosen = $state<string | null | undefined>()
   let pick = $state(0)
@@ -203,7 +207,7 @@
     if (!text.trim() && !media.length) return
     const when = at ? new Date(at).getTime() : undefined
     const body = { text, media: $state.snapshot(media) }
-    const place = store.settings.places ? await here() : null
+    const place = spot ? $state.snapshot(spot) : store.settings.places ? await here() : null
     for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), from: store.me.id, on: [store.me.id] })
     const spoken = !body.text.trim() && models.has('speech') && body.media.some((m) => m.type.startsWith('audio/'))
     if (later && (spoken || body.text.trim()) && !isWritten(body.text)) sorter.take(body.text, { ...(when ? { at: when } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
@@ -211,6 +215,7 @@
     text = ''
     media = []
     at = ''
+    spot = undefined
     showTime = false
     chosen = undefined
     refused = []
@@ -315,6 +320,7 @@
   {/if}
   {#if showTime}
     <input type="datetime-local" aria-label="When" bind:value={at} max={localNow()} />
+    <Where value={spot} set={(p) => (spot = p)} />
   {/if}
   <div class="row line">
     <label class="ic"><span class="sr">Add a picture</span><Icon name="camera" /><input class="sr" type="file" accept="image/*" multiple onchange={(e) => (void pictures(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
@@ -328,7 +334,7 @@
     ></textarea>
     {#if rec}<span class="num small">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
     {:else if text.trim() || media.length}
-      <button type="button" class={['ic', { set: at }]} aria-label="Change the time{at ? `, now ${clockText(minuteOf(new Date(at).getTime()))}` : ''}" aria-expanded={showTime} onclick={() => ((showTime = !showTime), (at = showTime ? localNow() : ''))}><Icon name="clock" /></button>
+      <button type="button" class={['ic', { set: at || spot }]} aria-label="When and where{at ? `, now ${clockText(minuteOf(new Date(at).getTime()))}` : ''}" aria-expanded={showTime} onclick={() => ((showTime = !showTime), (at = showTime ? localNow() : ''), showTime || (spot = undefined))}><Icon name="clock" /></button>
       <button type="button" class="ic go" aria-label="Save" onclick={send}><Icon name="send" /></button>
     {/if}
   </div>

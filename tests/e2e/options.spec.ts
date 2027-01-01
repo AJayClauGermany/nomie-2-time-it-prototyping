@@ -1,0 +1,102 @@
+import type { Page } from '@playwright/test'
+import { atTime, button, expect, hold, open, test } from './app'
+
+const write = async (page: Page, text: string) => {
+  await page.getByRole('textbox', { name: 'Note' }).fill(text)
+  await button(page, 'Save').click()
+}
+const add = async (page: Page, kind: RegExp, name: string) => {
+  await button(page, 'Add').first().click()
+  await button(page, kind).click()
+  await page.getByLabel('What is it called?').fill(name)
+  await button(page, `Add ${name}`).click()
+}
+const dialog = (page: Page) => page.getByRole('dialog')
+
+test('a tracker begins with a value, is saved with one tap, and brings something along', async ({ page }) => {
+  await atTime(page)
+  await open(page)
+  await add(page, /^Amount/, 'Pills')
+  await dialog(page).getByText('When you log it').click()
+  await dialog(page).getByLabel('Begins with').fill('2')
+  await dialog(page).getByLabel(/^One tap saves it/).check()
+  await dialog(page).getByLabel(/^Goes along with each one/).fill('#water(200ml) with {value}')
+  await dialog(page).getByLabel(/^Goes along with each one/).blur()
+  await expect(dialog(page).getByText('Saves “#pills(2) #water(200ml) with 2”')).toBeVisible()
+  await button(page, 'Make another like it').click()
+  await expect(dialog(page).getByLabel('Name', { exact: true })).toHaveValue('Pills 2')
+  await page.keyboard.press('Escape')
+  await button(page, /^Pills(?! 2)/).first().click()
+  await expect(page.getByRole('status').or(page.locator('ol')).getByText(/with 2/).first()).toBeVisible()
+  // Holding it asks.
+  await hold(page, button(page, /^Pills 2(?!, details)/).first())
+  await expect(dialog(page)).toBeVisible()
+})
+
+test('people and contexts can be tapped on Now, and fill a tab', async ({ page }) => {
+  await atTime(page)
+  await open(page)
+  await write(page, 'Coffee with @ada')
+  await button(page, /^Arrange/).click()
+  await dialog(page).getByText('Someone, somewhere, or something that goes on').click()
+  await dialog(page).getByRole('button', { name: /Ada$/ }).click()
+  await dialog(page).getByRole('button', { name: /Holiday$/ }).click()
+  await page.keyboard.press('Escape')
+  await button(page, /Ada 1 today/).click()
+  await expect(button(page, /Ada 2 today/)).toBeVisible()
+  await button(page, /^🏖️ Holiday|Holiday$/).first().click()
+  await expect(button(page, /Holiday today/).first()).toBeVisible()
+  await button(page, /^Arrange/).click()
+  await dialog(page).getByRole('button', { name: 'All trackers' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('article', { name: 'Sleep' })).toBeVisible()
+})
+
+test('a list can have headings and people in it', async ({ page }) => {
+  await atTime(page)
+  await open(page)
+  await add(page, /^Choice/, 'With')
+  await dialog(page).getByLabel(/^Choices, one a line/).fill('Friends:\n@ada\n@ben\nOthers:\nnobody')
+  await dialog(page).getByLabel(/^Choices, one a line/).blur()
+  await page.keyboard.press('Escape')
+  await button(page, /^With/).first().click()
+  await expect(dialog(page).getByText('Friends', { exact: true })).toBeVisible()
+  await dialog(page).getByRole('radio', { name: /Ada$/ }).click()
+  await dialog(page).getByRole('button', { name: 'Save' }).click()
+  await expect(page.locator('ol').getByRole('button', { name: /ada$/i })).toBeVisible()
+  // Changing it must not leave the first one behind.
+  await open(page, 'more/nouns')
+  await expect(page.getByRole('button', { name: /Ada.*1×/ })).toBeVisible()
+})
+
+test('something to do can stand anywhere, and all of it in one list', async ({ page }) => {
+  await atTime(page)
+  await open(page)
+  await write(page, 'After work [ ] call Mum and [ ] buy milk')
+  await page.locator('ol').getByRole('checkbox').nth(1).click()
+  await open(page, 'more/todos')
+  await expect(page.getByRole('checkbox', { name: 'call Mum and' })).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'buy milk' })).toHaveCount(0)
+  await page.getByRole('checkbox', { name: 'call Mum and' }).click()
+  await expect(page.getByText('Nothing to do.')).toBeVisible()
+  await button(page, 'Undo').click()
+  await expect(page.getByRole('checkbox', { name: 'call Mum and' })).toBeVisible()
+})
+
+test('a note is put at the top of its day, and somewhere else', async ({ page }) => {
+  await atTime(page)
+  await open(page)
+  await write(page, 'First')
+  await write(page, 'What matters today')
+  await page.locator('ol').getByText('What matters today').click()
+  await dialog(page).getByLabel('At the top of its day').check()
+  await dialog(page).getByText('Where it was').click()
+  await dialog(page).getByRole('button', { name: 'On a map' }).click()
+  await dialog(page).getByLabel('Or as numbers').fill('48.137, 11.575')
+  await dialog(page).getByLabel('Or as numbers').blur()
+  await expect(dialog(page).getByText('📍 48.137, 11.575')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('group', { name: 'At the top' }).getByText('What matters today')).toBeVisible()
+  await expect(page.locator('ol').getByText('What matters today')).toHaveCount(0)
+})
