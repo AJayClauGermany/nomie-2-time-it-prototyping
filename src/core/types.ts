@@ -10,7 +10,7 @@ import type { Same, Size } from './units'
  *
  * Values live in the text (`#mood(4)`), as they did in Nomie, so the data stays readable without the app.
  */
-export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun' | 'said' | 'context'
+export type Kind = 'note' | 'span' | 'tracker' | 'board' | 'theme' | 'day' | 'nudge' | 'plugin' | 'media' | 'setting' | 'noun' | 'said' | 'context' | 'goal' | 'dashboard' | 'template'
 
 /** What a note does to its span. Without a mark it is simply something that happened during it. */
 export type Mark = 'start' | 'lap' | 'pause' | 'resume' | 'end'
@@ -33,6 +33,10 @@ export interface Note {
   by?: string
   /** Which `said` it was made from. */
   said?: string
+  /** Stands at the top of its day. */
+  pinned?: boolean
+  /** How good it was, from -2 to 2, where someone said so. Otherwise it is worked out, see `positivity.ts`. */
+  score?: number
 }
 
 export interface Place {
@@ -184,9 +188,98 @@ export interface Tracker {
   /** For how long after it was logged one can go on with the same one, in milliseconds. */
   lasts?: number
   zen?: Zen
+  /** What a control begins with, and what one tap saves. */
+  preset?: number | string
+  /** One tap saves it, with the preset, instead of asking. */
+  tap?: boolean
+  /** Text that goes along with every one that is logged. `{value}` stands for what was given. */
+  adds?: string
+  /** A 0 was nobody's answer, so it does not count when they are averaged. */
+  skipZeros?: boolean
+  /** A small picture as a data URL, instead of the emoji. */
+  picture?: string
+  /** How good it is that this happened. The first that fits counts. */
+  scores?: Score[]
+  focus?: Focus[]
+}
+
+export type Compare = 'lt' | 'lte' | 'eq' | 'gte' | 'gt'
+/** From -2, awful, to 2, great. */
+export interface Score {
+  score: number
+  /** Only then: what was given, the hour, or the day of the month. Without it, always. */
+  if?: 'value' | 'hour' | 'day'
+  is?: Compare
+  than?: number
+}
+/** What something is for, in Nomie's three. */
+export type Focus = 'mind' | 'body' | 'spirit'
+
+/**
+ * Something to reach, or to stay under. Whether it was reached is always worked out from what was logged, so it is right
+ * for the days before it was set, too, and after something was corrected.
+ */
+export interface Goal {
+  id: string
+  /** A tag, or a name with its `@` or `+`. */
+  of: string
+  /** The amount, how often, or the time of day it first began or last ended. */
+  what: 'total' | 'times' | 'start' | 'end'
+  is: Compare
+  /** In the unit of the tracker, milliseconds for time, or minutes after midnight. */
+  target: number
+  per: 'day' | 'week' | 'month'
+  order: number
+  /** In words of one's own. */
+  name?: string
+}
+
+export type Range = 'today' | 'yesterday' | 'last-7' | 'last-30' | 'last-90' | 'last-365' | 'this-week' | 'last-week' | 'this-month' | 'last-month' | 'this-year'
+export type WidgetType = 'value' | 'note' | 'bar' | 'line' | 'minmax' | 'map' | 'todos' | 'focus' | 'positivity' | 'last' | 'text' | 'plugin' | 'goals' | 'day'
+export interface Widget {
+  id: string
+  type: WidgetType
+  /** A tag, or a name with its `@` or `+`. */
+  of?: string
+  range?: Range
+  /** Across the whole width. */
+  wide?: boolean
+  /** Its heading, or for `text` what it says, in Markdown. */
+  text?: string
+  /** Another colour above and below. */
+  line?: { at: number; above?: Colour; below?: Colour }
+  /** Says what is usual next to it. */
+  usual?: boolean
+  plugin?: string
+}
+export interface Dashboard {
+  id: string
+  name: string
+  order: number
+  widgets: Widget[]
+}
+
+/** Things to hand on, or to begin with: how something is tracked, without anything that was logged. */
+export interface Template {
+  id: string
+  name: string
+  about?: string
+  author?: string
+  trackers: Omit<Tracker, 'id'>[]
+  boards: Omit<Board, 'id' | 'order'>[]
+  dashboards: Omit<Dashboard, 'id' | 'order'>[]
+  goals: Omit<Goal, 'id' | 'order'>[]
+}
+
+/** Something to write about. */
+export interface Prompt {
+  text: string
+  /** Only offered then. */
+  at?: 'morning' | 'afternoon' | 'evening' | 'night'
 }
 
 export interface Tile {
+  /** With an `@` or a `+` in front, it is someone, somewhere or something that goes on. */
   tag: string
   /** Timers take two columns, everything else one. */
   size: 1 | 2
@@ -210,6 +303,8 @@ export interface Board {
   groups?: Record<string, Group>
   /** When it is for, in minutes since midnight. `open`: it comes to the front by itself then. */
   hours?: { from: number; until: number; days?: number[]; open?: boolean }
+  /** Shows all there are, instead of what was put on it. */
+  all?: 'trackers' | 'people' | 'contexts'
 }
 
 /** The card behind an @. The name may be as vague as `@mom`, so that nothing says who that is. */
@@ -223,6 +318,8 @@ export interface Noun {
   /** Whatever is worth knowing, in Markdown. */
   about?: string
   place?: Place
+  /** A small picture as a data URL. */
+  picture?: string
 }
 
 /** The card behind a +. When it was going on stands in the notes, see `contexts.ts`. */
@@ -246,6 +343,9 @@ export interface Context {
   quiet?: boolean
   /** When someone last said that it still goes on, `YYYY-MM-DD`. */
   still?: string
+  /** How many days it usually takes, if someone said so. */
+  days?: number
+  picture?: string
 }
 
 /** A direction for a season, after the Theme System: not a goal that can be failed. */
@@ -324,4 +424,7 @@ export interface Rows {
   noun: Noun
   said: Said
   context: Context
+  goal: Goal
+  dashboard: Dashboard
+  template: Template
 }

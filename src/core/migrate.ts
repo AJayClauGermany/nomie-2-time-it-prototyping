@@ -1,6 +1,7 @@
-import type { Colour, Note, Span, Tracker, TrackerType } from './types'
-import { hash, nomieTokens, pretty, type Backup, type Definition, type Log, type NomieToken } from './nomie'
+import type { Colour, Compare, Dashboard, Goal, Note, Prompt, Score, Span, Template, Tracker, TrackerType, Widget } from './types'
+import { boardsOf, hash, nomieTokens, pretty, type Backup, type Definition, type Log, type NomieToken } from './nomie'
 import type { Index } from './index'
+import { scoreBy } from './positivity'
 import { median } from './stats'
 import { readValue, token, tokens, toTag, type Value } from './text'
 import { DAY, hms, HOUR, MIN } from './time'
@@ -361,7 +362,15 @@ export interface Result {
   notes: Note[]
   spans: Span[]
   trackers: Omit<Tracker, 'id'>[]
-  tiles: string[]
+  /** The tabs. The first goes with the one that is here already. */
+  boards: { id: string; name: string; tiles: string[] }[]
+  goals: Goal[]
+  dashboards: Dashboard[]
+  templates: Template[]
+  searches: string[]
+  prompts: Prompt[]
+  /** What they used, which is off for everybody else. */
+  uses: { goals: boolean; dashboards: boolean; streaks: boolean }
   /** What Nomie knew about people, places and contexts. */
   nouns: Backup['nouns']
   contexts: Backup['contexts']
@@ -377,7 +386,9 @@ export interface Result {
 const TYPES: Record<string, TrackerType> = { tick: 'tick', value: 'value', range: 'range', picker: 'choice', timer: 'timer', note: 'form' }
 const SYMBOL: Record<string, string> = { dollars: '$', euro: '€', cpound: '£', yen: '¥', percent: '%', celsius: '°C', fahrenheit: '°F', gram: 'g', liter: 'l', milliliter: 'ml', meter: 'm', mile: 'mi', pound: 'lb', degrees: '°', foot: 'ft', inch: 'in', calorie: 'cal', cup: 'cups', day: 'days' }
 const pick = (p: string) => p.replace(/[()\n]/g, ' ').replace(/\s+/g, ' ').trim()
-const picksOf = (d?: Definition) => (d?.type === 'picker' ? d.picks.filter((p) => !/^[#@+]|:$/.test(p.trim())).map((p) => p.trim().replace(/\s+/g, ' ')) : [])
+const words = (d?: Definition) => (d?.type === 'picker' ? d.picks.map((p) => p.trim().replace(/\s+/g, ' ')).filter(Boolean) : [])
+/** Those that Nomie writes as plain words. A heading is none, and `#run` in a list is logged as a run. */
+const picksOf = (d?: Definition) => words(d).filter((p) => !/^[#@+]|:$/.test(p))
 
 /** Names for everything, since Time It is stricter: a tag begins with a letter and has no other signs in it. */
 export function naming(s: Study, plan: Plan): (tag: string) => string {
@@ -463,10 +474,16 @@ export function migrate(s: Study, plan: Plan): Result {
   const combos = new Map(plan.cards.filter((c) => c.made).map((c) => [c.tag, c]))
   const picks = new Map([...backup.trackers.values()].filter((d) => d.type === 'picker').map((d) => [d.tag, picksOf(d).sort((a, b) => b.length - a.length)]))
   const newest = new Map<string, number>()
+  /** Nomie writes what the trackers say into its score as well. Only another one was chosen by someone. */
+  const more = (log: Log, list: NomieToken[]): Partial<Note> => {
+    const { score, pinned } = log
+    const said = score && list.reduce((a, t) => a + ((t.type === '#' && scoreBy(backup.trackers.get(t.name)?.scores, { value: t.value, at: log.at, off: log.off })) || 0), 0)
+    return { ...(pinned ? { pinned } : {}), ...(score && score !== said ? { score: Math.max(-2, Math.min(2, Math.round(score))) } : {}) }
+  }
 
   logs.forEach((log, i) => {
     const list = read[i]
-    if (!list.some((t) => t.type) && !log.text.includes('#')) return void notes.push({ id: log.id, at: log.at, off: log.off, text: log.text.trim(), by: 'nomie', ...(log.place ? { place: log.place } : {}) })
+    if (!list.some((t) => t.type) && !log.text.includes('#')) return void notes.push({ id: log.id, at: log.at, off: log.off, text: log.text.trim(), by: 'nomie', ...(log.place ? { place: log.place } : {}), ...more(log, list) })
     const ours = new Map(tokens(log.text).map((t) => [t.from, t]))
     const combo = list.flatMap((t) => (t.type === '#' && combos.get(t.name)) || [])[0]
     const mine: { span: Span; mark: 'start' | 'end' }[] = []
@@ -601,20 +618,20 @@ export function migrate(s: Study, plan: Plan): Result {
     for (const m of mine) part(i, m.span)
     let text = out.replace(/[ \t]+\n/g, '\n').trim()
     if (cut) text = text.replace(/[ \t]{2,}/g, ' ').replace(/ +([.,!?])/g, '$1').replace(/^[\s.,;:!?)]+(?=\s|$)/, '').trim()
-    if (!text && !log.place) return
+    if (!text && !log.place && !log.pinned) return
     const alone = mine.length === 1 && !combo ? mine[0] : undefined
-    notes.push({ id: log.id, at: log.at, off: log.off, text, by: 'nomie', ...(log.place ? { place: log.place } : {}), ...(alone ? { span: alone.span.id, mark: alone.mark } : {}) })
+    notes.push({ id: log.id, at: log.at, off: log.off, text, by: 'nomie', ...(log.place ? { place: log.place } : {}), ...more(log, list), ...(alone ? { span: alone.span.id, mark: alone.mark } : {}) })
   })
 
-  const recent = (logs.at(-1)?.at ?? 0) - 120 * DAY
-  const live = (tag: string) => (s.seen.get(tag)?.last ?? 0) >= recent || combos.has(tag)
-  const shown = [
-    ...plan.pairs.filter((p) => p.on).map((p) => p.tag), ...plan.cards.filter((c) => c.on && !c.made).map((c) => c.tag),
-    ...backup.tiles.filter((t) => live(t) && !backup.trackers.get(t)?.hidden && !plan.pairs.some((p) => p.on && (p.start === t || p.stop === t))).map(name),
-  ]
-  const have = new Set(trackers.map((t) => t.tag))
+  const have = new Map(trackers.map((t) => [t.tag, t]))
+  // Where the tracker for the beginning stood, there is now the one for all of it.
+  const pairOf = new Map(plan.pairs.flatMap((p) => (p.on ? [[p.start, p.tag], [p.stop, p.tag]] : [])))
+  const boards = backup.boards.map((b) => ({ ...b, tiles: [...new Set(b.tiles.map((t) => (/^[@+]/.test(t) ? t : (pairOf.get(t) ?? name(t)))))].filter((t) => /^[@+]/.test(t) || have.has(t)) }))
+  const found = [...plan.pairs.filter((p) => p.on).map((p) => p.tag), ...plan.cards.filter((c) => c.on && !c.made).map((c) => c.tag)].filter((t) => have.has(t) && !boards.some((b) => b.tiles.includes(t)))
+  if (found.length && !boards.length) boards.push({ id: 'main', name: 'Main', tiles: [] })
+  boards[0]?.tiles.unshift(...found)
   return {
-    notes, spans, trackers, nouns: backup.nouns, contexts: backup.contexts, tiles: [...new Set(shown)].filter((t) => have.has(t)), tallies: [...tallies.values()].sort((a, b) => b.nomie.n - a.nomie.n || b.here.n - a.here.n),
+    notes, spans, trackers, nouns: backup.nouns, contexts: backup.contexts, boards, ...besides(s, plan, name, have), tallies: [...tallies.values()].sort((a, b) => b.nomie.n - a.nomie.n || b.here.n - a.here.n),
     renamed: [...s.seen.keys()].filter((t) => name(t) !== t).map((t) => [t, name(t)]), lengths, became,
   }
 }
@@ -644,8 +661,19 @@ function definitions(s: Study, plan: Plan, name: (tag: string) => string): Omit<
       if (d.maxLabel) t.maxLabel = d.maxLabel
     }
     // Nomie lets people choose several words of a list at once.
-    if (type === 'choice') Object.assign(t, { picks: picksOf(d).map(pick), many: true })
+    if (type === 'choice') Object.assign(t, { picks: words(d).map((p) => (/^#/.test(p) ? `#${name(p.slice(1).toLowerCase())}` : /:$/.test(p) ? p.replace(/[()\n]/g, ' ') : pick(p))), many: true })
     if (type === 'form') t.items = (plan.cards.find((c) => c.tag === d.tag)?.items ?? []).map(name)
+    const k = timesOf(plan, d, type)
+    if (d.preset !== undefined && type !== 'timer' && type !== 'tick') t.preset = d.preset
+    if (d.tap) t.tap = true
+    if (d.skipZeros) t.skipZeros = true
+    if (d.picture) t.picture = d.picture
+    if (d.focus.length) t.focus = d.focus
+    if (d.scores.length) t.scores = d.scores.map((x): Score => (x.if === 'value' ? { ...x, than: x.than! * k } : x))
+    if (d.include) {
+      const own = d.include.includes('{value}') ? d.include : d.include.replace('*', '{value}')
+      t.adds = nomieTokens(own).filter((x) => x.type === '#').reduceRight((a, x) => `${a.slice(0, x.from)}#${name(x.name)}${a.slice(x.from + 1 + x.name.length)}`, own)
+    }
     if (type !== 'form' || plan.cards.some((c) => c.tag === d.tag && c.on)) out.set(tag, t)
   }
   // Tags that were only ever typed need no entry, unless they are more than a count.
@@ -657,6 +685,59 @@ function definitions(s: Study, plan: Plan, name: (tag: string) => string): Omit<
   for (const p of plan.pairs) if (p.on) out.set(p.tag, { colour: 'blue', ...out.get(p.tag), emoji: out.get(p.tag)?.emoji ?? (p.tag === 'sleep' ? '😴' : '⏱️'), tag: p.tag, label: p.label, type: 'timer', math: 'sum' })
   for (const c of plan.cards) if (c.on && !c.made) out.set(c.tag, { tag: c.tag, label: c.label, emoji: '📝', colour: 'aqua', type: 'form', math: 'sum', items: c.items.map(name) })
   return [...out.values()]
+}
+
+/** What a value of Nomie is multiplied with to become one here. A timer counts in seconds there. */
+function timesOf(plan: Plan, d: Definition, type?: TrackerType): number {
+  const role = plan.roles[d.tag]
+  return type !== 'timer' ? 1 : role?.as === 'time' ? UNIT[role.unit] : 1000
+}
+
+/** Goals, dashboards and the rest, under the new names and in the new units. */
+function besides(s: Study, plan: Plan, name: (tag: string) => string, have: Map<string, Omit<Tracker, 'id'>>): Pick<Result, 'goals' | 'dashboards' | 'templates' | 'searches' | 'prompts' | 'uses'> {
+  const { extras, trackers } = s.backup
+  const own = (of: string) => (of[0] === '#' ? name(of.slice(1).toLowerCase()) : of.toLowerCase())
+  const k = (of: string) => {
+    const d = of[0] === '#' ? trackers.get(of.slice(1).toLowerCase()) : undefined
+    return d ? timesOf(plan, d, have.get(name(d.tag))?.type) : 1
+  }
+  const goals = extras.goals.map(({ id, of, is, target, per }, order): Goal => {
+    const role = of[0] === '#' ? plan.roles[of.slice(1).toLowerCase()] : undefined
+    // Of getting up, and of people, there are only so many. Of time, there is an amount.
+    const times = of[0] !== '#' || (have.get(own(of))?.type === 'timer' && role?.as === 'next')
+    return { id: `nomie-${id}`, of: own(of), what: times ? 'times' : 'total', is: is as Compare, target: times ? target : target * k(of), per, order }
+  })
+  const dashboards = extras.dashboards.map((d, order): Dashboard => ({
+    id: `nomie-${d.id}`, name: d.name, order,
+    widgets: d.widgets.filter((w) => w.type !== 'plugin').map((w): Widget => ({
+      id: w.id, type: w.type, ...(w.of ? { of: own(w.of) } : {}), ...(w.range ? { range: w.range } : {}), ...(w.wide ? { wide: true } : {}), ...(w.text ? { text: w.text } : {}), ...(w.usual ? { usual: true } : {}),
+      ...(w.at !== undefined && (w.above || w.below) ? { line: { at: w.at * k(w.of ?? ''), ...(w.above ? { above: nearestColour(w.above) } : {}), ...(w.below ? { below: nearestColour(w.below) } : {}) } } : {}),
+    })),
+  }))
+  return {
+    goals, dashboards, searches: extras.searches, prompts: extras.prompts,
+    templates: extras.templates.flatMap((t, i) => { const x = templateFrom(t); return x ? [{ id: `nomie-${typeof t.id === 'string' ? t.id : i}`, ...x }] : [] }),
+    uses: { goals: goals.length > 0, dashboards: dashboards.length > 0, streaks: extras.streaks },
+  }
+}
+
+/** A template of Nomie: a small backup without logs. Nomie 5 keeps its trackers by name, Nomie 6 in a list. */
+export function templateFrom(raw: Record<string, unknown>): Omit<Template, 'id'> | undefined {
+  const backup = boardsOf(raw)
+  if (!backup.trackers.size && !backup.boards.length && !backup.extras.goals.length && !backup.extras.dashboards.length) return
+  const s = study(backup)
+  for (const d of backup.trackers.values()) {
+    const unit = ({ timer: 's', min: 'm', minute: 'm', hour: 'h', sec: 's', second: 's' } as const)[d.type === 'timer' ? 'timer' : d.uom]
+    if (unit) s.plan.roles[d.tag] = { as: 'time', unit, ended: true }
+  }
+  const { trackers, boards, goals, dashboards } = migrate(s, s.plan)
+  const str = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : undefined)
+  const [about, author] = [str(raw.description), str(raw.author)]
+  return {
+    name: str(raw.name) ?? str(raw.label) ?? 'Template', ...(about ? { about } : {}), ...(author ? { author } : {}), trackers,
+    boards: boards.map(({ name, tiles }) => ({ name, tiles: tiles.map((tag) => ({ tag, size: trackers.some((t) => t.tag === tag && t.type === 'timer') ? 2 : 1 })) })),
+    goals: goals.map(({ id: _i, order: _o, ...g }) => g), dashboards: dashboards.map(({ id: _i, order: _o, ...d }) => d),
+  }
 }
 
 const COLOURS: [Colour, number][] = [['red', 0], ['orange', 25], ['yellow', 45], ['green', 120], ['aqua', 170], ['blue', 212], ['violet', 255], ['magenta', 325]]

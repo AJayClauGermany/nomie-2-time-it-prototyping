@@ -110,7 +110,7 @@
 
   // Inside
   let kind = $state<Kind>('note')
-  const KINDS: Kind[] = ['note', 'span', 'tracker', 'board', 'theme', 'day', 'nudge', 'plugin', 'media', 'setting', 'noun', 'said', 'context']
+  const KINDS: Kind[] = ['note', 'span', 'tracker', 'board', 'theme', 'day', 'nudge', 'plugin', 'media', 'setting', 'noun', 'said', 'context', 'goal', 'dashboard', 'template']
 </script>
 
 <header><h1>Lab</h1><p class="dim small">Nothing in here is meant to stay. It is for finding out what should.</p></header>
