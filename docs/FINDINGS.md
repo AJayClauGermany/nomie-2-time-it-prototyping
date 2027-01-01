@@ -31,7 +31,7 @@ Some offer one small thing to try, which becomes a nudge and is judged later by 
 
 **Direct sync without any server.** Two QR codes, one each way, connect two devices over WebRTC. The connection details are squeezed to about 100 bytes, so the codes stay easy to scan.
 
-**Deleting wins, and leaves nothing.** Merging keeps the newest of each field. The first version kept the text of deleted notes in storage and sent it to other devices. Now a deleted row is emptied at once, and undo works from memory.
+**Deleting wins, and what was deleted does not travel.** Merging keeps the newest of each field. The first version sent the text of deleted notes to other devices. Now only the fact that something is gone is sent. Each device keeps its own copy for 30 days, so that it can be brought back, and [then nothing of it is left](#deleting-on-two-devices).
 
 **The browser as guard.** A content policy, set before anything else runs, stops the page from talking to any address that was not allowed by hand. That covers mistakes in our own code too.
 
