@@ -303,12 +303,8 @@ Plugins still have events, search, storage and a place in the menu. Reading note
 | `#mood` without a value | No amount. Nomie counts 1. The import writes that 1 down where things are counted up (`#cookies` becomes `#cookies(1)`), so the totals stay. Not for scales, averages and anything with a unit, since nobody meant 1 kg |
 | Deleting | Can be taken back for 30 days, under **More → Deleted**. After that, or with “Delete for good”, nothing of it is left |
 | Deleting on a phone that only collects | Stays on the phone, if it is switched on there. What the computer has, it keeps. What it does not have yet, it never hears of. What the computer deletes goes on the phone as well. [More](FINDINGS.md#deleting-on-two-devices) |
-
-### Still open
-
-| Question | The prototype | To decide |
-| --- | --- | --- |
-| Does a phone that only collects need what was written elsewhere? | It gets everything | If not, it would hold less when it is lost, but could not show it either |
+| Which way it syncs | Each device chooses: send and receive, only send, or only receive, as in Syncthing. [More](FINDINGS.md#one-way) |
+| What a device carries | It can show only some of the tabs, such as one for a convention |
 
 ### Open questions from the Lab
 

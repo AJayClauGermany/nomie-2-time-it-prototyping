@@ -1,25 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Browser, Page } from '@playwright/test'
-import { start } from '../../relay/server.mjs'
+import type { Page } from '@playwright/test'
 import { atTime, button, expect, open, test } from './app'
+import { go, list, pair, remove, write } from './pair'
 
-const list = (page: Page) => page.getByRole('list').first()
-/** Without loading the page again, which needs a connection. */
-const go = (page: Page, path: string) => page.evaluate((p) => void (location.hash = `#/${p}`), path)
-async function write(page: Page, text: string, tag = '') {
-  await go(page, 'now')
-  await page.getByRole('textbox', { name: 'Note' }).fill(text + tag)
-  await button(page, 'Save').click()
-  await expect(list(page).getByText(text)).toBeVisible()
-}
-async function remove(page: Page, text: string) {
-  await go(page, 'now')
-  await list(page).getByText(text).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
-  await expect(list(page).getByText(text)).toHaveCount(0)
-}
+/** A phone that only collects. */
+const collects = (phone: Page) => phone.getByLabel(/^Deleting here stays here/).check()
 const card = (page: Page, text: string) => page.getByRole('region', { name: text })
 
 test('what was deleted can be brought back, with its picture, until it is deleted for good', async ({ page }) => {
@@ -61,41 +45,8 @@ test('what was deleted can be brought back, with its picture, until it is delete
   expect(left).not.toContain('by the sea')
 })
 
-async function device(browser: Browser, url: string, name: string) {
-  const context = await browser.newContext({ baseURL: url, permissions: ['clipboard-read', 'clipboard-write'], viewport: { width: 420, height: 860 } })
-  const page = await context.newPage()
-  await open(page, 'more/devices')
-  await page.getByLabel('Name', { exact: true }).fill(name)
-  await page.getByLabel('Name', { exact: true }).blur()
-  return { page, context }
-}
-
-/** Two devices that keep in step over a relay, and the phone only collects. */
-async function pair(browser: Browser, work: (mac: Page, phone: Page) => Promise<void>) {
-  const data = await mkdtemp(join(tmpdir(), 'time-it-'))
-  const relay = await start({ port: 0, data })
-  const url = `http://localhost:${relay.port}`
-  const [mac, phone] = await Promise.all([device(browser, url, 'Mac'), device(browser, url, 'Phone')])
-  const [m, p] = [mac.page, phone.page]
-  try {
-    await button(m, /^Over your own relay/).click()
-    await button(m, 'Use this relay').click()
-    await button(m, 'Copy instead').click()
-    await p.goto(await m.evaluate(() => navigator.clipboard.readText()))
-    await button(p, 'Yes, connect').click()
-    await expect(m.getByText('Connected with Phone.')).toBeVisible()
-    await go(p, 'more/devices')
-    await p.getByLabel(/^Deleting here stays here/).check()
-    await work(m, p)
-  } finally {
-    await Promise.all([mac.context.close(), phone.context.close()])
-    relay.stop()
-    await rm(data, { recursive: true })
-  }
-}
-
 test('a phone that only collects deletes for itself, and the computer for both', async ({ browser }) => {
-  await pair(browser, async (m, p) => {
+  await pair(browser, collects, async (m, p) => {
     for (const text of ['Tea', 'Soup']) await write(p, text)
     await go(m, 'now')
     for (const text of ['Tea', 'Soup']) await expect(list(m).getByText(text)).toBeVisible()
@@ -148,7 +99,7 @@ test('a phone that only collects deletes for itself, and the computer for both',
 })
 
 test('deleted on the phone while it is on its way, both agree on who still has it', async ({ browser }) => {
-  await pair(browser, async (m, p) => {
+  await pair(browser, collects, async (m, p) => {
     const waits = [0, 300, 500, 600, 700, 900, 1400]
     for (const ms of waits) {
       await write(p, `Waited ${ms}!`)

@@ -34,7 +34,7 @@ export function tilesOf(b: Board): Tile[] {
 }
 export function addAll(all: NonNullable<Board['all']>) {
   const id = newId()
-  store.put('board', id, { name: { trackers: 'All', people: 'People', contexts: 'Going on' }[all], order: Math.max(0, ...store.boards.map((b) => b.order)) + 1, tiles: [], all })
+  store.put('board', id, { name: { trackers: 'All', people: 'People', contexts: 'Going on' }[all], order: Math.max(0, ...store.allBoards.map((b) => b.order)) + 1, tiles: [], all })
   tabs.pick(id)
 }
 
@@ -71,15 +71,15 @@ export function renameGroup(old: string, name: string, id = tabs.current.id) {
 
 export function addTab(name: string, open = true): string {
   const id = newId()
-  store.put('board', id, { name, order: Math.max(0, ...store.boards.map((b) => b.order)) + 1, tiles: [] })
+  store.put('board', id, { name, order: Math.max(0, ...store.allBoards.map((b) => b.order)) + 1, tiles: [] })
   if (open) tabs.pick(id)
   return id
 }
 export function shiftTab(id: string, by: 1 | -1) {
-  const list = store.boards.map((b) => b.id)
-  const i = list.indexOf(id)
-  const j = i + by
-  if (!list[j]) return
+  const list = store.allBoards.map((b) => b.id)
+  const next = store.boards[store.boards.findIndex((b) => b.id === id) + by]
+  if (!next) return
+  const [i, j] = [list.indexOf(id), list.indexOf(next.id)]
   ;[list[i], list[j]] = [list[j], list[i]]
   store.step(() => list.forEach((x, order) => store.put('board', x, { order })))
 }
@@ -150,7 +150,7 @@ export function changeUnit(t: Tracker, unit: string | undefined) {
 /** Removes the tracker, not what was logged with it: the values are in the notes. */
 export function removeTracker(t: Tracker) {
   const undo = store.step(() => {
-    for (const b of store.boards) if (b.tiles.some((x) => x.tag === t.tag)) store.put('board', b.id, { tiles: b.tiles.filter((x) => x.tag !== t.tag) })
+    for (const b of store.allBoards) if (b.tiles.some((x) => x.tag === t.tag)) store.put('board', b.id, { tiles: b.tiles.filter((x) => x.tag !== t.tag) })
     store.delete('tracker', t.tag)
   })
   say(`${t.label} removed. What you logged stays.`, undo)

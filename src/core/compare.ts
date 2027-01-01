@@ -1,5 +1,5 @@
 import { fromBase64, toBase64 } from './crypto'
-import type { Row } from './rows'
+import { latest, type Row } from './rows'
 
 /**
  * Finds out what two devices do not share, without sending what they do.
@@ -36,10 +36,13 @@ function markOf(r: Row): Mark {
   if (!m) {
     // Of a deleted row, only that it is gone.
     const rest = r.del ? '' : `${r.made ?? ''} ${Object.keys(r.t).sort().map((k) => `${k} ${r.t[k]}`).join(' ')}`
-    known.set(r, (m = { group: hash(r.id)[0], version: hash(`${r.id} ${r.life ?? ''} ${r.del ?? ''} ${rest}`) }))
+    known.set(r, (m = { group: hash(r.id)[0], version: r.stub ?? hash(`${r.id} ${r.life ?? ''} ${r.del ?? ''} ${rest}`) }))
   }
   return m
 }
+
+/** Enough of a row to go on comparing it, without having it. Its contents cannot be worked out from that. */
+export const stubOf = (r: Row): Row => ({ id: r.id, kind: r.kind, f: {}, t: { '': latest(r) }, stub: markOf(r).version })
 
 /** The same on two devices if they have the same. */
 export function sumOf(rows: Row[]): string {
@@ -81,5 +84,5 @@ export function unlike(rows: Row[], parts: string): Row[] {
   const theirs = new DataView(b.buffer)
   const mine = sums(rows, n)
   const group = (r: Row) => markOf(r).group % n
-  return rows.filter((r) => mine[group(r)] !== theirs.getUint32(group(r) * 4)).sort((x, y) => group(x) - group(y))
+  return rows.filter((r) => !r.stub && mine[group(r)] !== theirs.getUint32(group(r) * 4)).sort((x, y) => group(x) - group(y))
 }

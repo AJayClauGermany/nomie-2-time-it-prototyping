@@ -40,7 +40,7 @@ export async function begin(s: Study, plan: Plan, file: string) {
     hlc.see(latest(r.row))
     rev = Math.max(rev, r.rev)
   }
-  const all = <K extends Kind>(kind: K): Rows[K][] => [...rows.values()].filter(({ row }) => row.kind === kind && alive(row)).map(({ row }) => ({ ...row.f, id: row.id.slice(kind.length + 1) }) as unknown as Rows[K])
+  const all = <K extends Kind>(kind: K): Rows[K][] => [...rows.values()].filter(({ row }) => row.kind === kind && alive(row) && !row.stub).map(({ row }) => ({ ...row.f, id: row.id.slice(kind.length + 1) }) as unknown as Rows[K])
   const { write: changes, drop } = arrive(result, {
     notes: all('note'), spans: all('span'), trackers: all('tracker'), tiles: all('board').find((b: Board) => b.id === 'main')?.tiles ?? [], has: (kind, id) => rows.has(`${kind}:${id}`),
     ever: (kind, id, field) => { const row = rows.get(`${kind}:${id}`)?.row; return !row || !alive(row) || field in row.t }, orders: all('board').map((b) => b.order),

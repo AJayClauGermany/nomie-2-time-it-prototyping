@@ -404,7 +404,7 @@ A made-up year, 6,071 entries, in bytes over a direct connection, both ways:
 
 What a person deletes is kept on each device that had it for 30 days. Only the fact travels, never what was in it. What another device changed in the meantime is not lost either: it is there when the entry is brought back.
 
-**More → Devices → Deleting here stays here** is for a phone that only collects:
+**More → Devices → Deleting here stays here** is for a phone that only collects. It is always so on a device that [goes one way](#one-way):
 
 | Deleted on | The other one | Then |
 | --- | --- | --- |
@@ -416,6 +416,25 @@ What a person deletes is kept on each device that had it for 30 days. Only the f
 - **Nobody can know whether a letter was read a moment ago.** If the phone is wrong about that, the computer sends the entry, and the phone learns that it has to leave it there. Tested with deletions between 0 and 1.4 seconds after writing
 - **Undoing a tap is no deletion.** It goes everywhere, or a slip on the phone would stay on the computer
 - An older version of the app understands all of this, but keeps nothing to bring back
+
+### One way
+
+Like the folders of Syncthing, each device has one of three ways, under **More → Devices**:
+
+| | What is logged here | What is logged elsewhere |
+| --- | --- | --- |
+| Send and receive | Goes out | Comes here |
+| Only send | Goes out | Does not come here. Trackers, tabs, cards and settings still do, or nobody could log with them |
+| Only receive | Stays here, until the device may send again | Comes here |
+
+- **The way belongs to the device, not to the pair.** The others show it, and need no setting
+- **What was sent already stays on a phone that only sends**, and it still hears of changes to that. Switching to it does not clear away what came before
+- **It receives the rest and throws it away**, and keeps two numbers for each entry. Without them the two would never agree that they have the same, and the computer would offer everything again. So it saves space and keeps things private, but no data on the way
+- **Nobody counts on it.** It does not say that it holds the recordings and pictures of others, so they are not cleared away elsewhere because of it
+- **Switching back brings everything that was left out**
+- **A device that only receives cannot be sent as a file** to another one either. **More → Your data** still takes everything out of it
+
+**Tabs on this device** chooses what it carries. For a day at a convention, one tab is enough, and sleep stays at home. It is only out of sight: the trackers are known, so `#sleep` in a note still means what it did, and the other devices keep all their tabs.
 
 ### Other networks, and the camera
 

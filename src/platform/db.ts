@@ -11,7 +11,7 @@ export interface Stored {
   first?: number
   /** Deleted on this device only, and when. The row itself is as it was. */
   hid?: string
-  /** No other device ever had it, and none will hear of it. Only with `hid`. */
+  /** No other device ever had it, and none will hear of it. */
   own?: true
 }
 export interface StoredBlob {
@@ -127,6 +127,18 @@ export async function tidy(more: Stored[] = [], name = HERE) {
       old.onsuccess = () => packs.put({ id, rows: [...(old.result?.rows ?? []).filter((r) => !changed.has(r.id)), ...changed.values()] } satisfies Pack)
     }
     for (const r of loose.result) rows.delete(r.id)
+  }
+  await finished(tx)
+}
+
+/** As if they had never been here. */
+export async function forgetRows(ids: ReadonlySet<string>, name = HERE) {
+  const tx = (await database(name)).transaction(['rows', 'packs'], 'readwrite')
+  for (const id of ids) tx.objectStore('rows').delete(id)
+  const packs = tx.objectStore('packs')
+  for (const k of new Set([...ids].map(packOf))) {
+    const old = packs.get(k) as IDBRequest<Pack | undefined>
+    old.onsuccess = () => old.result && packs.put({ id: k, rows: old.result.rows.filter((r) => !ids.has(r.id)) } satisfies Pack)
   }
   await finished(tx)
 }

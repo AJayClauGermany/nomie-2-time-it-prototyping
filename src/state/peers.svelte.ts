@@ -1,8 +1,9 @@
 import { isPaired, pack, unpack } from '../core/bundle'
 import { fromBase64, join, randomKey, sha256, text, toBase64, utf8 } from '../core/crypto'
 import { receive, receiveMedia, send, sendMedia, type Mark, type Mate } from '../core/letters'
-import { roomOf, sync, type Host, type Pipe, type Progress } from '../core/sync'
+import { maySend, roomOf, sync, type Host, type Pipe, type Progress } from '../core/sync'
 import { blobIds, dropBlob, getBlob, getLocal, putBlob, putLocal } from '../platform/db'
+import { isAbout, type Way } from '../core/ways'
 import { load, save } from '../platform/local'
 import { RelayBox } from '../platform/relay'
 import { store } from './store.svelte'
@@ -32,6 +33,8 @@ export interface DeviceRow {
   name: string
   /** Whether it keeps recordings and pictures of others. */
   keeps: boolean
+  /** Missing if it goes both ways. */
+  way?: Way
 }
 
 class Peers {
@@ -74,7 +77,8 @@ class Peers {
   }
   introduce() {
     const now = store.get('setting', `device:${store.me.id}`)?.value as DeviceRow | undefined
-    if (now?.name !== store.me.name || now.keeps === this.light) store.put('setting', `device:${store.me.id}`, { value: { name: store.me.name, keeps: !this.light } satisfies DeviceRow })
+    const keeps = !this.light && store.way !== 'send'
+    if (now?.name !== store.me.name || now.keeps !== keeps || (now.way ?? 'both') !== store.way) store.put('setting', `device:${store.me.id}`, { value: { name: store.me.name, keeps, ...(store.way === 'both' ? {} : { way: store.way }) } satisfies DeviceRow })
   }
   device = (id: string) => store.get('setting', `device:${id}`)?.value as DeviceRow | undefined
   nameOf = (id: string) => (id === store.me.id ? 'this device' : (this.device(id)?.name ?? this.list.find((p) => p.device === id)?.name ?? 'another device'))
@@ -84,6 +88,18 @@ class Peers {
     save('light', on)
     this.introduce()
     await this.letGo()
+  }
+
+  async setWay(way: Way) {
+    await this.open()
+    await store.setWay(way)
+    // What was read before was read in another way. So both compare from the beginning, and send only what is missing.
+    this.#cursors = {}
+    await putLocal('cursors', this.#cursors)
+    await this.#keep(this.list.map(({ sent: _, ...p }) => p))
+    this.#asked.clear()
+    this.introduce()
+    this.#kick?.(true)
   }
 
   /** What the core needs to know about this device. */
@@ -98,6 +114,7 @@ class Peers {
       return store.me.epoch
     },
     changes: (rev, except) => store.changes(rev, except),
+    sends: (row) => store.way !== 'receive' || isAbout(row, store.me.id),
     apply: async (rows, from) => void (await store.take(rows, from)),
     cursor: (peer) => this.#cursors[peer],
     setCursor: async (peer, epoch, rev) => {
@@ -105,7 +122,7 @@ class Peers {
       await putLocal('cursors', this.#cursors)
     },
     missing: async () => {
-      if (this.light) return []
+      if (this.light || store.way === 'send') return []
       const here = new Set(await blobIds())
       return store.all('media').map((m) => m.id).filter((id) => !here.has(id))
     },
@@ -146,7 +163,8 @@ class Peers {
     const host: Host = Object.create(this.host, { setCursor: { value: (peer: string, epoch: string, rev: number) => ((device = peer), this.host.setCursor(peer, epoch, rev)) } }) as Host
     const { rev } = store.changes(Number.MAX_SAFE_INTEGER)
     const done = await sync(pipe, host, secret, role, report)
-    store.sentUpTo(rev)
+    // One that only sends has read it, but does not have it.
+    if (this.device(device)?.way !== 'send') store.sentUpTo(rev)
     const known = this.list.find((p) => p.device === device)
     if (known) await this.#edit(known.room, { last: Date.now(), name: done.peer })
     else await this.add(secret, role, { device, name: done.peer, last: Date.now() })
@@ -165,7 +183,7 @@ class Peers {
       const b = await getBlob(m.id)
       if (b) list.push({ id: m.id, type: b.type, data: new Uint8Array(b.data) })
     }
-    return pack({ device: store.me.id, name: store.me.name, rows: store.changes(0).rows, media: list }, peer ? fromBase64(peer.secret) : (lock as string))
+    return pack({ device: store.me.id, name: store.me.name, rows: store.changes(0).rows.filter((r) => maySend(this.host, r)), media: list }, peer ? fromBase64(peer.secret) : (lock as string))
   }
   /** Returns nothing if it needs a passphrase that was not given. */
   async fromFile(file: Uint8Array<ArrayBuffer>, pass?: string) {
@@ -265,7 +283,7 @@ class Peers {
     if (!peer) return
     const got = await receive(box, this.host, mate(peer))
     if (got) {
-      if (got.mate.read?.epoch === store.me.epoch) store.sentUpTo(got.mate.read.rev)
+      if (got.mate.read?.epoch === store.me.epoch && this.device(got.mate.device!)?.way !== 'send') store.sentUpTo(got.mate.read.rev)
       // It may have been connected in another way before. This one replaces it.
       if (!peer.device) await this.#keep(this.list.filter((x) => x.room === room || x.device !== got.mate.device))
       await this.#edit(room, { device: got.mate.device, name: got.mate.name, read: got.mate.read, v: got.mate.v, last: Date.now() })

@@ -11,6 +11,7 @@ import type { Board, Kind, Prompt, Rows, Setting, Tracker } from '../core/types'
 import * as db from '../platform/db'
 import { load, save } from '../platform/local'
 import { trying } from '../platform/space'
+import { comes, isAbout, stubFor, type Way } from '../core/ways'
 import { clock } from './clock.svelte'
 
 /** What this device calls itself. */
@@ -34,7 +35,7 @@ export interface Deleted {
 }
 const tooOld = (stamp: string) => stampMs(stamp) < Date.now() - BIN * DAY
 /** Neither deleted nor put away here. */
-const shown = (s: db.Stored | undefined): s is db.Stored & { hid?: undefined } => !!s && !s.hid && alive(s.row)
+const shown = (s: db.Stored | undefined): s is db.Stored & { hid?: undefined } => !!s && !s.hid && !s.row.stub && alive(s.row)
 
 /** Older than anything a person does, so a new device's starting set never overwrites what they changed elsewhere. */
 const SEED = '000000000.0000.seed'
@@ -83,8 +84,12 @@ class Store {
   #before: Map<string, Row | undefined> | undefined
   #saving: Promise<void> = Promise.resolve()
   #unsaved = new Map<string, db.Stored>()
-  /** This device only collects: what is deleted here stays on the others. */
+  /** What is deleted here stays on the others. */
   collects = $state(load('collects', false))
+  /** Which way things go between this device and the others. */
+  way = $state<Way>(load('way', 'both'))
+  /** The tabs this device carries along. Without it, all of them. */
+  #carried = $state.raw<string[] | undefined>(load('tabs', undefined))
   /** How far any other device has read the changes of this one. */
   #sent = 0
 
@@ -99,11 +104,19 @@ class Store {
       this.#hlc = new Hlc(me.id)
       const sent = load<{ epoch: string; rev: number } | null>('sent', null)
       if (sent?.epoch === me.epoch) this.#sent = sent.rev
+      const stale = new Set<string>()
       for (const r of await db.allRows()) {
+        // Left over if the app was closed while it was told to take everything again.
+        if (r.row.stub && this.way !== 'send') {
+          stale.add(r.id)
+          continue
+        }
         this.#set(r)
         this.#rev = Math.max(this.#rev, r.rev)
         this.#hlc.see(latest(r.row))
       }
+      if (stale.size) await db.forgetRows(stale)
+      addEventListener('storage', (e) => e.key === 'time-it:way' && location.reload())
       if (!this.#rows.has('tracker:sleep')) this.#seed()
       if (this.#channel) this.#channel.onmessage = (e: MessageEvent<db.Stored[]>) => this.#hear(e.data)
       if (!trying) {
@@ -189,8 +202,10 @@ class Store {
     const key = `${kind}:${id}`
     const was = this.#rows.get(key)
     // What was put away here begins anew, like what was deleted.
-    const old = was?.hid && alive(was.row) ? gone(was.row, was.hid) : was?.row
+    const old = was?.row.stub ? undefined : was?.hid && alive(was.row) ? gone(was.row, was.hid) : was?.row
     if (this.#before && !this.#before.has(key)) this.#before.set(key, old)
+    // A new tab is wanted where it was made.
+    if (kind === 'board' && !shown(was)) this.carry(id, true)
     this.#keep([// Components hand in reactive objects, which can be neither stored nor sent.
       write(old, kind, key, $state.snapshot(fields) as Record<string, unknown>, this.#hlc.stamp(), Date.now())])
     return id
@@ -198,12 +213,12 @@ class Store {
   /** Changes something about a row that is no change for a person, so one that was put away here stays away. */
   amend<K extends Kind>(kind: K, id: string, fields: Partial<Omit<Rows[K], 'id'>>) {
     const s = this.#rows.get(`${kind}:${id}`)
-    if (s && alive(s.row)) this.#keep([write(s.row, kind, s.id, fields as Record<string, unknown>, this.#hlc.stamp())], { hidden: true })
+    if (s && alive(s.row) && !s.row.stub) this.#keep([write(s.row, kind, s.id, fields as Record<string, unknown>, this.#hlc.stamp())], { hidden: true })
   }
   /** What other devices have or will get, also if it was put away here. */
   shared<K extends Kind>(kind: K): Rows[K][] {
     void this.#changed[kind]
-    return [...this.#rows.values()].filter((s) => s.row.kind === kind && alive(s.row) && !s.own).map((s) => this.#value<K>(s.row))
+    return [...this.#rows.values()].filter((s) => s.row.kind === kind && alive(s.row) && !s.row.stub && !s.own).map((s) => this.#value<K>(s.row))
   }
   /** Many at once, for good, as one change and one transaction. Returns how to take it back. */
   drop(list: { kind: Kind; id: string }[]): () => void {
@@ -217,7 +232,7 @@ class Store {
   }
   /** What a person deletes. It can be brought back for a while, and on a device that only collects, others keep it. */
   delete(kind: Kind, id: string) {
-    this.#out(kind, id, (row) => (this.collects ? this.#hide([row.id]) : this.#keep([binned(row, this.#hlc.stamp())])))
+    this.#out(kind, id, (row) => (this.collects || this.way !== 'both' ? this.#hide([row.id]) : this.#keep([binned(row, this.#hlc.stamp())])))
   }
   /** What the app itself no longer needs, such as an entry that was sorted again. Everywhere, and for good. */
   remove(kind: Kind, id: string) {
@@ -240,7 +255,7 @@ class Store {
     const hid = this.#hlc.stamp()
     const stored = ids.flatMap((id): db.Stored[] => {
       const s = this.#rows.get(id)
-      return shown(s) ? [{ ...s, rev: ++this.#rev, hid, ...((s.first ?? s.rev) > this.#sent ? { own: true } : {}) }] : []
+      return shown(s) ? [{ ...s, rev: ++this.#rev, hid, ...(s.own || (s.first ?? s.rev) > this.#sent ? { own: true } : {}) }] : []
     })
     for (const s of stored) this.#set(s)
     return this.#write(stored)
@@ -251,6 +266,29 @@ class Store {
   }
   setCollects(on: boolean) {
     save('collects', (this.collects = on))
+  }
+  /** What was held back until now goes out, and what was only known of is asked for again. */
+  async setWay(way: Way) {
+    const was = this.way
+    save('way', (this.way = way))
+    if (was === 'send') {
+      const stubs = new Set([...this.#rows.values()].filter((s) => s.row.stub).map((s) => s.id))
+      for (const id of stubs) this.#rows.delete(id)
+      await this.saved()
+      await db.forgetRows(stubs)
+    }
+    if (was === 'receive') this.#keep([...this.#rows.values()].filter((s) => s.own && !s.hid).map((s) => s.row))
+    await this.saved()
+  }
+  carries = (id: string) => this.#carried?.includes(id) ?? true
+  /** `undefined` for all of them, also those to come. */
+  setCarried(ids: string[] | undefined) {
+    save('tabs', (this.#carried = ids))
+  }
+  carry(id: string, on: boolean) {
+    if (this.carries(id) === on) return
+    const now = this.#carried ?? this.allBoards.map((b) => b.id)
+    this.setCarried(on ? [...now, id] : now.filter((x) => x !== id))
   }
   /** Whether it is only put away here, and others still have it. */
   keptElsewhere = (kind: Kind, id: string) => {
@@ -339,7 +377,11 @@ class Store {
       const same = from !== undefined && incoming && JSON.stringify(row) === JSON.stringify(incoming[i])
       const s: db.Stored = { id: row.id, row, rev: ++this.#rev, ...(same ? { from } : {}), first: other ? 0 : (old?.first ?? old?.rev ?? this.#rev) }
       // Deleted by another device as well, it is no longer only put away.
-      if (hidden && old?.hid && (alive(row) || (old.own && !other))) Object.assign(s, { hid: old.hid }, old.own && !other ? { own: true } : {})
+      const away = hidden && old?.hid && (alive(row) || (old.own && !other))
+      // On a device that only receives, what begins here stays here.
+      const own = !other && !row.stub && (old?.own ? away || this.way === 'receive' : this.way === 'receive' && !old && !isAbout(row, this.me.id))
+      if (away) s.hid = old.hid
+      if (own) s.own = true
       this.#set(s)
       return s
     })
@@ -385,7 +427,7 @@ class Store {
   #hear(list: db.Stored[]) {
     for (const s of list) {
       const old = this.#rows.get(s.id)
-      const row = merge(old?.row, s.row)
+      const row = old?.row.stub || s.row.stub ? (!old || s.rev > old.rev ? s.row : old.row) : merge(old?.row, s.row)
       this.#hlc.see(latest(s.row))
       this.#rev = Math.max(this.#rev, s.rev)
       if (row !== old?.row || (s.rev > old.rev && (s.hid !== old.hid || s.own !== old.own))) this.#set({ ...s, row })
@@ -399,7 +441,17 @@ class Store {
     const incoming: Row[] = []
     for (const r of rows) {
       this.#hlc.see(latest(r))
-      const old = this.#rows.get(r.id)?.row
+      const here = this.#rows.get(r.id)?.row
+      if (r.stub) continue
+      const old = here?.stub ? undefined : here
+      if (this.way === 'send' && from !== 'file' && from !== 'trial' && !comes(r, (id) => { const x = this.#rows.get(id)?.row; return !!x && !x.stub })) {
+        const stub = stubFor(r, here)
+        if (stub) {
+          changed.push(stub)
+          incoming.push(stub)
+        }
+        continue
+      }
       const row = merge(old, r)
       // Another device has it after all. So it can be told what becomes of it.
       if (row !== old || (from !== 'file' && from !== 'trial' && this.#rows.get(r.id)?.own)) {
@@ -415,7 +467,7 @@ class Store {
     // The starting set is on every device already.
     return { rows: rows.map((s) => bare(s.row)).filter((r) => latest(r) !== SEED), rev: this.#rev }
   }
-  raw = (id: string) => this.#rows.get(id)
+  raw = (id: string) => { const s = this.#rows.get(id); return s?.row.stub ? undefined : s }
   /** Also what every device begins with. Without what was deleted. */
   everything = (): Row[] => [...this.#rows.values()].filter(shown).map((s) => s.row)
   /**
@@ -471,7 +523,12 @@ class Store {
   /** The cards behind contexts, and behind an @. */
   contexts = $derived(this.all('context'))
   nouns = $derived(this.all('noun'))
-  boards = $derived(this.all('board').sort((a, b) => a.order - b.order))
+  allBoards = $derived(this.all('board').sort((a, b) => a.order - b.order))
+  /** Those this device carries along. One has to be there, whatever became of the others. */
+  boards = $derived.by(() => {
+    const some = this.allBoards.filter((b) => this.carries(b.id))
+    return some.length ? some : this.allBoards
+  })
   settings: Settings = $derived({ ...settingDefaults, ...Object.fromEntries(this.all('setting').map((s: Setting) => [s.id, s.value])) })
 
   /**

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { phrase } from '../core/bundle'
   import { ago } from '../core/time'
+  import type { Way } from '../core/ways'
   import { shareFile } from '../platform/device.svelte'
   import { allow, isAllowed } from '../platform/hosts'
   import { load, save } from '../platform/local'
@@ -18,9 +19,20 @@
   import Scan from './Scan.svelte'
 
   void peers.open()
-  type Way = '' | 'scan' | 'direct' | 'relay' | 'file' | 'open'
-  let way = $state<Way>(route.query.has('relay') ? 'relay' : '')
+  type How = '' | 'scan' | 'direct' | 'relay' | 'file' | 'open'
+  let way = $state<How>(route.query.has('relay') ? 'relay' : '')
   let error = $state('')
+  const WAYS: [Way, string, string][] = [
+    ['both', 'Send and receive', 'The same on all of them'],
+    ['send', 'Only send', 'For a phone on the go. What you log here goes to the others, and what they log does not come here. Trackers, tabs and cards still do'],
+    ['receive', 'Only receive', 'To look things up, or as a copy. Everything comes here, and nothing you do here goes out'],
+  ]
+  async function turn(way: Way) {
+    if (way === store.way) return
+    busy = true
+    await peers.setWay(way)
+    busy = false
+  }
   const list = $derived([...peers.list].sort((a, b) => (b.last ?? 0) - (a.last ?? 0)))
 
   // Relay
@@ -85,7 +97,7 @@
     }
     busy = false
   }
-  const choose = (w: Way) => {
+  const choose = (w: How) => {
     way = w
     error = ''
     invite = null
@@ -149,7 +161,7 @@
         {const s = $derived(peers.state[p.room])}
         <div class="row peer">
           <span class={['dot', { on: s?.open && !s.error }]}></span>
-          <span class="grow"><b>{p.device ? peers.nameOf(p.device) : 'Not scanned yet'}</b><br /><span class="small dim">{p.relay ? (s?.error ?? (s?.open ? 'By itself' : 'Relay not reached')) : 'When you scan or send a file'}{p.last ? `, last ${ago(p.last, Date.now())}` : ''}</span></span>
+          <span class="grow"><b>{p.device ? peers.nameOf(p.device) : 'Not scanned yet'}</b><br /><span class="small dim">{#if p.device && peers.device(p.device)?.way}{peers.device(p.device)?.way === 'send' ? 'Only sends' : 'Only receives'} · {/if}{p.relay ? (s?.error ?? (s?.open ? 'By itself' : 'Relay not reached')) : 'When you scan or send a file'}{p.last ? `, last ${ago(p.last, Date.now())}` : ''}</span></span>
           <button type="button" class="button small quiet" onclick={() => peers.forget(p.room)}>Forget</button>
         </div>
       {/each}
@@ -162,7 +174,7 @@
     <div class="ways">
       {#if canConnect()}<button type="button" class="way" onclick={() => choose('direct')}><b>Next to each other</b><span class="small dim">Show a code, scan a code. Directly over Wi-Fi, nothing to set up</span></button>
       {:else}<div class="way off"><b>Next to each other</b><span class="small dim">This browser cannot talk to devices directly</span></div>{/if}
-      <button type="button" class="way" onclick={() => choose('file')}><b>As a file</b><span class="small dim">Encrypted, through AirDrop or anything else</span></button>
+      {#if store.way !== 'receive'}<button type="button" class="way" onclick={() => choose('file')}><b>As a file</b><span class="small dim">Encrypted, through AirDrop or anything else</span></button>{/if}
       <button type="button" class="way" onclick={() => choose('relay')}><b>Over your own relay</b><span class="small dim">By itself from then on, even if one is asleep</span></button>
     </div>
     <label class="button">Open a file<input class="sr" type="file" onchange={async (e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) { choose('open'); await receive(new Uint8Array(await f.arrayBuffer())) } }} /></label>
@@ -171,8 +183,17 @@
 <section class="card stack">
   <h2>This device</h2>
   <label class="small dim">Name<input bind:value={name} maxlength="40" onchange={() => name.trim() && (store.rename(name.trim()), list.length && peers.introduce())} /></label>
+  <div role="radiogroup" aria-label="Which way" class="ways">
+    {#each WAYS as [id, name, about] (id)}<button type="button" class="way" role="radio" aria-checked={store.way === id} disabled={busy} onclick={() => turn(id)}><b>{name}</b><span class="small dim">{about}</span></button>{/each}
+  </div>
   <label class="row spread"><span>Capture only<br /><span class="small dim">Recordings and pictures move to your other devices. They are deleted here once another one has confirmed them; a small preview stays</span></span><input type="checkbox" switch checked={peers.light} onchange={(e) => peers.setLight(e.currentTarget.checked)} /></label>
-  <label class="row spread"><span>Deleting here stays here<br /><span class="small dim">For a phone that only collects. What another device already has stays there, and what none has yet is never sent. What they delete goes here as well</span></span><input type="checkbox" switch checked={store.collects} onchange={(e) => store.setCollects(e.currentTarget.checked)} /></label>
+  {#if store.way === 'both'}<label class="row spread"><span>Deleting here stays here<br /><span class="small dim">What another device already has stays there, and what none has yet is never sent. What they delete goes here as well</span></span><input type="checkbox" switch checked={store.collects} onchange={(e) => store.setCollects(e.currentTarget.checked)} /></label>{:else}<p class="small dim">What you delete here stays on your other devices, if they have it. What they delete goes here as well.</p>{/if}
+  {#if store.allBoards.length > 1}
+    <div role="group" aria-label="Tabs on this device">
+      <p>Tabs on this device<br /><span class="small dim">For a day out, one may be enough. The others stay on your other devices</span></p>
+      <div class="row wrap">{#each store.allBoards as b (b.id)}{const on = $derived(store.boards.includes(b))}<button type="button" class="chip" aria-pressed={on} disabled={on && store.boards.length === 1} onclick={() => store.carry(b.id, !on)}>{b.name}</button>{/each}</div>
+    </div>
+  {/if}
   {#if store.deleted.length}<a class="small" href="#/more/deleted">What was deleted</a>{/if}
 </section>
 
@@ -190,6 +211,10 @@
     border: 1px solid var(--line);
     border-radius: 12px;
     text-align: left;
+  }
+  .way[aria-checked='true'] {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
   }
   .off {
     opacity: 0.6;

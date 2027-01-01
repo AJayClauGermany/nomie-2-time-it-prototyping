@@ -35,7 +35,7 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |
 | **More → Alerts**     | What this device may tell you, how, and what works while it is locked              |
 | **More → Settings**   | When a new day begins, text size, units, first day of the week, what opens first, a lock, and the language: English, German, Italian or Chinese |
-| **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay             |
+| **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay. Each one can send and receive, only send or only receive, and carry only some tabs |
 | **More → Deleted**    | Bring back what was deleted in the last 30 days. Devices has a switch for a phone that only collects |
 | **More → Permissions** | Camera, microphone and others: what is allowed, why not, and switches            |
 | **More → Plugins**    | Code from others that cannot reach the internet, and sees only what you allow      |

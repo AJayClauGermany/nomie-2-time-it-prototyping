@@ -28,6 +28,8 @@ export interface Row {
   wiped?: true
   /** When it was last brought back. */
   life?: string
+  /** Not here, only known of: two numbers that stand for what it is elsewhere, see `compare.ts`. Never leaves the device. */
+  stub?: [number, number]
   /** When it was first written down, in milliseconds. Missing in rows from before this was kept. */
   made?: number
 }
@@ -162,7 +164,7 @@ export function full(x: unknown): unknown {
 }
 
 /** Rows from outside, without those that make no sense. */
-export const readRows = (list: unknown[]): Row[] => list.map(full).filter(isRow)
+export const readRows = (list: unknown[]): Row[] => list.map(full).filter((x) => isRow(x) && !x.stub) as Row[]
 
 /** A row from outside: checked before it is trusted. */
 export function isRow(x: unknown): x is Row {

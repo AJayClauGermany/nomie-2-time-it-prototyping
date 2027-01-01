@@ -61,12 +61,15 @@ export function add(t: Shared, want: { trackers: ReadonlySet<string>; goals: boo
     const there = (tag: string) => /^[@+]/.test(tag) || store.byTag.has(tag)
     const last = <T extends { order: number }>(list: T[]) => Math.max(0, ...list.map((x) => x.order)) + 1
     if (want.boards) for (const b of t.boards) {
-      const old = store.boards.find((x) => x.name.toLowerCase() === b.name.toLowerCase() && !x.all)
+      const old = store.allBoards.find((x) => x.name.toLowerCase() === b.name.toLowerCase() && !x.all)
       const tiles = b.tiles.filter((x) => there(x.tag) && !old?.tiles.some((y) => y.tag === x.tag))
-      if (old) store.put('board', old.id, { tiles: [...old.tiles, ...tiles], groups: { ...b.groups, ...old.groups } })
+      if (old) {
+        store.carry(old.id, true)
+        store.put('board', old.id, { tiles: [...old.tiles, ...tiles], groups: { ...b.groups, ...old.groups } })
+      }
       else if (tiles.length || b.all) {
         const id = newId()
-        store.put('board', id, { ...b, tiles, order: last(store.boards) })
+        store.put('board', id, { ...b, tiles, order: last(store.allBoards) })
         tabs.pick(id)
       }
     }

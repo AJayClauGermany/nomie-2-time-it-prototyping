@@ -1,7 +1,7 @@
 import { partsOf, sumOf, unlike } from './compare'
 import { aesKey, derive, open, seal, sha256, text, toBase64, unzip, utf8, zip } from './crypto'
 import { readRows, slim, type Row } from './rows'
-import { VERSION, type Host } from './sync'
+import { maySend, VERSION, type Host } from './sync'
 
 type Bytes = Uint8Array<ArrayBuffer>
 
@@ -64,7 +64,7 @@ export async function send(box: Box, host: Host, mate: Mate, { parts, ask }: { p
   const all = host.changes(0, '').rows
   const { rows: news, rev } = host.changes(from, from && mate.device ? mate.device : '')
   const answer = parts ? unlike(all, parts) : []
-  const rows = !parts ? news : from ? [...new Set([...news, ...answer])] : answer
+  const rows = (!parts ? news : from ? [...new Set([...news, ...answer])] : answer).filter((r) => maySend(host, r))
   const read = mate.device ? host.cursor(mate.device) : undefined
   const letter: Letter = {
     v: VERSION, device: host.device, name: host.name, epoch: host.epoch, rev, read, rows: (mate.v ?? 1) < 2 ? rows : rows.map(slim),
@@ -113,7 +113,8 @@ export async function receive(box: Box, host: Host, mate: Mate): Promise<News | 
     await host.setCursor(letter.device, letter.epoch, letter.rev)
   }
   return {
-    mate: { ...mate, device: letter.device, name: letter.name, v: letter.v, ...(letter.read ? { read: letter.read } : {}) },
+    // Without it, the writer starts over, for example because it takes what it did not before.
+    mate: { ...mate, device: letter.device, name: letter.name, v: letter.v, read: letter.read },
     rows: rows.length,
     ...(letter.sum && caughtUp ? { same: letter.sum === sumOf(host.changes(0, '').rows) } : {}),
     ...(letter.parts ? { parts: letter.parts } : {}),

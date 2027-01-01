@@ -84,7 +84,8 @@
   const later = $derived(asks.waiting.filter((w) => w.mark === 'end' && !(lab.pick('stop') === 'inline' && tiles.some((t) => t.tag === w.tracker.tag))))
   const theme = $derived(store.all('theme').find((t) => t.from <= today && today <= t.until))
   const earned = $derived(store.settings.streaks ? awards(store.ix).filter((a) => a.day === today) : [])
-  const fresh = $derived(store.ix.spans.length === 0 && store.ix.notes.length === 0)
+  // A phone that only sends was prepared elsewhere.
+  const fresh = $derived(store.way !== 'send' && store.ix.spans.length === 0 && store.ix.notes.length === 0)
   const long = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
   /** At one in the morning, the calendar and the person disagree about what day it is. */
   const late = $derived(dayOf(clock.minute, undefined, 0) !== today)

@@ -49,7 +49,7 @@
       </div>
       <div class="row wrap">
         <button type="button" class="button small" onclick={() => back(b)}>Bring back</button>
-        <button type="button" class="button small quiet danger" onclick={() => wipe(b)}>{sure === keyOf(b) ? (first.hid === 'kept' ? 'Yes, on every device' : 'Yes, for good') : first.hid === 'kept' ? 'Delete everywhere' : 'Delete for good'}</button>
+        {#if first.hid !== 'kept' || store.way !== 'receive'}<button type="button" class="button small quiet danger" onclick={() => wipe(b)}>{sure === keyOf(b) ? (first.hid === 'kept' ? 'Yes, on every device' : 'Yes, for good') : first.hid === 'kept' ? 'Delete everywhere' : 'Delete for good'}</button>{/if}
       </div>
     </section>
   {:else}<p class="dim">Nothing was deleted lately.</p>{/each}
