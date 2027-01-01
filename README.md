@@ -1,6 +1,6 @@
 # Time It, prototype
 
-A place to find out what Time It should be: stopwatches first, habit tracking around them, and everything on your own device. It is meant to be thrown away. What was learned is in [docs/FINDINGS.md](docs/FINDINGS.md).
+A place to find out what Time It should be: stopwatches first, habit tracking around them, and everything on your own device. It is meant to be thrown away. What was learned is in [docs/FINDINGS.md](docs/FINDINGS.md). How it compares with Nomie, and what is missing to do all that Nomie does, is in [docs/NOMIE.md](docs/NOMIE.md).
 
 It is a static site without a server, an account or a UI framework. Svelte is the only library in the page, plus a QR code reader that loads when a browser has none, and ONNX Runtime if you fetch a model.
 

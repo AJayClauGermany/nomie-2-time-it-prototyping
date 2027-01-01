@@ -1,0 +1,275 @@
+# Time It and Nomie
+
+Where this prototype does what Nomie does, where it goes further, where it does something else, and what is still missing. It is written for whoever builds the next version, on whatever system, so it describes behaviour and data rather than screens in Svelte.
+
+**The rule for the next version:** someone who comes from Nomie finds everything Nomie could do. Spans, contexts and the rest are added on top, and nobody has to use them to get what they had.
+
+**Where it stands:** not there yet. Logging, units, contexts, search by day, import and sync are as good as Nomie's or better. Goals, dashboards, the ways of looking back, and about a dozen options and settings are missing. [What to build](#what-to-build-to-be-a-superset) lists them in order.
+
+| To find out | Read |
+| --- | --- |
+| How it compares with Nomie | This file |
+| What was tried, what worked and why | [FINDINGS.md](FINDINGS.md) |
+| The data, field by field | [FORMAT.md](FORMAT.md) |
+
+## What was compared
+
+- **Nomie** is Nomie 6, the last version, from its public source: [open-nomie/nomie6-oss](https://github.com/open-nomie/nomie6-oss) at `10c6b15`. Its hosted service ended in February 2023. A fork, [Daily Nomie](https://github.com/dailynomie/nomie6-oss), went on from there and was not looked at
+- **The prototype** is this repository at `8ebbb54`. It shares no code with Nomie. It only reads its backups and follows its way of writing
+- Both were compared by reading code, not by using them side by side. How each reads the same text was tried by running it ([below](#the-same-text-read-differently))
+- Nomie 2 to 5 were not compared. Something they had and Nomie 6 dropped would not show up here
+
+## How the prototype fits together
+
+Three kinds of things carry everything (`src/core/types.ts`):
+
+| | What it is | In Nomie |
+| --- | --- | --- |
+| **Note** | A moment, with text: `Slept badly #mood(2) @sam` | A log |
+| **Span** | A stretch with a start and maybe an end. One without an end is running | Nothing. A timer ends up as a number in a log |
+| **Tracker** | What a `#tag` means and how to ask for it | A tracker |
+
+- **The text is the truth, as in Nomie.** Values live in it, and totals, charts and contexts are worked out from it. So the data can be read without the app
+- **Notes hang on spans.** Laps, pauses and answers to questions are notes with a `span` and a `mark` (`start`, `lap`, `pause`, `resume`, `end`)
+- **Cards** add what text cannot say: nouns for `@`, contexts for `+`
+- **Boards, themes, nudges, settings and plugins** are rows like all others, so one way of storing, syncing and exporting serves them all
+
+| Part | What it does | For the next version |
+| --- | --- | --- |
+| `src/core` | Reading text, units, spans, contexts, statistics, import, export, merging. No browser code | Port it, with its tests in `tests/unit` |
+| `src/state` | What is loaded, and everything a person can do to it | Port the behaviour |
+| `src/platform` | Storage, camera, speech, sync connections | Replace with what the system has |
+| `src/screens`, `now`, `days`, `insights`, `more`, `ui`, `inputs`, `charts` | What one sees | Build again, after the questions in [Lab](#open-questions-from-the-lab) are settled |
+
+## Feature by feature
+
+- **Further**: does what Nomie does, and more
+- **Same**: nobody would miss anything
+- **Partly**: some of it is there
+- **Missing**: to be built
+- **Different**: left out or replaced on purpose, which [needs a decision](#decisions-to-make)
+
+### Logging
+
+| Nomie | Here | What is different |
+| --- | --- | --- |
+| Tap a tracker to log it | **Further** | Every tap can be undone |
+| Tally, value, range, pick list, timer, combo | **Further** | Also yes/no and words, 17 controls to choose from, and words along a scale |
+| Pick lists that contain `#`, `@` or `+` | **Missing** | Only plain words. The import drops the others |
+| Free text with `#`, `@`, `+` and completion | **Further** | Also Markdown, voice and pictures, and text that is sorted into entries afterwards |
+| Sum or mean for a day | **Further** | Also last, highest, lowest, and how far a meter rose |
+| About 60 units, as labels | **Further** | Units are converted: `#water(12oz)` counts in ml. Anything else works as a name |
+| A default value | **Partly** | Offers the usual one or the last one. None can be set |
+| Save on Tap | **Partly** | Ticks save at once, others ask. It cannot be chosen per tracker |
+| Also Include: adds text to each log | **Missing** | |
+| Ignore zeros when averaging | **Missing** | |
+| Arithmetic: `#pages(10+5)` | **Same** | |
+| Log for another time | **Same** | And keeps when it was really written down |
+| Where it was logged, map picker, favourite places | **Partly** | Can remember where, and places have cards. No map, and no choosing another place while logging |
+| Todos with `[ ]` anywhere | **Partly** | Only as list items: `- [ ] call mum` |
+| Pin a log to the top of its day | **Missing** | |
+| Positivity score, by rule or by hand | **Missing** | |
+| Mind, Body and Spirit per tracker | **Missing** | |
+| Writing prompts, own ones, by time of day | **Partly** | One fixed question a day, under Theme |
+
+### Trackers, tabs, people and contexts
+
+| Nomie | Here | What is different |
+| --- | --- | --- |
+| Name, emoji, colour, scale with labels | **Same** | Eight colours instead of any |
+| A picture instead of an emoji | **Missing** | For trackers, people and contexts |
+| Duplicate a tracker, share it as a file | **Missing** | |
+| Tabs, sorted by hand | **Further** | Also groups, sizes, and tabs that open at their time of day |
+| People and contexts on a tab | **Missing** | They have their own lists under More |
+| Tabs for all trackers, people or contexts | **Missing** | |
+| A tracker library | **Partly** | 10 ready-made sets. Single ones are made by hand |
+| Templates with trackers, tabs, dashboards and goals, also from a link | **Missing** | |
+| People with notes and when they were last mentioned | **Further** | Also places and things, and how they compare |
+| Contexts with a length in days | **Further** | See [Contexts](#contexts-that-last). But a card cannot hold a usual length |
+| Several timers at once, with a list | **Further** | See [Spans](#spans) |
+
+### Looking back
+
+| Nomie | Here | What is different |
+| --- | --- | --- |
+| Timeline by day, edit and delete | **Further** | As a list, a calendar or ribbons of two weeks, with times that can be dragged |
+| Search, with recent searches | **Partly** | Finds words in notes and shows the last 40. No filters, nothing saved |
+| On This Day | **Missing** | |
+| Charts by day, week, month, 3 or 6 months, year | **Partly** | Charts, but not these ranges to choose from |
+| Time of day, and what goes with what | **Further** | Sentences that say how sure they are, with a delay of days if there is one |
+| Moving averages, running totals, trends, log scale | **Missing** | |
+| Map of where something was logged | **Missing** | |
+| Calendar of one tracker | **Missing** | The calendar shows a day |
+| Several dashboards, 12 widgets, time ranges | **Different** | Insights chooses what to say. Nobody can arrange their own |
+| Goals: at least, at most or exactly so much a day | **Different** | A theme for a season instead |
+| Streaks and awards | **Different** | Never counts days in a row, or days missed |
+
+Nomie's widgets are: value, latest note, bar chart, line chart, lowest and highest, map, todos, Mind/Body/Spirit, positivity, last used, text, and plugins.
+
+### Data, settings and plugins
+
+| Nomie | Here | What is different |
+| --- | --- | --- |
+| Works offline, on the device | **Same** | |
+| Sync through a CouchDB server | **Different** | Directly between devices, as a file, or through an own relay. Encrypted |
+| Backup and restore | **Further** | One documented JSON, with recordings and pictures |
+| A reminder to back up | **Missing** | |
+| CSV export with ranges and a selection | **Partly** | All of it, as one row a day with the totals. No row for each log |
+| Import any CSV | **Missing** | Only Nomie's own |
+| Plugins | **Different** | Cannot reach the internet. They also cannot yet search notes, react to new ones, keep data of their own or stand in the capture menu |
+| PIN lock | **Missing** | |
+| Light, dark and automatic | **Same** | |
+| Font size, first day of the week, metric or imperial | **Missing** | |
+| English, German, Italian, Chinese | **Missing** | English only |
+| Which screen opens first | **Missing** | |
+| Command palette: search, log, settings | **Missing** | |
+
+**In Nomie's code, but not working there**, so nothing to catch up with: weekly and monthly goals (always set to a day), Find and Replace (its window is commented out), sharing a log as a picture (also), and the start of a log (one second before its end, never used).
+
+## The same text, read differently
+
+Whoever reads Nomie's data has to know these. Tried by running this prototype's copy of Nomie's reader next to its own.
+
+| Text | Nomie | Here |
+| --- | --- | --- |
+| `#mood`, no value | 1 | Mentioned, without an amount. For a tally still 1 |
+| `#run(35:00)` | **35 hours** | **35 minutes** |
+| `#run(7:45)` | 7 h 45 min | The same. Below 24 it takes whichever is nearer to the usual length |
+| `#x(1,5)` and `#x(1,500)` | 1 | 1.5 and 1500 |
+| `#pages(3-5)` | −2 | Between 3 and 5 |
+| `#x(3x8)` | 3 | 24, as three times 8 |
+| `#lunch($12)`, `#x(no)` | Not a number | 12 $, and the word “no” |
+| `#chips.lays(2)` | `chipslays` | `lays`, a kind of `chips` |
+| `#75hard`, `#5k` | A tracker | No tag, since tags begin with a letter. The import renames it to `#_75hard` |
+| `#run (5)` | Two things: `run`, and a 5 | `#run` without an amount |
+| `+holiday(3)` | The number 3 | Three days of holiday |
+| `@home` | A person | A person, a place or a thing |
+
+Other differences in the data:
+
+- **A day** ends when someone goes to sleep, not at midnight. Midnight can be chosen
+- **The offset** of a time has the other sign: minutes east of UTC here, west in Nomie
+- **A log's time** is its end in Nomie. A span here has both
+- **Untouched answers.** Nomie saves 1 for every slider, timer and list in a combo that nobody touched. The import leaves out timers and lists, and asks about scales
+
+## What is added on top
+
+### Spans
+
+The main step beyond Nomie. Nomie can say that someone slept 7:45 hours. A span also says from when to when, what interrupted it, what was noted during it, and what came before and after.
+
+| | |
+| --- | --- |
+| **Record** | Start, stop, pause and lap. Countdowns that go on, stop or start the next one, with long breaks |
+| **Write** | `#run(7:10-7:45)` or `#run(35m)` becomes one without a timer |
+| **Ask** | Questions at the start, at each lap and at the end: how awake before, how it went after |
+| **Attach** | A note finds its span by time, also shortly before or after. “Strange dream” belongs to that night |
+| **Overlap** | Timers in the same lane replace each other, like tasks. Others run side by side, like work and music |
+| **Correct** | Drag either end. Forgotten timers ask. Gaps in a day show as not accounted for, and can be filled |
+| **Be unsure** | “About an hour” is kept as such, and a total says how far off it may be |
+| **Look** | Full screen with only the time, and a dark one for the nightstand |
+
+**What has to stay true in any system:**
+
+1. A span without an end is running. Only the start is stored, so it is right after a restart
+2. Its length is the end minus the start, less its pauses
+3. Each end has its own offset, so a flight is as long as it was
+4. Laps, pauses and answers are notes. A program that only knows notes loses nothing it could read
+5. A day's total of a timer is a number like any other, so charts and formulas work with it, and goals can
+6. Deleting a tracker or a card does not change what was written
+
+### Contexts that last
+
+In Nomie, `+vacation` marks a log, and its card may say it lasts some days. Here it is a stretch of days with its own start and end: `+travel(until friday)`, `+travel(to Rome, 5 days)`, `+travel(end)`. It is worked out from the notes each time.
+
+- It can change Now: bring a tab to the front, put others away, keep reminders quiet
+- Its days can be left out of the usual patterns, or compared with them
+- It knows its places and people, so Paris can be compared with Rome
+
+Together with spans, this is what answers “what was going on at the time?”: the span it happened in, the context it fell into, and who and what was there.
+
+### The rest
+
+| | | More |
+| --- | --- | --- |
+| **Amounts** | Kinds (`#coffee.latte`), parts (`#sandwich(#bread(2 slices))`), nutrition from a packet, one value worked out from others | [Units](FINDINGS.md#units-kinds-and-parts), [Formulas](FINDINGS.md#one-value-from-others) |
+| **Not exact** | `#calories(~500)`, `#calories(400-600)` | [What is not exact](FINDINGS.md#what-is-not-exact) |
+| **Just talk** | Say everything in one go. It is sorted on the device, and can be looked over | [Talk first](FINDINGS.md#talk-first-sort-later) |
+| **Insights** | Patterns corrected for the many that were tried, so fewer are chance | [Keep](FINDINGS.md#keep) |
+| **Theme and nudges** | A direction for a season, and small things to try, judged by whether they change anything | [Keep](FINDINGS.md#keep) |
+| **Alerts** | What a device may tell, and how | [Alerts](FINDINGS.md#alerts) |
+| **Assistants** | Off. They see only what is allowed | [README](../README.md) |
+
+## What to build to be a superset
+
+**1. Lose nothing on the way in.** First, because whoever moves over early cannot easily catch up: a later backup adds what is new, and does not go back to what is already there.
+
+- Says so today, and leaves out: goals, dashboards, saved searches, writing prompts, plugins, pinned logs, positivity scores, pictures of people, added text, contexts with a length
+- **Leaves out without saying so:** which tab a tracker was on (all end up on the first one), people and contexts on tabs, pick list entries with `#`, `@` or `+`, and templates, awards and own units. Of trackers: their picture, default value, Save on Tap, Ignore zeros, focus and scoring rules
+- Until each has a place, keep the original as it was and next to what it became, so a later version can pick it up
+
+**2. What people open Nomie for every day**
+
+- Goals, also by week and month, and for spans: “at least 7 hours of sleep”, “in bed before 23:00”
+- Dashboards with Nomie's widgets and ranges, where a span is as good a source as a number
+- On This Day, pinned notes, a calendar per tracker
+- Search with filters for tags, people, contexts and dates
+- People and contexts as tiles
+
+**3. Options of trackers**
+
+- Default value, Save on Tap, Also Include, Ignore zeros, tags in pick lists, pictures, duplicating
+- Positivity and Mind/Body/Spirit. Both can be worked out from rules on the tracker, and only a score given by hand has to be stored
+- A usual length on the card of a context
+
+**4. Settings and access**
+
+- PIN or the lock of the system, languages, font size, first day of the week, units, first screen
+- Put all text in one place from the first day. Adding languages later is far more work
+
+**5. The rest**
+
+- Templates and single trackers to share, any CSV in, CSV of a range out, a reminder to back up
+- Map, moving averages, trends, running totals, todos in one list, own prompts, streaks and awards, command palette
+- More for plugins, as far as the [decision below](#decisions-to-make) allows
+
+## Decisions to make
+
+In these the prototype disagrees with Nomie on purpose, so “a superset” and “what we learned” pull in different directions. The suggestion is the same for most: **offer Nomie's way, switched off for new people and on for those whose backup uses it.**
+
+| Question | The prototype | Nomie | Suggestion |
+| --- | --- | --- | --- |
+| Goals | None. A theme cannot be failed | A target for each day | Have both |
+| Streaks and awards | Never counted | Counted and celebrated | Off unless wanted. They only need data that is there |
+| Dashboards | Insights chooses, and stays quiet when unsure | Everyone builds their own | Have both, on separate screens |
+| Plugins | No internet, and only the values of tags they were given | Any web page, with what it asks for | Keep them shut in. Add events, search and storage, each to be allowed. Nomie's plugins will not run, and that has to be said |
+| CouchDB | Gone | The only way to sync | Leave it out, but bring its data in through a backup |
+| `#mood` without a value | No amount | 1 | Keep this one. The import shows where totals differ |
+| Deleting | Always wins, also over a later change elsewhere | – | Decide before there is real data |
+
+Plugins and CouchDB are the two where the suggestion stays short of a true superset.
+
+### Open questions from the Lab
+
+The prototype has several working answers to each of these, and nobody has chosen yet. It starts with the first. The next version needs one answer, or a setting (`src/lab/list.ts`).
+
+| Question | Answers that work |
+| --- | --- |
+| How is Now laid out? | Grid · one big timer · rows |
+| What does a running timer show? | Digits · bar against the usual · laps · rings |
+| How does a countdown show what is left? | Disc · bar · digits |
+| How does one lap without looking? | A button · anywhere on the timer |
+| When do the questions at the end come? | Right away · in the tile · whenever |
+| How are several asked at once? | One card · one at a time · a sentence |
+| How is a time corrected? | Nudge · ring · fields |
+| When does what one says become numbers? | Afterwards · while typing |
+| How does a note find its timer? | By time · by choice |
+| How does a day look back? | List · calendar · ribbons |
+| How do insights speak? | Sentence and chart · sentences · one a day |
+
+## Before calling it a superset
+
+- [ ] Every row above that says **Partly** or **Missing** is built, or someone decided against it and it says so here
+- [ ] A backup that uses every feature of Nomie comes in, and whatever does not fit is named
+- [ ] Someone can use it for a week as they used Nomie, without ever starting a timer
+- [ ] The same backup gives the same totals in both, or a reason for each difference. The [import](FINDINGS.md#coming-from-nomie) already checks this
