@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { life } from '../core/span'
   import { tokensOf } from '../core/index'
   import { prose } from '../core/text'
@@ -20,6 +21,7 @@
   const before = $derived(Math.max(HOUR, Math.min(6 * HOUR, usual * 0.8)))
   const after = $derived(Math.max(HOUR, Math.min(4 * HOUR, usual * 0.5)))
   const longest = $derived(Math.max(...spans.map((s) => s.end! - s.start), HOUR / 4))
+  const ends = $derived(by === 'end' ? `the end` : `the start`)
   const from = $derived(by === 'end' ? -longest - before : -before)
   const to = $derived(by === 'end' ? after : longest + after)
   const x = (ms: number) => ((ms - from) / (to - from)) * 100
@@ -52,7 +54,7 @@
     </div>
   {/each}
 </div>
-<p class="small dim say">{#if on}<span class="num">{clockText(minuteOf(on.note.at, on.note.off), store.settings.hour12)}</span>, {human(on.note.at - (by === 'end' ? on.span.end! : on.span.start))} {on.note.at < (by === 'end' ? on.span.end! : on.span.start) ? 'before' : 'after'} the {by}: {on.note.text}{:else}Tap a mark to read it. The line is the {by} of {t.label.toLowerCase()}.{/if}</p>
+<p class="small dim say">{#if on}<span class="num">{clockText(minuteOf(on.note.at, on.note.off), store.settings.hour12)}</span>, {human(on.note.at - (by === 'end' ? on.span.end! : on.span.start))} {on.note.at < (by === 'end' ? on.span.end! : on.span.start) ? 'before' : 'after'} {ends}: {on.note.text}{:else}Tap a mark to read it. The line is {ends} of {low(t.label)}.{/if}</p>
 
 <style>
   .tex {

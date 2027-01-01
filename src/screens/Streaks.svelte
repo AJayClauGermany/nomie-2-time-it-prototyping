@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { awards, daysWith, streakOf } from '../core/streaks'
   import { dateOf, dayBegins, daysBetween } from '../core/time'
   import { goals } from '../state/goals'
@@ -46,7 +47,7 @@
   {#if next.length}
     <section class="card stack tight">
       <h2>Still to come</h2>
-      {#each next as a (a.id)}<div><div class="row spread"><span>{a.emoji} {a.name}</span><span class="small dim num">{a.have.toLocaleString()} of {a.need.toLocaleString()}</span></div><progress value={a.have} max={a.need} aria-label={a.name}></progress></div>{/each}
+      {#each next as a (a.id)}<div><div class="row spread"><span>{a.emoji} {a.name}</span><span class="small dim num">{a.have.toLocaleString(locale())} of {a.need.toLocaleString(locale())}</span></div><progress value={a.have} max={a.need} aria-label={a.name}></progress></div>{/each}
     </section>
   {/if}
 {/if}

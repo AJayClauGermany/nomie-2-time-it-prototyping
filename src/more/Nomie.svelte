@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { study, type Plan, type Study } from '../core/migrate'
   import { ImportError, readNomie } from '../core/nomie'
   import type { Outcome } from '../core/patterns'
@@ -64,14 +65,14 @@
   {#if was}
     <section class="card stack">
       <h2>Your backup, as it was</h2>
-      <p class="num">Kept on this device since {new Date(was.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, {(was.bytes / 1e6).toLocaleString('en', { maximumFractionDigits: 1 })} MB. When Time It learns something new from Nomie, read it again: only what is missing is added.</p>
+      <p class="num">Kept on this device since {new Date(was.at).toLocaleDateString(locale('en-GB'), { day: 'numeric', month: 'long', year: 'numeric' })}, {(was.bytes / 1e6).toLocaleString(locale('en'), { maximumFractionDigits: 1 })} MB. When Time It learns something new from Nomie, read it again: only what is missing is added.</p>
       <div class="row wrap"><button type="button" class="button small" disabled={busy} onclick={() => read(() => readOriginal(was!))}>Read it again</button><button type="button" class="button small" onclick={saveOriginal}>Save it as a file</button><button type="button" class="button small quiet" onclick={() => void forgetOriginal().then(() => (was = undefined))}>Let go of it</button></div>
     </section>
   {/if}
   {#if from.length}
     <section class="card stack">
       <h2>From Nomie already</h2>
-      <p class="num">{from.length.toLocaleString('en')} notes and times. Bringing in a newer backup only adds what is new. What you changed or deleted here stays that way.</p>
+      <p class="num">{from.length.toLocaleString(locale('en'))} notes and times. Bringing in a newer backup only adds what is new. What you changed or deleted here stays that way.</p>
       {#if sure}
         <p>This removes all of them. What you added here stays, and so do the trackers.</p>
         <div class="row"><button type="button" class="button danger" onclick={remove}>Remove them</button><button type="button" class="button quiet" onclick={() => (sure = false)}>Cancel</button></div>

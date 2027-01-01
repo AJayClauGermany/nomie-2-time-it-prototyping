@@ -1,3 +1,4 @@
+import { low } from '../lang/lang'
 import { loosely, reach, together, trust } from './about'
 import type { Index } from './index'
 import type { Nudge, Tracker } from './types'
@@ -88,7 +89,7 @@ const less = (days: Iterable<string>, ...worth: (ReadonlyMap<string, number> | u
 }
 
 const label = (ix: Index, tag: string) => ix.trackers.get(tag)?.label ?? leafOf(tag).replaceAll('_', ' ')
-const lower = (s: string) => (/^[A-Z][A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
+const lower = (s: string) => (low(s) === s || /^[A-Z][A-Z]/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1))
 
 export function insights(ix: Index, hour12 = false): Insight[] {
   const out: Insight[] = []

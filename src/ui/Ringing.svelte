@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import type { Alert } from '../core/alerts'
   import { MIN } from '../core/time'
   import { aimIn } from '../state/actions'
@@ -34,7 +35,7 @@
     {#if runs || next || alert.kind === 'nudge'}
       <div class="row wrap">
         {#if runs}<button type="button" class="main" onclick={() => then(() => finish(runs))}>{alert.wake ? 'I’m up' : 'Stop'}</button>{/if}
-        {#if next}<button type="button" onclick={() => then(() => (runs && finish(runs), begin(next.tag)))}>Start {next.label.toLowerCase()}</button>{/if}
+        {#if next}<button type="button" onclick={() => then(() => (runs && finish(runs), begin(next.tag)))}>Start {low(next.label)}</button>{/if}
         {#if runs && alert.kind === 'aim'}<button type="button" onclick={() => then(() => (aimIn(runs, 5 * MIN), alerts.arm(alert.wake)))}>5 more minutes</button>{/if}
         {#if runs && alert.kind === 'long'}<button type="button" onclick={() => then(() => ui.show({ kind: 'span', id: runs.id }))}>It ended earlier</button>{/if}
         {#if alert.kind === 'nudge'}<button type="button" class="main" onclick={() => then(() => go('now'))}>Show me</button>{/if}

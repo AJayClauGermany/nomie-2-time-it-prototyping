@@ -4,6 +4,8 @@
   import { permissions } from '../platform/permissions.svelte'
   import { canListen, mayStay, where } from '../platform/speech'
   import { store, type Settings } from '../state/store.svelte'
+  import { LANGS } from '../lang/lang'
+  import { load, save } from '../platform/local'
   import { looks, SIZES } from '../state/device.svelte'
   import { places } from '../state/start'
   import { changeSystem, foreign } from '../state/trackers'
@@ -31,6 +33,8 @@
     <select value={s.bySleep ? 'sleep' : String(s.dayStart)} onchange={(e) => begin(e.currentTarget.value)}><option value="sleep">After I sleep</option>{#each [0, 1, 2, 3, 4, 5, 6] as h (h)}<option value={String(h)}>{h === 0 ? 'At midnight' : `At ${h}:00`}</option>{/each}</select></label>
   <label class="row spread set"><span class="grow"><b>Colours</b></span>
     <select value={s.colours} onchange={(e) => store.set('colours', e.currentTarget.value as Settings['colours'])}><option value="auto">Like the device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label class="row spread set"><span class="grow"><b>Language</b><br /><span class="small dim">Notes can be in any. Only sorting what you say knows English alone</span></span>
+    <select value={load('lang', '')} onchange={(e) => (save('lang', e.currentTarget.value || undefined), location.reload())}><option value="">Like the browser</option>{#each Object.entries(LANGS) as [id, name] (id)}<option value={id} lang={id}>{name}</option>{/each}</select></label>
   <label class="row spread set"><span class="grow"><b>Text</b><br /><span class="small dim">Only on this device</span></span>
     <select value={String(looks.size)} onchange={(e) => looks.resize(Number(e.currentTarget.value))}>{#each SIZES as [n, name] (n)}<option value={String(n)}>{name}</option>{/each}</select></label>
   <label class="row spread set"><span class="grow"><b>A week begins</b></span>

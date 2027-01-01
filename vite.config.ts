@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { wanted, wrap } from './scripts/texts.mjs'
 
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 /** The models of `npm run models`, if someone ran it. They are far too large for the repository. */
@@ -10,6 +12,21 @@ function models() {
   if (!existsSync('public/models/manifest.json')) return null
   const runtime = readFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm')
   return { ...JSON.parse(readFileSync('public/models/manifest.json', 'utf8')), 'runtime.wasm': { bytes: runtime.length, sha256: sha(runtime) } }
+}
+
+/** Puts a lookup around every text that people read, if it is in the lists. See `src/lang/lang.ts`. */
+function languages(): Plugin {
+  const known = new Set(Object.keys(JSON.parse(readFileSync('src/lang/de.json', 'utf8'))))
+  const lang = resolve('src/lang/lang.ts')
+  return {
+    name: 'languages',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!wanted(id)) return
+      const out = wrap(code, id, known, relative(dirname(id), lang).replace(/^(?!\.)/, './'))
+      return out === null ? undefined : { code: out, map: null }
+    },
+  }
 }
 
 /** Writes the service worker with a list of everything it has to keep. */
@@ -43,7 +60,8 @@ function offline(): Plugin {
 export default defineConfig({
   // Relative, so the same build works at the root of a server and in a folder on GitHub Pages.
   base: './',
-  plugins: [svelte(), offline()],
+  // The tests of single parts read the source as it is.
+  plugins: [...(process.env.VITEST ? [] : [languages()]), svelte(), offline()],
   define: { __MODELS__: JSON.stringify(models()) },
   worker: { format: 'es' },
   build: { modulePreload: false, target: ['safari18', 'chrome130', 'firefox133'], rolldownOptions: { input: { index: 'index.html' } } },

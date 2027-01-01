@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, low } from '../lang/lang'
   import { dayName } from '../charts/charts'
   import { toCalendar } from '../core/ics'
   import { newId } from '../core/id'
@@ -52,8 +53,8 @@
   let editing = $state(false)
   let ideal = $state('')
 
-  const when = (n: Nudge) => (n.when.kind === 'clock' ? `Around ${clockText(n.when.minute, store.settings.hour12)}` : `${n.when.kind === 'after' ? 'After' : 'Before'} ${store.tracker(n.when.tag).label.toLowerCase()}`)
-  const measure = (n: Nudge) => (n.watch ? `${n.watch.measure === 'total' ? '' : `the ${n.watch.measure} of `}${store.tracker(n.watch.tag).label.toLowerCase()}` : '')
+  const when = (n: Nudge) => (n.when.kind === 'clock' ? `Around ${clockText(n.when.minute, store.settings.hour12)}` : `${n.when.kind === 'after' ? 'After' : 'Before'} ${low(store.tracker(n.when.tag).label)}`)
+  const measure = (n: Nudge) => (n.watch ? `${n.watch.measure === 'total' ? '' : n.watch.measure === 'start' ? `the start of ` : `the end of `}${low(store.tracker(n.watch.tag).label)}` : '')
   const byText = (n: Nudge, by: number) => {
     if (n.watch!.measure !== 'total') return `${human(by * MIN)} ${by < 0 ? 'earlier' : 'later'}`
     return store.ix.isTime(n.watch!.tag) ? `${human(by * MIN)} ${by < 0 ? 'less' : 'more'}` : `${Math.abs(Math.round(by * 10) / 10)} ${by < 0 ? 'lower' : 'higher'}`
@@ -69,7 +70,7 @@
   <header>
     <div class="row spread"><h1>{theme.name}</h1><button type="button" class="button small quiet" onclick={() => (editing = !editing)}>{editing ? 'Done' : 'Edit'}</button></div>
     {#if theme.why && !editing}<p class="dim">{theme.why}</p>{/if}
-    <p class="small dim num">Day {daysBetween(theme.from, today) + 1}, until around {new Date(`${theme.until}T12:00`).toLocaleDateString(undefined, { month: 'long' })}</p>
+    <p class="small dim num">Day {daysBetween(theme.from, today) + 1}, until around {new Date(`${theme.until}T12:00`).toLocaleDateString(locale(), { month: 'long' })}</p>
   </header>
   {#if editing}
     <section class="card stack">

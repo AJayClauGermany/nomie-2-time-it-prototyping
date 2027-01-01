@@ -298,7 +298,7 @@
     <div class="scroll opts" role="group" aria-label="How long">
       {#each lengths(lasting.name) as l (l.raw)}<button type="button" class="chip" aria-pressed={(timeIn(lasting) ?? '') === l.raw} onpointerdown={(e) => e.preventDefault()} onclick={() => setLength(l.raw)}>{l.name}</button>{/each}
       <button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={askWho}>{isWhere(lasting.name) ? '📍 Where?' : '👤 With whom?'}</button>
-      <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength(`until ${e.currentTarget.value}`)} /></label>
+      <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength('until ' + e.currentTarget.value)} /></label>
     </div>
   {:else if under}
     <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}{#key under.tracker.tag}<Amount tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} />{/key}</div>

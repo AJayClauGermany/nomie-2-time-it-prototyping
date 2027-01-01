@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { addMonths, monthGrid, monthOf, weekdays } from '../core/periods'
   import { sourceOf } from '../core/source'
   import { store } from '../state/store.svelte'
@@ -13,7 +14,7 @@
   const sorted = $derived([...s.days.values()].filter((v) => v !== 0).sort((a, b) => a - b))
   const [low, high] = $derived([s.way === 'sum' || s.way === 'rise' ? 0 : (sorted[Math.floor(sorted.length * 0.05)] ?? 0), sorted[Math.floor(sorted.length * 0.95)] ?? 1])
   const shade = (v: number) => Math.round(18 + 82 * Math.max(0, Math.min(1, high === low ? 1 : (v - low) / (high - low))))
-  const title = $derived(new Date(`${month}T12:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }))
+  const title = $derived(new Date(`${month}T12:00`).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))
   const times = $derived(grid.flat().filter((d) => d.slice(0, 7) === month.slice(0, 7) && s.days.get(d)).length)
 </script>
 

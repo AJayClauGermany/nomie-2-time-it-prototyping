@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { t } from '../lang/lang'
+  import { locale } from '../lang/lang'
   import { LOOKS, windowOf, type Look } from '../core/periods'
   import { byHour, moving, over, running, sourceOf, trend } from '../core/source'
   import { clock as clockText, HOUR } from '../core/time'
@@ -19,7 +21,7 @@
   const w = $derived(windowOf(look, store.today, back, start))
   const hourly = $derived(look === 'day')
   const values = $derived(hourly ? byHour(store.ix, of, w.from) : w.buckets.map((b) => (b.from > store.today ? undefined : over(s, b.from, b.to))))
-  const month = (d: string, how: 'short' | 'long' = 'short') => new Date(`${d}T12:00`).toLocaleDateString(undefined, { month: how })
+  const month = (d: string, how: 'short' | 'long' = 'short') => new Date(`${d}T12:00`).toLocaleDateString(locale(), { month: how })
   const title = $derived(
     look === 'day' ? dayName(w.from) : look === 'week' ? `${dayName(w.from)} – ${dayName(w.to)}` : look === 'month' ? `${month(w.from, 'long')} ${w.from.slice(0, 4)}` : look === 'year' ? w.from.slice(0, 4) : `${dayName(w.from)} – ${dayName(w.to)} ${w.to.slice(0, 4)}`,
   )
@@ -28,7 +30,8 @@
     : w.buckets.map((b) => (b.from === b.to ? [dayName(b.from), look === 'week' ? weekdayName(weekday(b.from)) : dayTick(b.from)] : look === 'year' ? [`${month(b.from, 'long')} ${b.from.slice(0, 4)}`, month(b.from)] : [`${dayName(b.from)} – ${dayName(b.to)}`, `${dayTick(b.from)} ${month(b.from)}`])))
 
   const WIDE = { day: 3, week: 3, month: 7, quarter: 4, half: 4, year: 3 }
-  const unit = { day: 'hours', week: 'days', month: 'days', quarter: 'weeks', half: 'weeks', year: 'months' }
+  const unit = { day: t('hours'), week: t('days'), month: t('days'), quarter: t('weeks'), half: t('weeks'), year: t('months') }
+  const single = { day: t('hour'), week: t('day'), month: t('day'), quarter: t('week'), half: t('week'), year: t('month') }
   const adds = $derived(s.way === 'sum' || s.way === 'rise')
   const line = $derived(extra === 'average' ? moving(values, WIDE[look]) : extra === 'total' ? running(values) : undefined)
   const slope = $derived(extra === 'trend' ? trend(values) : undefined)
@@ -80,7 +83,7 @@
         <div><dt class="small dim">Highest day</dt><dd class="num">{s.show(Math.max(...dayValues))}</dd></div>
       {/if}
     </dl>
-    <Plot {cols} domain={[min, max]} {ticks} label="{name}, {title}" note={extra === 'trend' && slope ? `┄ ${slope.by >= 0 ? 'rises' : 'falls'} by ${s.show(Math.abs(slope.by))} every ${unit[look].slice(0, -1)}` : line ? `— ${words}` : ''}>
+    <Plot {cols} domain={[min, max]} {ticks} label="{name}, {title}" note={extra === 'trend' && slope ? `┄ ${slope.by >= 0 ? 'rises' : 'falls'} by ${s.show(Math.abs(slope.by))} every ${single[look]}` : line ? `— ${words}` : ''}>
       {#snippet marks({ x, bar, y, on })}
         {#if dots && !line}<polyline points={show(values, x, y)} fill="none" style:stroke={colour} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />{/if}
         {#each values as v, i (i)}

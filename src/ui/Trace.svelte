@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { human, MIN } from '../core/time'
   import { store } from '../state/store.svelte'
   /** When something was really written down. Closed, since it is only for those who look for it. */
@@ -12,7 +13,7 @@
     if (!('start' in row)) return { ms: trace.made - row.at, from: 'it was' }
     return row.end !== undefined && trace.made >= row.end ? { ms: trace.made - row.end, from: 'it ended' } : { ms: trace.made - row.start, from: 'it began' }
   })
-  const full = (ms: number) => new Date(ms).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: store.settings.hour12 })
+  const full = (ms: number) => new Date(ms).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: store.settings.hour12 })
   const long = (ms: number) => (ms >= 2 * 1440 * MIN ? `${Math.floor(ms / 1440 / MIN)} days` : human(ms))
 </script>
 

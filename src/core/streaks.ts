@@ -1,3 +1,4 @@
+import { locale } from '../lang/lang'
 import type { Index } from './index'
 import { sourceOf } from './source'
 import { addDays, daysBetween, HOUR } from './time'
@@ -96,12 +97,12 @@ export function awards(ix: Index): Award[] {
   const made = [...ix.trackers.values()].filter((t) => !['sleep', 'rested'].includes(t.tag))
   const began = made.flatMap((t) => ix.of(t.tag)[0]?.day ?? []).sort()
   steps('trackers', '🎨', [1, 10, 25], (n) => (n === 1 ? 'The creator' : `${n} things`), 'Tracked by your own choice', began.map((d) => [d, 1]))
-  steps('notes', '✍️', [100, 1000, 10_000], (n) => `${n.toLocaleString()} notes`, 'Every one of them counts', ix.notes.map((n) => [ix.dayOf(n.at, n.off), 1]))
-  steps('words', '📖', [1000, 10_000, 100_000], (n) => `${n.toLocaleString()} words`, 'Written around what you track', ix.notes.map((n) => [ix.dayOf(n.at, n.off), n.text.replace(/[#@+][^\s(]+(\([^)]*\))?/g, '').split(/\s+/).filter((w) => /\p{L}/u.test(w)).length]))
+  steps('notes', '✍️', [100, 1000, 10_000], (n) => `${n.toLocaleString(locale())} notes`, 'Every one of them counts', ix.notes.map((n) => [ix.dayOf(n.at, n.off), 1]))
+  steps('words', '📖', [1000, 10_000, 100_000], (n) => `${n.toLocaleString(locale())} words`, 'Written around what you track', ix.notes.map((n) => [ix.dayOf(n.at, n.off), n.text.replace(/[#@+][^\s(]+(\([^)]*\))?/g, '').split(/\s+/).filter((w) => /\p{L}/u.test(w)).length]))
   // By when they ended, or a long one that began earlier would count too soon.
   const spans = ix.spans.filter((s) => s.end !== undefined && s.tag !== 'sleep').sort((a, b) => a.end! - b.end!)
-  steps('hours', '⏱️', [10, 100, 1000, 10_000], (n) => `${n.toLocaleString()} hours`, 'Timed, not counting sleep', spans.map((s) => [ix.dayOf(s.end!, s.endOff ?? s.off), (s.end! - s.start) / HOUR]))
+  steps('hours', '⏱️', [10, 100, 1000, 10_000], (n) => `${n.toLocaleString(locale())} hours`, 'Timed, not counting sleep', spans.map((s) => [ix.dayOf(s.end!, s.endOff ?? s.off), (s.end! - s.start) / HOUR]))
   const nights = [...ix.daily('sleep').keys()].sort()
-  steps('nights', '🌙', [10, 100, 1000], (n) => `${n.toLocaleString()} nights`, 'Recorded', nights.map((d) => [d, 1]))
+  steps('nights', '🌙', [10, 100, 1000], (n) => `${n.toLocaleString(locale())} nights`, 'Recorded', nights.map((d) => [d, 1]))
   return out
 }

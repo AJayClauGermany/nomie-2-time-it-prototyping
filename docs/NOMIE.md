@@ -4,7 +4,7 @@ Where this prototype does what Nomie does, where it goes further, where it does 
 
 **The rule for the next version:** someone who comes from Nomie finds everything Nomie could do, except [two things left out on purpose](#decided). Spans, contexts and the rest are added on top, and nobody has to use them to get what they had.
 
-**Where it stands:** everything on the list is there except languages: the app speaks English only. Apart from that and the two things left out on purpose, whoever knows Nomie finds all of it. [What to build](#what-to-build-to-be-a-superset) has the list.
+**Where it stands:** everything on the list is there. Apart from the two things left out on purpose, whoever knows Nomie finds all of it. The translations are the least certain part: nobody who speaks them has read them yet. [What to build](#what-to-build-to-be-a-superset) has the list.
 
 | To find out | Read |
 | --- | --- |
@@ -121,7 +121,7 @@ Nomie's widgets are: value, latest note, bar chart, line chart, lowest and highe
 | PIN lock | **Further** | Also with the face, finger or code of the device. Neither encrypts what is stored, here or in Nomie |
 | Light, dark and automatic | **Same** | |
 | Font size, first day of the week, metric or imperial | **Same** | The font size is for one device |
-| English, German, Italian, Chinese | **Missing** | English only |
+| English, German, Italian, Chinese | **Same** | Follows the browser, or is chosen in the settings. Translated by a machine and not yet read by anyone who speaks them. Sorting what was said works in English only |
 | Which screen opens first | **Further** | Also a tab or one of the dashboards |
 | Command palette: search, log, settings | **Same** | Ctrl or ⌘ K, or the field on top of More |
 
@@ -249,8 +249,8 @@ First, because whoever moves over early cannot easily catch up: a later backup a
 
 ### 5. Settings
 
-- [ ] **5.1** All text in one place. Early, since it grows with everything else
-- [ ] **5.2** German, Italian and Chinese. Needs 5.1
+- [x] **5.1** All text in one place. Early, since it grows with everything else
+- [x] **5.2** German, Italian and Chinese. Needs 5.1
 - [x] **5.3** PIN, or the lock of the system
 - [x] **5.4** Font size
 - [x] **5.5** First day of the week. Before 3.3, 3.4 and weekly goals

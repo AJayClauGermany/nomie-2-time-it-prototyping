@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { SvelteSet } from 'svelte/reactivity'
   import type { Difference, Reason } from '../core/migrate'
   import { report, type Outcome, type Pattern } from '../core/patterns'
@@ -8,7 +9,7 @@
   import { added, keep, throwAway } from '../state/trial.svelte'
 
   let { done, change, busy }: { done: Outcome; change: () => void; busy: boolean } = $props()
-  const n = (x: number) => x.toLocaleString('en')
+  const n = (x: number) => x.toLocaleString(locale('en'))
   const off = $derived(done.differences.filter((d) => !d.ok))
   const other = $derived(done.differences.filter((d) => d.ok && Object.keys(d.why).length))
   const alike = $derived(done.differences.length - off.length - other.length)
@@ -26,7 +27,7 @@
   const why = (d: Difference) => (Object.entries(d.why) as [Reason, { n: number }][]).map(([r, w]) => WHY[r](w.n)).join('. ')
   const amount = (d: Difference, s: { n: number; sum: number }) => `${n(s.n)}×${d.time && s.sum > 60_000 ? `, ${n(Math.round(s.sum / 3_600_000))} h` : ''}`
   const name = (tag: string) => (/^[@+]/.test(tag) ? tag : `${store.tracker(tag).emoji} ${store.tracker(tag).label}`)
-  const when = (ms: number, o: number) => `${new Date(ms + o * 60_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${clock(minuteOf(ms, o), store.settings.hour12)}`
+  const when = (ms: number, o: number) => `${new Date(ms + o * 60_000).toLocaleDateString(locale('en-GB'), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}, ${clock(minuteOf(ms, o), store.settings.hour12)}`
 
   const changed = $derived(done.patterns.filter((p) => !p.same))
   const same = $derived(done.patterns.filter((p) => p.same))

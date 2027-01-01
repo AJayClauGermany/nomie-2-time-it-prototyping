@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { clock as clockText, human, MIN, mod } from '../core/time'
   import { store } from '../state/store.svelte'
   import { dayName, dayTick, nights } from './charts'
@@ -22,7 +23,7 @@
   }))
 </script>
 
-<Plot {cols} domain={[Math.min(lo, ticks[0]?.v ?? lo), Math.max(hi, ticks.at(-1)?.v ?? hi)]} {ticks} flip height={220} label="When {store.tracker(tag).label.toLowerCase()} started and ended, last {days} days">
+<Plot {cols} domain={[Math.min(lo, ticks[0]?.v ?? lo), Math.max(hi, ticks.at(-1)?.v ?? hi)]} {ticks} flip height={220} label="When {low(store.tracker(tag).label)} started and ended, last {days} days">
   {#snippet marks({ x, bar, y, on })}
     {#each data.spans as s (s.span.id)}
       <rect x={x(s.i) - Math.min(bar, 16) / 2} width={Math.min(bar, 16)} y={y(s.from)} height={Math.max(3, y(s.to) - y(s.from))} rx={Math.min(4, bar / 2)} style:fill="var(--{store.tracker(tag).colour})" opacity={on < 0 || on === s.i ? 1 : 0.55} />

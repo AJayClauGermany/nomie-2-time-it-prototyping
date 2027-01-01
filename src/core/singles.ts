@@ -1,11 +1,14 @@
+import { t } from '../lang/lang'
 import { MIN } from './time'
 import { MORE, packs } from './library'
 import type { Colour, Tracker, TrackerType } from './types'
 
 /** One at a time, for those who know what they are looking for. Each is only a beginning, and everything in it can be changed. */
 type Def = Omit<Tracker, 'id'>
+// The tag is the English one in every language, so that what is made for one tracker finds it.
 const make = (type: TrackerType, colour: Colour, emoji: string, label: string, more: Partial<Def> = {}): Def => ({
-  tag: label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_'), label, emoji, colour, type, ...(type === 'timer' ? { ask: {} } : type === 'range' ? { min: 1, max: 5, step: 1 } : type === 'value' ? { min: 0, max: 100, step: 1 } : {}), ...more,
+  tag: label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_'), label: t(label), emoji, colour, type, ...(type === 'timer' ? { ask: {} } : type === 'range' ? { min: 1, max: 5, step: 1 } : type === 'value' ? { min: 0, max: 100, step: 1 } : {}), ...more,
+  ...(more.minLabel ? { minLabel: t(more.minLabel) } : {}), ...(more.maxLabel ? { maxLabel: t(more.maxLabel) } : {}), ...(more.picks ? { picks: more.picks.map((x) => t(x)) } : {}),
 })
 const ten = (minLabel: string, maxLabel: string): Partial<Def> => ({ min: 0, max: 10, step: 1, minLabel, maxLabel })
 
@@ -108,8 +111,8 @@ const OWN: [string, Def[]][] = [
 
 /** All of them, with those that are in a set as well. Each tag once. */
 export const singles: { name: string; list: Def[] }[] = [
-  ...OWN.map(([name, list]) => ({ name, list })),
-  { name: 'From the sets above', list: [...MORE, ...packs.flatMap((p) => p.trackers)].filter((t, i, all) => all.findIndex((x) => x.tag === t.tag) === i && !t.tag.includes('.') && !OWN.some(([, l]) => l.some((x) => x.tag === t.tag))) },
+  ...OWN.map(([name, list]) => ({ name: t(name), list })),
+  { name: t('From the sets above'), list: [...MORE, ...packs.flatMap((p) => p.trackers)].filter((a, i, all) => all.findIndex((x) => x.tag === a.tag) === i && !a.tag.includes('.') && !OWN.some(([, l]) => l.some((x) => x.tag === a.tag))) },
 ]
 export const findSingles = (q: string) => {
   const w = q.trim().toLowerCase()

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { clock as clockText, minuteOf } from '../core/time'
   import { allow, isAllowed } from '../platform/hosts'
   import { agents } from '../state/agents.svelte'
@@ -63,7 +64,7 @@
     <p class="dim">Works with any assistant, and nothing is connected. You see the exact text before you copy it.</p>
     {#if shown}
       <textarea readonly rows="8" value={shown} aria-label="What will be copied"></textarea>
-      <div class="row"><button type="button" class="button main grow" onclick={copy}>Copy {shown.length.toLocaleString()} characters</button><button type="button" class="button" onclick={() => (shown = '')}>Cancel</button></div>
+      <div class="row"><button type="button" class="button main grow" onclick={copy}>Copy {shown.length.toLocaleString(locale())} characters</button><button type="button" class="button" onclick={() => (shown = '')}>Cancel</button></div>
     {:else}
       <div class="row wrap">
         <select bind:value={days} aria-label="How far back" class="days">{#each [7, 14, 30, 90] as d (d)}<option value={d}>{d} days</option>{/each}</select>

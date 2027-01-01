@@ -335,6 +335,16 @@ Nearly every app can export a CSV, and no two look alike. What worked: guess wha
 - **3/4/2026** is only asked about if no date in the whole file settles it
 - **Every row gets a name made from what is in it**, so the same file again adds nothing, and two equal rows are still two
 
+## Languages
+
+Texts stay in the code as plain English, and the English text is also the key. While building, `scripts/texts.mjs` finds each one and puts a lookup around it. So nobody has to invent names for texts, English costs nothing, and only the language in use is loaded (about 125 KB). A test fails if a new text is missing in one of the lists, or a list has one that is gone.
+
+- **Tags stay English** (`#sleep`), and only their names are translated. Otherwise two devices in two languages would not find each other's entries. A tracker keeps the name it got when it was added
+- **What is written stays the same** in every language: `+travel(until friday)`
+- **English only:** sorting what was said, the Lab, and what assistants get to read
+
+**Take this with care.** The translations come from a machine. Tests find English that was left over and pages that got too wide, but not a wrong word or an odd tone. Someone who speaks the language has to read them before a release.
+
 ## Plugins
 
 A plugin runs in a worker inside a frame without an origin. It has no page, no network and no storage. It asks for data through a gate, which only answers for trackers that were allowed, and it returns a description of what to show, which the app draws. WebAssembly works, so plugins can be written in Rust.

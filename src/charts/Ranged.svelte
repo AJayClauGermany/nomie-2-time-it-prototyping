@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { monthEnd, monthOf, rangeOf, weekOf, type Bucket } from '../core/periods'
   import { byHour, over, sourceOf } from '../core/source'
   import { addDays, clock as clockText, daysBetween, HOUR, weekday } from '../core/time'
@@ -13,7 +14,7 @@
   const span = $derived(rangeOf(range, store.today, start))
   const long = $derived(daysBetween(...span) + 1)
   const hourly = $derived(long === 1)
-  const month = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { month: 'short' })
+  const month = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { month: 'short' })
   /** Days while there is room for them, then weeks, then months. */
   const buckets = $derived.by(() => {
     const [from, to] = span

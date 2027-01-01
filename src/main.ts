@@ -1,14 +1,11 @@
-import { mount } from 'svelte'
 import './app.css'
-import { looks } from './state/device.svelte'
-import Root from './Root.svelte'
-import { offline } from './platform/offline.svelte'
-import { startAt } from './state/start'
-import { store } from './state/store.svelte'
+import { guess, speak, type Lang } from './lang/lang'
+import { load } from './platform/local'
 
-looks.apply()
-await store.open()
-// Only when it is opened afresh. A link, or going back, leads where it says.
-if (!location.hash && !location.search) startAt()
-mount(Root, { target: document.getElementById('app')! })
-void offline.start()
+const words: Record<Exclude<Lang, 'en'>, () => Promise<{ default: Record<string, string> }>> = { de: () => import('./lang/de.json'), it: () => import('./lang/it.json'), zh: () => import('./lang/zh.json') }
+const to = load<Lang | undefined>('lang', undefined) ?? guess(navigator.languages)
+// English needs nothing, and is there if the others cannot be fetched.
+speak(to, to === 'en' ? undefined : await words[to]?.().then((x) => x.default, () => undefined), navigator.languages)
+document.documentElement.lang = to
+// Only now, since much of the app reads its texts while it loads.
+await import('./begin')

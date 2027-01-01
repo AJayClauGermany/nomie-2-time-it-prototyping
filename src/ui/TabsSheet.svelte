@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { weekdays } from '../core/periods'
   import { clock as clockText, medianMinute } from '../core/time'
   import type { Board, Tile } from '../core/types'
@@ -17,7 +18,7 @@
   const h = $derived(b.hours)
   const edit = (f: Partial<Board>) => store.put('board', b.id, f)
   const DAYS = $derived(weekdays(store.settings.weekStart))
-  const short = (d: number) => new Date(2024, 0, 7 + d).toLocaleDateString(undefined, { weekday: 'short' })
+  const short = (d: number) => new Date(2024, 0, 7 + d).toLocaleDateString(locale(), { weekday: 'short' })
   const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5))
 
   const ends = $derived([...store.ix.clockTimes('sleep', 'end').values()].slice(-14))

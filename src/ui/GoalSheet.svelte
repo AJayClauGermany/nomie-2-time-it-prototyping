@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { isClock, periods, say as sayGoal, word } from '../core/goals'
+  import { isClock, PERS, periods, say as sayGoal, word } from '../core/goals'
   import { newId } from '../core/id'
   import { clock as clockText, HOUR, MIN } from '../core/time'
   import type { Compare, Goal } from '../core/types'
@@ -68,7 +68,7 @@
   </div>
   <div class="row wrap" role="radiogroup" aria-label="How often it starts again">{#each [['day', 'Each day'], ['week', 'Each week'], ['month', 'Each month']] as const as [k, n] (k)}<button type="button" class="chip" role="radio" aria-checked={per === k} onclick={() => (per = k)}>{n}</button>{/each}</div>
   <label class="small dim">In your words, if you like<input bind:value={name} maxlength="60" placeholder="Enough sleep" /></label>
-  {#if fine}<p role="status"><b>{textOf(of)}, {sayGoal(store.ix, goal, store.settings.hour12)}.</b> {#if over.length}<span class="dim num">It would have been so in {met} of the last {over.length} {per}s.</span>{/if}</p>{/if}
+  {#if fine}<p role="status"><b>{textOf(of)}, {sayGoal(store.ix, goal, store.settings.hour12)}.</b> {#if over.length}<span class="dim num">It would have been so in {met} of the last {over.length} {PERS[per]}.</span>{/if}</p>{/if}
   <div class="row spread">
     {#if id}<button type="button" class="button small danger" onclick={() => { const undo = store.step(() => store.remove('goal', id!)); say('Goal removed', undo); ui.close() }}>Remove</button>{:else}<span></span>{/if}
     <button class="button main" disabled={!fine}>{id ? 'Save' : 'Set goal'}</button>

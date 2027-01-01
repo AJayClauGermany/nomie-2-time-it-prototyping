@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { onMount } from 'svelte'
   import { permissions, type Sense } from '../platform/permissions.svelte'
   import { alerts } from '../state/alerts.svelte'
@@ -53,7 +54,7 @@
     <div class="line" role="group" aria-label={p.name}>
       <Icon name={p.icon} size={22} />
       <div class="grow"><b>{p.name}</b><br /><span class="small dim">{p.about}</span></div>
-      {#if switches(p.id) && state !== 'insecure' && state !== 'missing'}<input type="checkbox" switch aria-label="Use {p.name.toLowerCase()} in this app" checked={on(p.id)} onchange={(e) => use(p.id, e.currentTarget.checked)} />{/if}
+      {#if switches(p.id) && state !== 'insecure' && state !== 'missing'}<input type="checkbox" switch aria-label="Use {low(p.name)} in this app" checked={on(p.id)} onchange={(e) => use(p.id, e.currentTarget.checked)} />{/if}
       <div class="state row">
         <span class={['small', state]}>{state ? (p.id === 'storage' && state === 'prompt' ? 'Not protected' : WORDS[state]) : '…'}</span>
         {#if p.id !== 'network' && (state === 'prompt' || state === 'unknown')}<button type="button" class="button small" disabled={!!busy} onclick={() => ask(p.id)}>{busy === p.id ? 'Asking…' : p.id === 'storage' ? 'Protect it' : 'Ask me now'}</button>
@@ -65,7 +66,7 @@
 </section>
 
 <section class="card stack">
-  <h2>{blocked.length ? `To allow ${blocked.map((p) => p.name.toLowerCase()).join(' and ')} again` : 'If something was blocked'}</h2>
+  <h2>{blocked.length ? `To allow ${blocked.map((p) => low(p.name)).join(' and ')} again` : 'If something was blocked'}</h2>
   <p class="small dim">Once refused, a page may not ask again. It is changed here:</p>
   <ul class="small">
     {#if phone && installed}<li>iPhone, from the Home Screen: Settings → Apps → Safari, then Camera or Microphone → <b>Ask</b>. If it still does not ask, close the app completely and open it again.</li>

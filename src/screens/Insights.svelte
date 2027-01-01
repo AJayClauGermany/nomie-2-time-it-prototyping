@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { onMount } from 'svelte'
   import PluginCard from '../more/PluginCard.svelte'
   import Hours from '../charts/Hours.svelte'
@@ -44,7 +45,7 @@
 <h1>Insights</h1>
 {#if also.length}<div class="scroll">{#each also as [id, name] (id)}<a class="chip" href="#/{id}">{name}</a>{/each}</div>{/if}
 {#if painted}
-{#if store.until}<p class="dim">Nothing new since {new Date(store.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, so this is about the months before that.</p>{/if}
+{#if store.until}<p class="dim">Nothing new since {new Date(store.until).toLocaleDateString(locale('en-GB'), { day: 'numeric', month: 'long', year: 'numeric' })}, so this is about the months before that.</p>{/if}
 
 {#if how === 'one' && daily && !more}
   <View insight={daily} large />

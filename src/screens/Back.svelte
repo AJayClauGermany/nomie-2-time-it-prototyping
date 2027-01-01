@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { addMonths } from '../core/periods'
   import { onThisDay } from '../core/search'
   import { route } from '../state/route.svelte'
@@ -10,7 +11,7 @@
   const day = $derived(/^\d{4}-\d\d-\d\d$/.test(route.parts[1] ?? '') ? route.parts[1] : store.today)
   const list = $derived(onThisDay(store.ix, day, addMonths))
   const ago = (m: number) => (m === 1 ? 'A month ago' : m < 12 ? `${m} months ago` : m === 12 ? 'A year ago' : `${m / 12} years ago`)
-  const full = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const full = (d: string) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 </script>
 
 <header class="row"><a class="chip" href="#/days/{day}" aria-label="Back"><Icon name="left" size={18} /></a><h1>On this day</h1></header>

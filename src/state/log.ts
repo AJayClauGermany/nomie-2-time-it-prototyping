@@ -1,3 +1,4 @@
+import { low } from '../lang/lang'
 import { flat, insideOf, pickIn, readValue, token, tokens, type Token } from '../core/text'
 import { below, isUnder, lineOf } from '../core/tree'
 import type { Note, Tracker } from '../core/types'
@@ -89,7 +90,7 @@ export function rest(t: Token, at?: number): string[] {
     if (f.said || tag === 'n' || tag === PACKETS) return []
     const unit = store.ix.unit(tag)
     const n = loosely((x) => amount(neat(x), unit), f.value, f.by)
-    return [dimensionOf(unit ?? '') === 'energy' ? n : `${n} ${store.tracker(tag).label.toLowerCase()}`]
+    return [dimensionOf(unit ?? '') === 'energy' ? n : `${n} ${low(store.tracker(tag).label)}`]
   })
   return [...ways, ...gives]
 }

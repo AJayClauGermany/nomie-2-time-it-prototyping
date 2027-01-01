@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { untrack } from 'svelte'
   import { insideOf, readValue, token, tokens, toTag } from '../core/text'
   import { clock as clockText, minuteOf } from '../core/time'
@@ -129,8 +130,8 @@
         {const says = $derived(meaning(p.text, x))}
         <div class="part">
           <span class="grow cut">{x.emoji} {x.label}</span>
-          <input class="num" bind:value={p.text} aria-label="How much {x.label.toLowerCase()}" placeholder={amountOf(p.tag)} autocapitalize="off" autocomplete="off" />
-          <button type="button" class="chip" aria-label="Without {x.label.toLowerCase()}" onclick={() => toggle(p.tag)}><Icon name="x" size={14} /></button>
+          <input class="num" bind:value={p.text} aria-label="How much {low(x.label)}" placeholder={amountOf(p.tag)} autocapitalize="off" autocomplete="off" />
+          <button type="button" class="chip" aria-label="Without {low(x.label)}" onclick={() => toggle(p.tag)}><Icon name="x" size={14} /></button>
           {#if says}<span class={['small', 'says', says.ok ? 'dim' : 'warn']} role="status">{says.text}</span>{:else if x.unit && isMeasure(x.unit) && p.text && readValue(p.text).kind === 'number' && !/[a-z]/i.test(p.text)}<span class="small says dim">{x.unit}</span>{/if}
         </div>
       {/each}

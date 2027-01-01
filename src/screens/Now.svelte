@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, low } from '../lang/lang'
   import { loosely } from '../core/about'
   import { giveOfSpan } from '../core/span'
   import { effect as effectOf, isDue } from '../core/nudges'
@@ -84,7 +85,7 @@
   const theme = $derived(store.all('theme').find((t) => t.from <= today && today <= t.until))
   const earned = $derived(store.settings.streaks ? awards(store.ix).filter((a) => a.day === today) : [])
   const fresh = $derived(store.ix.spans.length === 0 && store.ix.notes.length === 0)
-  const long = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  const long = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
   /** At one in the morning, the calendar and the person disagree about what day it is. */
   const late = $derived(dayOf(clock.minute, undefined, 0) !== today)
   const usualEnd = (tag: string, from: number) => from + (store.ix.usual(tag) ?? 8 * HOUR)
@@ -92,7 +93,7 @@
 
 <header class="row spread top">
   <div class="grow">
-    <h1>{long(today)}</h1>
+    <h1 class="today">{long(today)}</h1>
     {#if late}<p class="small dim">Past midnight. A new day begins {store.settings.bySleep ? 'after you sleep' : `at ${store.settings.dayStart}:00`}</p>{/if}
     {#if theme}<a class="small" href="#/theme">{theme.name}</a>{/if}
   </div>
@@ -136,7 +137,7 @@
   <section class="card stack nudge">
     <p><b>{n.text}</b>{#if e.taken}<br /><span class="dim small">You took this up {e.taken} of {e.offered} times</span>{/if}</p>
     <div class="row wrap">
-      <button type="button" class="button small main" onclick={() => (did(n.id, 'did'), n.tag && (isTimer(n.tag) ? start(n.tag) : write(token(n.tag))))}>{n.tag ? (isTimer(n.tag) ? `Start ${store.tracker(n.tag).label.toLowerCase()}` : `Log ${store.tracker(n.tag).label.toLowerCase()}`) : 'Did it'}</button>
+      <button type="button" class="button small main" onclick={() => (did(n.id, 'did'), n.tag && (isTimer(n.tag) ? start(n.tag) : write(token(n.tag))))}>{n.tag ? (isTimer(n.tag) ? `Start ${low(store.tracker(n.tag).label)}` : `Log ${low(store.tracker(n.tag).label)}`) : 'Did it'}</button>
       <button type="button" class="button small" onclick={() => did(n.id, 'skip')}>Not today</button>
       <a class="button small quiet" href="#/theme">Change</a>
     </div>
@@ -172,8 +173,8 @@
     <h2 class="sr">Open questions</h2>
     {#each later as w (w.span.id)}
       <div class="row wait">
-        <button type="button" class="grow" onclick={() => ui.show({ kind: 'ask', tags: w.tags, title: `How was ${w.tracker.label.toLowerCase()}?`, span: w.span.id, mark: 'end' })}>
-          <span aria-hidden="true">{w.tracker.emoji}</span> <b>How was {w.tracker.label.toLowerCase()}?</b> <span class="dim small num">{loosely(human, w.span.end! - w.span.start, giveOfSpan(w.span, w.span.end! - w.span.start))}</span>
+        <button type="button" class="grow" onclick={() => ui.show({ kind: 'ask', tags: w.tags, title: `How was ${low(w.tracker.label)}?`, span: w.span.id, mark: 'end' })}>
+          <span aria-hidden="true">{w.tracker.emoji}</span> <b>How was {low(w.tracker.label)}?</b> <span class="dim small num">{loosely(human, w.span.end! - w.span.start, giveOfSpan(w.span, w.span.end! - w.span.start))}</span>
         </button>
         <button type="button" class="chip" aria-label="Skip" onclick={() => answer({ span: w.span.id, mark: 'end' }, {})}><Icon name="x" size={16} /></button>
       </div>
@@ -237,6 +238,11 @@
 <div class="dock"><Composer /></div>
 
 <style>
+  /* "Donnerstag," is as wide as it gets, and may not be torn apart. */
+  .today {
+    min-width: min-content;
+    overflow-wrap: normal;
+  }
   .goals summary {
     min-height: 32px;
     cursor: pointer;

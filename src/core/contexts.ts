@@ -1,3 +1,4 @@
+import { t } from '../lang/lang'
 import { readValue, tokens, toTag, type Token } from './text'
 import { addDays, clamp, DAY, dayOf, daysBetween, MIN, minuteOf, pad, weekday } from './time'
 import { isUnder } from './tree'
@@ -447,12 +448,12 @@ export function askAfter(e: Episode, usual: number | undefined, said?: string): 
 
 /** Common ones, to begin with. */
 export const COMMON: { name: string; label: string; emoji: string }[] = [
-  { name: 'travel', label: 'Travelling', emoji: '✈️' },
-  { name: 'holiday', label: 'Holiday', emoji: '🌴' },
-  { name: 'sick', label: 'Sick', emoji: '🤒' },
-  { name: 'busy', label: 'Busy time', emoji: '🔥' },
-  { name: 'visitors', label: 'Visitors', emoji: '🛋️' },
-  { name: 'period', label: 'Period', emoji: '🩸' },
+  { name: 'travel', label: t('Travelling'), emoji: '✈️' },
+  { name: 'holiday', label: t('Holiday'), emoji: '🌴' },
+  { name: 'sick', label: t('Sick'), emoji: '🤒' },
+  { name: 'busy', label: t('Busy time'), emoji: '🔥' },
+  { name: 'visitors', label: t('Visitors'), emoji: '🛋️' },
+  { name: 'period', label: t('Period'), emoji: '🩸' },
 ]
 
 /**

@@ -1,3 +1,4 @@
+import { low } from '../lang/lang'
 import { SvelteSet } from 'svelte/reactivity'
 import { DAY, hms, human, MIN } from '../core/time'
 import { insideOf, pickIn, prose, token, tokens, type Token } from '../core/text'
@@ -150,7 +151,7 @@ export function begin(tag: string, at?: number, aim?: number) {
   }
   const tags = known(store.ix.def(tag)?.ask?.start)
   const ask = () => {
-    if (tags.length && lab.pick('stop') === 'sheet' && !has(id, 'start')) ui.show({ kind: 'ask', tags, title: `Before ${store.tracker(tag).label.toLowerCase()}`, span: id, mark: 'start' })
+    if (tags.length && lab.pick('stop') === 'sheet' && !has(id, 'start')) ui.show({ kind: 'ask', tags, title: `Before ${low(store.tracker(tag).label)}`, span: id, mark: 'start' })
   }
   if (store.ix.def(tag)?.zen?.open && route.screen !== 'zen') go(`zen/${tag}`, ask)
   else ask()
@@ -163,5 +164,5 @@ export function finish(span: Span) {
   // What goes along with a stopwatch is only known once it was stopped.
   if (adds && now?.end) store.put('note', newId(now.end), { at: now.end, off: now.endOff ?? now.off, text: adds.replaceAll('{value}', human(now.end - now.start)), span: span.id })
   const tags = known(store.ix.def(span.tag)?.ask?.end)
-  if (tags.length && lab.pick('stop') === 'sheet' && !has(span.id, 'end')) ui.show({ kind: 'ask', tags, title: `How was ${store.tracker(span.tag).label.toLowerCase()}?`, span: span.id, mark: 'end' })
+  if (tags.length && lab.pick('stop') === 'sheet' && !has(span.id, 'end')) ui.show({ kind: 'ask', tags, title: `How was ${low(store.tracker(span.tag).label)}?`, span: span.id, mark: 'end' })
 }

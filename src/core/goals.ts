@@ -1,3 +1,4 @@
+import { t } from '../lang/lang'
 import type { Index } from './index'
 import { addMonths, monthEnd, monthOf, weekOf } from './periods'
 import { holds } from './positivity'
@@ -109,13 +110,15 @@ export function row(list: Period[]): { now: number; best: number } {
   return { now, best }
 }
 
-const COMPARED: Record<Compare, string> = { lt: 'less than', lte: 'at most', eq: 'exactly', gte: 'at least', gt: 'more than' }
+export const PER: Record<Goal['per'], string> = { day: t('day'), week: t('week'), month: t('month') }
+export const PERS: Record<Goal['per'], string> = { day: t('days'), week: t('weeks'), month: t('months') }
+const COMPARED: Record<Compare, string> = { lt: 'less than', lte: 'at most', eq: t('exactly'), gte: 'at least', gt: 'more than' }
 const WHEN: Record<Compare, string> = { lt: 'before', lte: 'by', eq: 'at', gte: 'from', gt: 'after' }
 export const word = (g: Pick<Goal, 'is' | 'what'>, is = g.is) => (isClock(g) ? WHEN : COMPARED)[is]
 export const amountOf = (ix: Index, g: Goal, n: number, hour12 = false) => (isClock(g) ? clock(Math.round(n), hour12) : g.what === 'times' ? (g.of[0] === '+' ? `${n} ${n === 1 ? 'day' : 'days'}` : `${n}×`) : sourceOf(ix, g.of).time && n < MIN ? human(0) : sourceOf(ix, g.of).show(n))
 /** "at least 7 h a day", "starts before 23:00". */
 export function say(ix: Index, g: Goal, hour12 = false): string {
   const how = `${word(g)} ${amountOf(ix, g, g.target, hour12)}`
-  if (isClock(g)) return `${g.what === 'start' ? 'starts' : 'ends'} ${how}${g.per === 'day' ? '' : `, in the middle of a ${g.per}`}`
-  return `${how} a ${g.per}`
+  if (isClock(g)) return `${g.what === 'start' ? 'starts' : 'ends'} ${how}${g.per === 'day' ? '' : `, in the middle of a ${PER[g.per]}`}`
+  return t('{0} a {1}', how, PER[g.per])
 }
