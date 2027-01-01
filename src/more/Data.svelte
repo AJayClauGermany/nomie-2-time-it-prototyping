@@ -4,7 +4,9 @@
   import { exportCsv, exportMarkdown, exportPlain, importMarkdown, importPlain } from '../platform/files'
   import { PlainError } from '../core/plain'
   import { store } from '../state/store.svelte'
+  import { readFile } from '../state/templates'
   import { say } from '../state/toast.svelte'
+  import { ui } from '../ui/ui.svelte'
   import { newId } from '../core/id'
   import { save } from '../platform/local'
   import { trying } from '../platform/space'
@@ -27,6 +29,11 @@
     try {
       const plain = [...(files ?? [])].filter((f) => /\.(json|zip)$/i.test(f.name))
       for (const f of plain) {
+        const t = f.size < 5e6 && f.name.endsWith('.json') ? await readFile(f) : undefined
+        if (t) {
+          ui.show({ kind: 'offer', template: t })
+          continue
+        }
         const r = await importPlain(f)
         const more = [r.media && `${r.media} ${r.media === 1 ? 'recording or picture' : 'recordings and pictures'}`, r.deleted && `${r.deleted} stay deleted, as they are here`, r.bad && `${r.bad} could not be read`].filter(Boolean)
         say([r.rows ? `${r.rows} added or changed` : 'Nothing new in it', ...more].join('. '))

@@ -11,6 +11,7 @@
   import { agents } from './state/agents.svelte'
   import Wants from './more/Wants.svelte'
   import { clock as clockText, minuteOf } from './core/time'
+  import { fromLink } from './core/share'
   import { settle } from './state/actions'
   import { alerts, followHeld } from './state/alerts.svelte'
   import { clock } from './state/clock.svelte'
@@ -23,6 +24,7 @@
   import AskSheet from './ui/AskSheet.svelte'
   import ContextSheet from './ui/ContextSheet.svelte'
   import Library from './ui/Library.svelte'
+  import Offered from './ui/Offered.svelte'
   import LogSheet from './ui/LogSheet.svelte'
   import NoteSheet from './ui/NoteSheet.svelte'
   import NounSheet from './ui/NounSheet.svelte'
@@ -75,18 +77,20 @@
     if (s.kind === 'log') return `${store.tracker(s.tag).emoji} ${store.tracker(s.tag).label}`
     if (s.kind === 'noun') return `@${s.name}`
     if (s.kind === 'context') return s.name ? titleOf(s.name) : 'What is going on'
+    if (s.kind === 'offer') return s.template.name
     if (s.kind === 'goal') return s.id ? 'Goal' : 'New goal'
     if (s.kind === 'widget') return s.id ? 'On the dashboard' : 'Add to the dashboard'
     return { note: 'Note', library: 'Add', nudge: 'Something to try', tabs: 'Arrange', said: 'What you said' }[s.kind]
   })
   shared()
   $effect(() => {
-    if (route.screen !== 'do') return
+    if (route.screen !== 'do' && route.screen !== 'add') return
     const { parts, query } = route
     // Replaced, so that going back does not do it again.
     history.replaceState(null, '', '#/now')
     dispatchEvent(new HashChangeEvent('hashchange'))
-    untrack(() => follow(parts, query))
+    if (parts[0] === 'add') void fromLink(parts[1] ?? '').then((t) => (t ? ui.show({ kind: 'offer', template: t }) : say('This link is damaged, or not for Time It')))
+    else untrack(() => follow(parts, query))
   })
   $effect(() => badge(store.running.length))
   // Once a second, but only what runs and has a length is looked at.
@@ -156,6 +160,7 @@
       {:else if s.kind === 'span'}<SpanSheet id={s.id} />
       {:else if s.kind === 'note'}<NoteSheet id={s.id} />
       {:else if s.kind === 'library'}<Library />
+      {:else if s.kind === 'offer'}<Offered template={s.template} done={() => ui.close()} />
       {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
       {:else if s.kind === 'goal'}<GoalSheet id={s.id} of={s.of} />
       {:else if s.kind === 'widget'}<WidgetSheet board={s.board} id={s.id} />

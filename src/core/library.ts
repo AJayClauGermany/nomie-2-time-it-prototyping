@@ -143,10 +143,42 @@ export const packs: Pack[] = [
     ],
     tiles: [{ tag: 'sandwich', size: 1, group: 'Food' }, { tag: 'chips', size: 1, group: 'Food' }],
   },
+  {
+    id: 'cycle', name: 'Cycle', about: 'Periods, what comes with them, and how you feel around them',
+    trackers: [
+      { tag: 'period', label: 'Period', emoji: '🩸', colour: 'red', type: 'choice', picks: ['spotting', 'light', 'medium', 'heavy'] },
+      { tag: 'cramps', label: 'Cramps', emoji: '😖', colour: 'orange', type: 'range', min: 0, max: 10, step: 1, minLabel: 'None', maxLabel: 'Unbearable', good: 'down' },
+      { tag: 'breasts', label: 'Tender breasts', emoji: '🎈', colour: 'magenta', type: 'yesno', good: 'down' },
+      { tag: 'sex', label: 'Sex', emoji: '❤️‍🔥', colour: 'magenta', type: 'tick' },
+    ],
+    tiles: [{ tag: 'period', size: 1 }, { tag: 'cramps', size: 1 }, { tag: 'breasts', size: 1 }, { tag: 'sex', size: 1 }],
+  },
+  {
+    id: 'attention', name: 'Attention', about: 'How well you can keep to something, in one card. For ADHD, or to see what helps',
+    trackers: [
+      { tag: 'attention', label: 'Attention', emoji: '🐿️', colour: 'violet', type: 'form', items: ['concentration', 'restless', 'impulsive', 'motivation'] },
+      { tag: 'concentration', label: 'Concentration', emoji: '🔎', colour: 'blue', type: 'range', min: 0, max: 10, step: 1, minLabel: 'Everywhere', maxLabel: 'All there', good: 'up' },
+      { tag: 'restless', label: 'Restless', emoji: '🦶', colour: 'orange', type: 'range', min: 0, max: 10, step: 1, minLabel: 'Still', maxLabel: 'Cannot sit', good: 'down', words: ['fidgety'] },
+      { tag: 'impulsive', label: 'Impulsive', emoji: '⚡', colour: 'red', type: 'range', min: 0, max: 10, step: 1, minLabel: 'Thought first', maxLabel: 'Just did it', good: 'down' },
+      { tag: 'motivation', label: 'Motivation', emoji: '🚀', colour: 'yellow', type: 'range', min: 1, max: 5, step: 1, minLabel: 'None', maxLabel: 'Full of it', good: 'up', words: ['motivated'] },
+    ],
+    tiles: [{ tag: 'attention', size: 1 }],
+  },
+  {
+    id: 'care', name: 'Looking after someone', about: 'Meals, toilet, medicine and walks, as counts that anyone can tap',
+    trackers: [
+      { tag: 'ate_well', label: 'Ate', emoji: '🍲', colour: 'yellow', type: 'choice', picks: ['nothing', 'a little', 'most', 'all of it'] },
+      { tag: 'toilet', label: 'Toilet', emoji: '🚽', colour: 'orange', type: 'choice', picks: ['pee', 'hard', 'normal', 'soft', 'liquid'] },
+      { tag: 'meds', label: 'Medicine', emoji: '💊', colour: 'aqua', type: 'tick' },
+      { tag: 'brushed_teeth', label: 'Brushed teeth', emoji: '🪥', colour: 'aqua', type: 'tick', good: 'up' },
+      { tag: 'walked', label: 'Walked', emoji: '🚶', colour: 'green', type: 'timer', good: 'up' },
+    ],
+    tiles: [{ tag: 'ate_well', size: 1 }, { tag: 'toilet', size: 1 }, { tag: 'meds', size: 1 }, { tag: 'brushed_teeth', size: 1 }, { tag: 'walked', size: 2 }],
+  },
 ]
 
 /** Common things that are in no pack. */
-const MORE: Def[] = [
+export const MORE: Def[] = [
   { tag: 'tea', label: 'Tea', emoji: '🍵', colour: 'green', type: 'tick' },
   { tag: 'alcohol', label: 'Alcohol', emoji: '🍷', colour: 'red', type: 'tick' },
   { tag: 'headache', label: 'Headache', emoji: '🤕', colour: 'red', type: 'tick', good: 'down' },

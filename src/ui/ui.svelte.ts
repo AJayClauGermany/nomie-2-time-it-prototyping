@@ -1,3 +1,4 @@
+import type { Shared } from '../core/share'
 import type { Mark, TrackerType } from '../core/types'
 
 /** The one sheet that can be open. */
@@ -12,6 +13,7 @@ export type SheetState =
   | { kind: 'said'; id: string }
   | { kind: 'tabs' }
   | { kind: 'library' }
+  | { kind: 'offer'; template: Shared }
   | { kind: 'goal'; id?: string; of?: string }
   | { kind: 'widget'; board: string; id?: string }
   | { kind: 'nudge'; id?: string; from?: Record<string, unknown> }

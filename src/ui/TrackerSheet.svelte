@@ -10,6 +10,7 @@
   import { store } from '../state/store.svelte'
   import { changeUnit, duplicate, place, removeTracker } from '../state/trackers'
   import { setUp } from '../state/trackers'
+  import { ofTracker, sendFile, sendLink } from '../state/templates'
   import { asksMore } from '../state/log'
   import Formula from './Formula.svelte'
   import Icon from './Icon.svelte'
@@ -191,6 +192,11 @@
     <Logging {t} />
     <Worth {t} />
     {#if !t.formula}<MadeOf {t} />{/if}
+    <section>
+      <h3>Share</h3>
+      <p class="small dim">How it is set up, with what it asks for. Nothing you logged.</p>
+      <div class="row wrap"><button type="button" class="button small" onclick={() => sendLink(ofTracker(t))}><Icon name="share" size={16} /> As a link</button><button type="button" class="button small" onclick={() => sendFile(ofTracker(t))}>As a file</button></div>
+    </section>
     <section>
       <div class="row spread"><h3>On Now</h3><button type="button" class="button small quiet" onclick={() => ui.show({ kind: 'tabs' })}>Arrange…</button></div>
       {#each store.boards.filter((b) => !b.all) as b (b.id)}

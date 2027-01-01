@@ -79,12 +79,12 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | --- | --- | --- |
 | Name, emoji, colour, scale with labels | **Same** | Eight colours instead of any |
 | A picture instead of an emoji | **Same** | |
-| Duplicate a tracker, share it as a file | **Partly** | No sharing yet |
+| Duplicate a tracker, share it as a file | **Further** | Also as a link that carries all of it. What it asks for or is made of comes along |
 | Tabs, sorted by hand | **Further** | Also groups, sizes, and tabs that open at their time of day |
 | People and contexts on a tab | **Same** | A context that goes on says which day it is |
 | Tabs for all trackers, people or contexts | **Same** | |
-| A tracker library | **Partly** | 10 ready-made sets. Single ones are made by hand |
-| Templates with trackers, tabs, dashboards and goals, also from a link | **Missing** | |
+| A tracker library | **Further** | About 130 single ones, found by other words for them too, and 13 sets |
+| Templates with trackers, tabs, dashboards and goals, also from a link | **Same** | Opens those of Nomie as well. A link holds the template itself, so no server is asked. Nomie loads one from an address, which this does not |
 | People with notes and when they were last mentioned | **Further** | Also places and things, and how they compare |
 | Contexts with a length in days | **Further** | See [Contexts](#contexts-that-last) |
 | Several timers at once, with a list | **Further** | See [Spans](#spans) |
@@ -259,9 +259,9 @@ First, because whoever moves over early cannot easily catch up: a later backup a
 
 ### 6. Sharing, and the rest
 
-- [ ] **6.1** Share a tracker as a file
-- [ ] **6.2** Templates with trackers, tabs, dashboards and goals, also from a link. Needs 4.1 and 4.2
-- [ ] **6.3** Single trackers in the library
+- [x] **6.1** Share a tracker as a file
+- [x] **6.2** Templates with trackers, tabs, dashboards and goals, also from a link. Needs 4.1 and 4.2
+- [x] **6.3** Single trackers in the library
 - [ ] **6.4** Import any CSV
 - [ ] **6.5** CSV with a row for each log, a range and a selection
 - [ ] **6.6** A reminder to back up

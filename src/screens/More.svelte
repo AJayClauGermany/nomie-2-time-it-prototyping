@@ -11,6 +11,7 @@
   import Plugins from '../more/Plugins.svelte'
   import Settings from '../more/Settings.svelte'
   import Sorting from '../more/Sorting.svelte'
+  import Templates from '../more/Templates.svelte'
   import Todos from '../more/Todos.svelte'
   import { store } from '../state/store.svelte'
   import { route } from '../state/route.svelte'
@@ -24,6 +25,7 @@
     { id: 'todos', name: 'To do', about: 'Every [ ] in your notes, in one list', icon: 'check', view: Todos },
     { id: 'data', name: 'Your data', about: 'Take it out, bring it in, keep a copy', icon: 'out', view: Data },
     { id: 'nomie', name: 'From Nomie', about: 'Bring your years with you, and try it first', icon: 'clock', view: Nomie },
+    { id: 'templates', name: 'Templates', about: 'Share what you track, or begin with what others do', icon: 'plus', view: Templates },
     { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },
     { id: 'assistants', name: 'Assistants', about: 'Off. AI that sees only what you allow', icon: 'pen', view: Assistants },
     { id: 'permissions', name: 'Permissions', about: 'Camera, microphone, location: what is allowed, and switches', icon: 'lock', view: Permissions },

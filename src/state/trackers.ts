@@ -1,5 +1,6 @@
 import { newId } from '../core/id'
-import type { Pack } from '../core/library'
+import { packs, type Pack } from '../core/library'
+import { closure } from '../core/share'
 import { heir } from '../core/tree'
 import type { Board, Group, Tile, Tracker } from '../core/types'
 import { contextOf, contexts, signOf } from './contexts'
@@ -104,6 +105,15 @@ export function addPack(pack: Pack) {
     store.put('board', id, { tiles: [...tiles, ...pack.tiles.filter((t) => !have.has(t.tag))] })
   })
   say(`${pack.name} added`, undo)
+}
+
+/** One from the library, on the tab that is open. */
+export function addSingle(t: Omit<Tracker, 'id'>) {
+  const undo = store.step(() => {
+    for (const d of closure([t.tag], (tag) => (tag === t.tag ? t : packs.flatMap((p) => p.trackers).find((x) => x.tag === tag)))) if (!store.byTag.has(d.tag)) store.put('tracker', d.tag, { ...inSystem(d, store.settings.units) })
+    place(t.tag, t.type === 'timer' ? 2 : 1)
+  })
+  say(`${t.label} added`, undo)
 }
 
 /** `chips.lays` gets an entry of its own, so that it can have its own face and unit. */
