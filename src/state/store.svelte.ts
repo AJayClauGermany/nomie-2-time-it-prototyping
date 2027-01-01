@@ -39,6 +39,8 @@ export const settingDefaults = {
   weekStart: 1 as 0 | 1 | 6,
   units: 'metric' as 'metric' | 'imperial',
   opens: 'now' as string,
+  /** After how many days without a copy it says so. 0 is never. */
+  remindCopy: 30,
   /** Each of these is off until someone wants it, and then shows what is there already. */
   goals: false,
   dashboards: false,

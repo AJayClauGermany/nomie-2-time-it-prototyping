@@ -7,6 +7,7 @@ import { followerId, lengthOf as aimOf, life, reaches } from '../core/span'
 import { DAY, MIN, offsetAt, dayBegins, dayOf } from '../core/time'
 import type { Kind, Mark, Note, Span } from '../core/types'
 import { clock } from './clock.svelte'
+import { tellNote } from './heard'
 import { knownNoun, meet } from './nouns'
 import { store } from './store.svelte'
 import { whenText, world } from './reading'
@@ -173,6 +174,7 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
       store.put('note', first, { ...here(end || at), text: rest, ...fields, ...(span ? { span: span.id, ...(end ? { mark: 'end' as const } : {}) } : {}) })
     } else first = made[0] ?? apart[0]
   })
+  if (!fields.by) tellNote(text)
   if (!quiet) say(moved ? `Saved ${whenText(at)}` : 'Saved', undo, details && { name: 'Add details', run: () => details(first) })
   return first
 }

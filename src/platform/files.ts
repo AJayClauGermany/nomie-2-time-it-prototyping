@@ -5,6 +5,7 @@ import { sha256, text, utf8 } from '../core/crypto'
 import { fromPlain, isPlain, newsIn, pathOf, PlainError, toPlain } from '../core/plain'
 import { fromZip, isZip, toZip } from '../core/zipfile'
 import type { Note, Span } from '../core/types'
+import { copies } from '../state/copies.svelte'
 import { store } from '../state/store.svelte'
 import { blobIds, getBlob, putBlob } from './db'
 import { shareFile } from './device.svelte'
@@ -48,21 +49,24 @@ export async function exportMarkdown() {
 export const exportCsv = (only?: Part, logs = false) => shareFile(new File(['\uFEFF', (logs ? toLogs : toCsv)(store.ix, only)], logs ? 'time-it-logs.csv' : 'time-it-days.csv', { type: 'text/csv' }))
 
 /** Everything, for any program to read. With recordings or pictures it is a zip, with the same file in it. */
-export async function exportPlain(): Promise<{ missing: number }> {
+export async function exportPlain(): Promise<{ missing: number; done: boolean }> {
   const here = new Set(await blobIds())
   const media = store.all('media')
   const have = new Set(media.filter((m) => here.has(m.id)).map((m) => m.id))
   const json = utf8(JSON.stringify(toPlain(store.everything(), Date.now(), have)))
-  if (!have.size) await shareFile(new File([json], 'time-it.json', { type: 'application/json' }))
+  let how
+  if (!have.size) how = await shareFile(new File([json], 'time-it.json', { type: 'application/json' }))
   else {
     const files = []
     for (const m of media) {
       const b = have.has(m.id) && (await getBlob(m.id))
       if (b) files.push({ name: pathOf(m.id, m.type), data: new Uint8Array(b.data), stored: true })
     }
-    await shareFile(new File([await toZip([{ name: 'time-it.json', data: json }, ...files])], 'time-it.zip', { type: 'application/zip' }))
+    how = await shareFile(new File([await toZip([{ name: 'time-it.json', data: json }, ...files])], 'time-it.zip', { type: 'application/zip' }))
   }
-  return { missing: media.length - have.size }
+  const done = how !== 'stopped'
+  if (done) copies.made()
+  return { missing: media.length - have.size, done }
 }
 
 /** A `.json` or `.zip` as above. Nothing is changed unless all of it could be read. */

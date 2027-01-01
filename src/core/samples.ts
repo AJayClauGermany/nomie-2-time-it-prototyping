@@ -84,6 +84,41 @@ plugin({
 `,
   },
   {
+    name: 'Three good things',
+    code: `/* {
+  "name": "Three good things",
+  "about": "Asks for them from where you write, finds the earlier ones, and counts along when you write Good: yourself.",
+  "menu": "Three good things",
+  "notes": true,
+  "on": ["note"]
+} */
+plugin({
+  async view() {
+    const count = (await ask('kept', { key: 'count' })) ?? 0
+    const last = await ask('search_notes', { text: 'good:', days: 365 }).catch(() => [])
+    return [
+      ...['First', 'Second', 'Third'].map((label) => ({ type: 'input', id: label, label, kind: 'text' })),
+      { type: 'button', id: 'write', label: 'Write them down' },
+      { type: 'number', value: String(count), label: 'good things so far' },
+      ...last.slice(0, 3).map((n) => ({ type: 'text', dim: true, text: n.day + ': ' + n.text.replace(/good: */gi, '') })),
+    ]
+  },
+  async act({ values }) {
+    const list = Object.values(values).map((x) => x.trim()).filter(Boolean)
+    if (list.length) await ask('fill', { text: list.map((x) => 'Good: ' + x).join('\\n') })
+    return this.view()
+  },
+  async note({ text }) {
+    const found = text.match(/good:/gi)
+    if (!found) return []
+    const count = ((await ask('kept', { key: 'count' })) ?? 0) + found.length
+    await ask('keep', { key: 'count', value: count })
+    return [count + ' good things so far']
+  },
+})
+`,
+  },
+  {
     name: 'Moon (draws itself)',
     code: `/* {
   "name": "Moon (draws itself)",

@@ -3,6 +3,8 @@
   import { erase } from '../platform/db'
   import { exportMarkdown, exportPlain, importMarkdown, importPlain } from '../platform/files'
   import { PlainError } from '../core/plain'
+  import { copies, EVERY } from '../state/copies.svelte'
+  import { peers } from '../state/peers.svelte'
   import { store } from '../state/store.svelte'
   import { readFile } from '../state/templates'
   import Csv from './Csv.svelte'
@@ -84,6 +86,11 @@
   <p class="small dim">All of them can be read without this app. JSON has everything, with recordings and pictures next to it in a zip, and can be brought back in. So can Markdown, to the minute and without places. None is encrypted: for that, use <a href="#/more/devices">Devices → As a file</a>.</p>
 </section>
 <section class="card stack">
+  <h2>A copy, in case</h2>
+  <p>{copies.last ? `The last one was ${copies.days ? `${copies.days} ${copies.days === 1 ? 'day' : 'days'} ago` : 'today'}.` : 'There is none yet.'} {peers.list.length ? 'Another device has it as well, so nobody reminds you.' : ''}</p>
+  <label class="row spread"><span class="grow"><b>Remind me when it gets old</b></span><select value={String(store.settings.remindCopy)} onchange={(e) => store.set('remindCopy', Number(e.currentTarget.value))}>{#each EVERY as [n, name] (n)}<option value={String(n)}>{name}</option>{/each}</select></label>
+</section>
+<section class="card stack">
   <h2>Bring something in</h2>
   <div class="row wrap">
     <a class="button" href="#/more/nomie">From Nomie</a>
@@ -101,6 +108,9 @@
 </section>{/if}
 
 <style>
+  select {
+    width: auto;
+  }
   .warn {
     color: var(--warn);
   }

@@ -88,6 +88,10 @@ As in Nomie: `#coffee` is one, `#water(2)` is two, `@sam` is someone or somewher
 
 `trackers` (what a tag means), `nouns` and `contexts` (cards behind `@` and `+`), `themes`, `days`, `nudges`, `boards`, `goals`, `dashboards`, `templates` and `settings` are written as in `src/core/types.ts`. A reader can ignore any of them.
 
+### A template
+
+`{ "timeit": 1, "template": { "name", "about", "author", "trackers", "boards", "dashboards", "goals" } }`, with the same lists as above, without their ids. It never has anything in it that was logged, and no people. As a link, the same JSON is compressed (deflate) and written in base64url after `#/add/`. Browsers do not send that part of a link to anyone.
+
 Not in the file: code of plugins, which device has which picture, keys, and settings that allow something. A file from someone else can therefore switch nothing on.
 
 ## Two times for each thing

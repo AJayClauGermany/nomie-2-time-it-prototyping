@@ -24,6 +24,8 @@
   import { tabs } from '../state/tabs.svelte'
   import { token } from '../core/text'
   import { goals } from '../state/goals'
+  import { exportPlain } from '../platform/files'
+  import { copies } from '../state/copies.svelte'
   import { awards } from '../core/streaks'
   import GoalLine from '../ui/GoalLine.svelte'
   import Icon from '../ui/Icon.svelte'
@@ -115,6 +117,17 @@
     <p>Everybody sleeps, so that is all there is for now. Press <b>Start</b> when you go to bed and put the phone away. Press <b>Stop</b> when you get up. It keeps counting while the app is closed.</p>
     <p class="dim small">Everything stays on this device. After three nights there is something to see.</p>
     <div class="row wrap"><a class="button small" href="#/lab">Fill with made-up data</a></div>
+  </section>
+{/if}
+
+{#if copies.due}
+  <section class="card stack nudge">
+    <p><b>{copies.last ? `The last copy is ${copies.days} days old.` : 'There is no copy of this yet.'}</b> Everything is only in this browser, which can lose it.</p>
+    <div class="row wrap">
+      <button type="button" class="button small main" onclick={() => exportPlain()}>Save a copy</button>
+      <button type="button" class="button small" onclick={() => copies.later()}>Next week</button>
+      <a class="button small quiet" href="#/more/data">Change</a>
+    </div>
   </section>
 {/if}
 

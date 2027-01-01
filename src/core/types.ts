@@ -388,6 +388,12 @@ export interface PluginRow {
   kind: 'view' | 'logic'
   reads: string[]
   writes: string[]
+  /** May read and search what was written around the values. */
+  words?: boolean
+  /** Sees names. Otherwise `@sam` is "person 1". */
+  people?: boolean
+  /** Is told about every new note, as far as it may see it. */
+  hears?: boolean
   on: boolean
 }
 

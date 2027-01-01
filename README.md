@@ -34,10 +34,13 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | **If you want it**    | Goals, dashboards, streaks and awards. Off until someone switches them on          |
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |
 | **More → Alerts**     | What this device may tell you, how, and what works while it is locked              |
-| **More → Settings**   | Whether a new day begins after you sleep, at midnight or at another hour           |
+| **More → Settings**   | When a new day begins, text size, units, first day of the week, what opens first, and a lock |
 | **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay             |
 | **More → Permissions** | Camera, microphone and others: what is allowed, why not, and switches            |
-| **More → Plugins**    | Code from others that cannot reach the internet or your notes                      |
+| **More → Plugins**    | Code from others that cannot reach the internet, and sees only what you allow      |
+| **More → Templates**  | What you track, without what you logged, as a link or a file. Opens those of Nomie |
+| **Ctrl K**, or the field under More | Find or do anything: “log mood”, “start sleep”, “backup”            |
+| **Your data → Any table (CSV)** | Says what it takes each column for, before anything is brought in        |
 | **More → Assistants** | Off. AI that sees only what you allow                                              |
 | **Lab → Controls**    | 17 ways to enter a value                                                           |
 | **Lab → This browser** | What this device can do. Worth copying from an iPhone                             |

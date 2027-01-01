@@ -4,7 +4,7 @@ Where this prototype does what Nomie does, where it goes further, where it does 
 
 **The rule for the next version:** someone who comes from Nomie finds everything Nomie could do, except [two things left out on purpose](#decided). Spans, contexts and the rest are added on top, and nobody has to use them to get what they had.
 
-**Where it stands:** not there yet. Logging, units, contexts, search by day, import and sync are as good as Nomie's or better. So are the ways of looking back, and goals, dashboards and streaks for those who switch them on. Languages, a lock, templates and a few settings are missing. [What to build](#what-to-build-to-be-a-superset) lists them in order.
+**Where it stands:** everything on the list is there except languages: the app speaks English only. Apart from that and the two things left out on purpose, whoever knows Nomie finds all of it. [What to build](#what-to-build-to-be-a-superset) has the list.
 
 | To find out | Read |
 | --- | --- |
@@ -71,7 +71,7 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | Pin a log to the top of its day | **Same** | |
 | Positivity score, by rule or by hand | **Same** | Worked out from the trackers, so changing your mind changes the past too. Only a score given by hand is kept |
 | Mind, Body and Spirit per tracker | **Same** | One can be for several |
-| Writing prompts, own ones, by time of day | **Partly** | One fixed question a day, under Theme |
+| Writing prompts, own ones, by time of day | **Same** | Under Theme, and offered when someone begins to write |
 
 ### Trackers, tabs, people and contexts
 
@@ -114,16 +114,16 @@ Nomie's widgets are: value, latest note, bar chart, line chart, lowest and highe
 | Works offline, on the device | **Same** | |
 | Sync through a CouchDB server | **Different** | Directly between devices, as a file, or through an own relay. Encrypted |
 | Backup and restore | **Further** | One documented JSON, with recordings and pictures |
-| A reminder to back up | **Missing** | |
-| CSV export with ranges and a selection | **Partly** | All of it, as one row a day with the totals. No row for each log |
-| Import any CSV | **Missing** | Only Nomie's own |
-| Plugins | **Different** | Cannot reach the internet. They also cannot yet search notes, react to new ones, keep data of their own or stand in the capture menu |
+| A reminder to back up | **Same** | After a month by default, not a week, and not if another device has it all |
+| CSV export with ranges and a selection | **Further** | A row for each day or for each log. Spans have their start and end, estimates their lowest and highest |
+| Import any CSV | **Further** | Guesses what each column is, and shows what would come of it first. Time sheets become spans. The same file twice adds nothing |
+| Plugins | **Different** | Cannot reach the internet, so those of Nomie do not run. They can search notes, hear of new ones, keep data of their own and stand where one writes, each only if allowed. What they keep stays on one device |
 | PIN lock | **Further** | Also with the face, finger or code of the device. Neither encrypts what is stored, here or in Nomie |
 | Light, dark and automatic | **Same** | |
 | Font size, first day of the week, metric or imperial | **Same** | The font size is for one device |
 | English, German, Italian, Chinese | **Missing** | English only |
 | Which screen opens first | **Further** | Also a tab or one of the dashboards |
-| Command palette: search, log, settings | **Missing** | |
+| Command palette: search, log, settings | **Same** | Ctrl or ⌘ K, or the field on top of More |
 
 **In Nomie's code, but not working there**, so nothing to catch up with: weekly and monthly goals (always set to a day), Find and Replace (its window is commented out), sharing a log as a picture (also), and the start of a log (one second before its end, never used).
 
@@ -212,7 +212,7 @@ First, because whoever moves over early cannot easily catch up: a later backup a
 - [x] **1.1** Keep the original backup next to what it became, so a later version can pick up what had no place yet
 - [x] **1.2** Name everything that is left out. That is now only plugins, awards (worked out again), layouts of tables, and pictures that are not in the backup
 - [x] **1.3** Bring in tabs as tabs
-- [ ] **1.4** Go back to the kept original whenever something below gets a place. Each of those is only done when the import fills it: goals, dashboards, templates, awards, saved searches, prompts, pinned notes, scores, pictures, added text, own units, and the length of contexts
+- [x] **1.4** Go back to the kept original whenever something below gets a place. Each of those is only done when the import fills it: goals, dashboards, templates, awards, saved searches, prompts, pinned notes, scores, pictures, added text, own units, and the length of contexts
 
 ### 2. Logging and trackers
 
@@ -262,12 +262,12 @@ First, because whoever moves over early cannot easily catch up: a later backup a
 - [x] **6.1** Share a tracker as a file
 - [x] **6.2** Templates with trackers, tabs, dashboards and goals, also from a link. Needs 4.1 and 4.2
 - [x] **6.3** Single trackers in the library
-- [ ] **6.4** Import any CSV
-- [ ] **6.5** CSV with a row for each log, a range and a selection
-- [ ] **6.6** A reminder to back up
-- [ ] **6.7** Own writing prompts, by time of day
-- [ ] **6.8** Command palette
-- [ ] **6.9** Plugins that search, react to new notes, keep data of their own and stand in the capture menu. Still without the internet, as [decided](#decided)
+- [x] **6.4** Import any CSV
+- [x] **6.5** CSV with a row for each log, a range and a selection
+- [x] **6.6** A reminder to back up
+- [x] **6.7** Own writing prompts, by time of day
+- [x] **6.8** Command palette
+- [x] **6.9** Plugins that search, react to new notes, keep data of their own and stand in the capture menu. Still without the internet, as [decided](#decided)
 
 ## Decisions to make
 
@@ -292,9 +292,9 @@ In these the prototype disagrees with Nomie on purpose, so “a superset” and 
 | | Instead | What someone from Nomie loses |
 | --- | --- | --- |
 | CouchDB | Sync between devices, as a file or through an own relay. Old data comes in through a backup | Their own server no longer works for this |
-| Plugins with internet access | Plugins that are shut in, and see only the values of tags they were given | Nomie's plugins do not run |
+| Plugins with internet access | Plugins that are shut in, and see only what they were given | Nomie's plugins do not run |
 
-Plugins could still get events, search and storage, each to be allowed. That is a suggestion, and not decided.
+Plugins still have events, search, storage and a place in the menu. Reading notes, names in them, and hearing of new ones each have a switch.
 
 ### Still open
 

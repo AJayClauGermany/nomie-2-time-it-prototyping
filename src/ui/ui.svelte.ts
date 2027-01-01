@@ -13,6 +13,8 @@ export type SheetState =
   | { kind: 'said'; id: string }
   | { kind: 'tabs' }
   | { kind: 'library' }
+  | { kind: 'find' }
+  | { kind: 'plugin'; id: string }
   | { kind: 'offer'; template: Shared }
   | { kind: 'goal'; id?: string; of?: string }
   | { kind: 'widget'; board: string; id?: string }

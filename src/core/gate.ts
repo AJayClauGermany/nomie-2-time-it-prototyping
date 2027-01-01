@@ -38,6 +38,10 @@ export interface Acts {
   add(text: string, by: string): string
   start(tag: string, by: string): string
   stop(tag: string, by: string): boolean
+  /** A small place of its own, for plugins. */
+  box?: { get(key: string): unknown; set(key: string, value: unknown): void }
+  /** Puts text where one writes. It is the person who saves it. */
+  fill?(text: string): void
 }
 
 export class Denied extends Error {}
@@ -55,6 +59,7 @@ export const TOOLS: Tool[] = [
   { name: 'daily_ranges', description: 'Lowest and highest a day may have been, for days with estimates in them. Days that are missing here are exact.', input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' }, days: { type: 'number', description: 'How many days back, at most 366' } }, required: ['tag'] } },
   { name: 'time_spans', description: 'Start and end of each stretch of a timer, as clock times. With hours_off, its length is an estimate, and that far off at most.', input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' }, days: { type: 'number', description: 'How many days back, at most 90' } }, required: ['tag'] } },
   { name: 'notes', description: 'What was written, if words were allowed.', input: { type: 'object', properties: { days: { type: 'number', description: 'How many days back, at most 90' } }, required: [] } },
+  { name: 'search_notes', description: 'What was written with all of these words in it, newest first, if words were allowed.', input: { type: 'object', properties: { text: { type: 'string', description: 'Words, #tags, @names' }, days: { type: 'number', description: 'How many days back, at most 3660' } }, required: ['text'] } },
   { name: 'add_note', description: 'Adds a note now. Values go in as #tag(value).', writes: true, input: { type: 'object', properties: { text: { type: 'string', description: 'The note' } }, required: ['text'] } },
   { name: 'start_timer', description: 'Starts a stopwatch.', writes: true, input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' } }, required: ['tag'] } },
   { name: 'stop_timer', description: 'Stops a running stopwatch.', writes: true, input: { type: 'object', properties: { tag: { type: 'string', description: 'Tag without #' } }, required: ['tag'] } },
@@ -76,7 +81,7 @@ export class Gate {
 
   /** The tools this grant can use at all, so that nobody is offered a door that is locked. */
   tools(): Tool[] {
-    return TOOLS.filter((t) => (t.writes ? this.grant.writes.length > 0 : t.name === 'notes' ? this.grant.words : true))
+    return TOOLS.filter((t) => (t.writes ? this.grant.writes.length > 0 : t.name === 'notes' || t.name === 'search_notes' ? this.grant.words : true))
   }
 
   call(name: string, args: Record<string, unknown> = {}): unknown {
@@ -94,7 +99,7 @@ export class Gate {
 
   #run(name: string, args: Record<string, unknown>): unknown {
     const ix = this.ix()
-    const days = Math.max(1, Math.min(name.startsWith('daily_') ? 366 : 90, Number(args.days) || 30))
+    const days = Math.max(1, Math.min(name.startsWith('daily_') ? 366 : name === 'search_notes' ? 3660 : 90, Number(args.days) || (name === 'search_notes' ? 366 : 30)))
     const from = addDays(ix.today, 1 - days)
     const tag = () => {
       const t = String(args.tag ?? '').replace(/^#/, '').toLowerCase()
@@ -127,6 +132,31 @@ export class Gate {
           .map((n) => ({ day: ix.dayOf(n.at, n.off), time: clock(minuteOf(n.at, n.off)), text: this.#cut(n.text) }))
           .filter((n) => n.text)
       }
+      case 'search_notes': {
+        if (!this.grant.words) throw new Denied('Not allowed to read notes.')
+        const words = String(args.text ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 10)
+        if (!words.length) return []
+        // Looks only through what it may see. Otherwise, finding something would tell it about the rest.
+        const out: unknown[] = []
+        for (const n of ix.notes.toReversed()) {
+          const day = ix.dayOf(n.at, n.off)
+          if (day < from || out.length >= 200) break
+          const text = this.#cut(n.text)
+          if (words.every((w) => text.toLowerCase().includes(w))) out.push({ day, time: clock(minuteOf(n.at, n.off)), text })
+        }
+        return out
+      }
+      case 'kept':
+        if (!this.acts.box) throw new Denied('Nothing can be kept here.')
+        return this.acts.box.get(String(args.key ?? '')) ?? null
+      case 'keep':
+        if (!this.acts.box) throw new Denied('Nothing can be kept here.')
+        this.acts.box.set(String(args.key ?? ''), args.value)
+        return true
+      case 'fill':
+        if (!this.acts.fill) throw new Denied('Only while someone looks at it.')
+        this.acts.fill(String(args.text ?? '').slice(0, 4000))
+        return true
       case 'add_note': {
         const text = String(args.text ?? '').slice(0, 4000)
         const used = flat(tokens(text)).filter((t) => t.type === 'tracker').map((t) => t.name)
@@ -145,6 +175,16 @@ export class Gate {
       default:
         throw new Denied(`There is no tool called ${name}.`)
     }
+  }
+
+  /** What it may know about a note that was just written. Nothing, if there is nothing in it for it. */
+  hear(text: string): { text: string } | undefined {
+    if (this.grant.words) {
+      const out = this.#cut(text)
+      return out ? { text: out } : undefined
+    }
+    const mine = tokens(text).filter((t) => t.type === 'tracker' && this.#mayRead(t.name)).map((t) => this.#cut(text.slice(t.from, t.to)))
+    return mine.length ? { text: mine.join(' ') } : undefined
   }
 
   /** A permission for `chips` is one for every kind of chips. One for `chips.lays` says nothing about the others. */

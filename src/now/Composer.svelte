@@ -27,6 +27,8 @@
   import { reading, writing } from '../state/reading'
   import { editNoun, faceOf, nouns } from '../state/nouns'
   import { setUp } from '../state/trackers'
+  import { inMenu } from '../state/plugins.svelte'
+  import { partOf, promptFor } from '../core/prompts'
   import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
@@ -154,6 +156,10 @@
     if (fresh && !list.some((c) => c.name === clean)) out.push({ key: `+${clean}`, name: `New: ${clean}`, put: clean, make: true })
     return out
   })
+  let focused = $state(false)
+  const menu = $derived(inMenu())
+  /** One of their own questions, if they have any for now. */
+  const asked = $derived(!span && store.settings.prompts.some((p) => !p.at || p.at === partOf(minuteOf(clock.minute))) ? promptFor(store.settings.prompts, store.today, minuteOf(clock.minute)) : undefined)
   /** Save first, sort later. In the diary of a stopwatch, everything belongs to that one already. */
   const later = $derived(lab.pick('said') === 'after' && !target)
   const found = $derived(!later && text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
@@ -296,6 +302,8 @@
     </div>
   {:else if under}
     <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}{#key under.tracker.tag}<Amount tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} />{/key}</div>
+  {:else if (asked || (!span && menu.length)) && focused && !text}
+    <div class="scroll opts">{#if asked}<button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={() => ((text = `**${asked.text}** `), place(text.length))}><Icon name="pen" size={14} /> {asked.text}</button>{/if}{#if !span}{#each menu as m (m.id)}<button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={() => ui.show({ kind: 'plugin', id: m.id })}>{m.name}</button>{/each}{/if}</div>
   {:else if found.length || goes.length}
     <div class="scroll opts" aria-label="Found in your words">
       {#each goes as g (g.name)}<button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => goOn(g)}><Icon name="plus" size={14} /> {understood(goingToken(g, store.today), g.nouns).what}</button>{/each}
@@ -329,7 +337,7 @@
     {/if}
     <textarea
       rows="1" bind:this={el} bind:value={text} {placeholder} aria-label="Note" enterkeyhint="enter" autocapitalize="sentences"
-      onfocus={() => !text && lab.begin('write a note')} onselectionchange={moved} oninput={(e) => ((ours = false), moved(e), (pick = 0))} onkeyup={moved} onpointerdown={() => (ours = false)} onclick={moved}
+      onfocus={() => ((focused = true), !text && lab.begin('write a note'))} onblur={() => (focused = false)} onselectionchange={moved} oninput={(e) => ((ours = false), moved(e), (pick = 0))} onkeyup={moved} onpointerdown={() => (ours = false)} onclick={moved}
       onkeydown={keys} onpaste={(e) => e.clipboardData?.files.length && (e.preventDefault(), void pictures(e.clipboardData.files))}
     ></textarea>
     {#if rec}<span class="num small">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>

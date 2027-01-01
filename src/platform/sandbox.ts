@@ -28,7 +28,7 @@ addEventListener('message', async (e) => {
 `
 
 export interface Sandbox {
-  run(what: 'view' | 'act', input?: { id: string; values: Record<string, string> }): Promise<Part[]>
+  run(what: 'view' | 'act' | 'note', input?: { id: string; values: Record<string, string> } | { text: string }): Promise<Part[]>
   stop(): void
 }
 
@@ -91,7 +91,7 @@ export async function sandbox(code: string, gate: Gate): Promise<Sandbox> {
         const timer = setTimeout(() => fail('It took too long and was stopped.'), PATIENCE)
         const end = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => (clearTimeout(timer), f(...a))
         jobs.set(id, { ok: end(ok), no: end(no) })
-        port.postMessage({ job: id, run: what, input: input && { id: input.id, values: { ...input.values } } })
+        port.postMessage({ job: id, run: what, input: input && ('text' in input ? { text: input.text } : { id: input.id, values: { ...input.values } }) })
       }),
     stop,
   }

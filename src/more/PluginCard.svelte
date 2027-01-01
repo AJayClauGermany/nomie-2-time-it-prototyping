@@ -19,7 +19,7 @@
   async function run(what: 'view' | 'act', id = '') {
     busy = true
     try {
-      box ??= await sandbox(plugin.code, gateOf(plugin))
+      box ??= await sandbox(plugin.code, gateOf(plugin, true))
       if (!alive) return box.stop()
       const next = await box.run(what, { id, values })
       // A refresh in the background must not replace what someone is typing. An answer to their button may.
@@ -47,7 +47,7 @@
   })
   function load() {
     const { port1, port2 } = new MessageChannel()
-    const gate = gateOf(plugin)
+    const gate = gateOf(plugin, true)
     let asked = 0
     port1.onmessage = (e: MessageEvent) => {
       const m = e.data as { ask?: unknown; id?: unknown; args?: object; height?: unknown } | null

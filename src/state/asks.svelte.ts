@@ -15,6 +15,7 @@ import { go, route } from './route.svelte'
 import { mark, start, stop } from './actions'
 import { alerts, hold } from './alerts.svelte'
 import { withAdds } from './log'
+import { tellNote } from './heard'
 import { store } from './store.svelte'
 import { say } from './toast.svelte'
 
@@ -136,6 +137,7 @@ export function answer(w: { span?: string; mark?: Mark; note?: string; card?: st
       store.put('note', newId(at), { at, off: offsetAt(at), text })
     }
   })
+  if (text && !w.note) tellNote(text)
   if (text) say('Saved', undo)
 }
 

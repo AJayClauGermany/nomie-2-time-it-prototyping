@@ -322,11 +322,33 @@ No browser lets a web app set an alarm. This is how far it gets without one:
 - The nightstand has an alarm. I would not rely on it for a flight: it needs the screen to stay on.
 - **This is the second best reason for a native app.** There, all of it is one call to the system, without a relay.
 
+## The lock
+
+A PIN keeps out whoever picks up an unlocked phone, and that is all it does. Before it is opened for the first time, none of the app is there, so nothing can be read off the page. But the data itself is not encrypted, and the settings say so. Encrypting it would mean that a forgotten PIN loses everything, and that alerts stop while it is locked.
+
+After five wrong tries it makes one wait, longer each time. The face or finger of the device can open it as well, through a passkey. The PIN stays beside it, because an update or a cleared browser can lose a passkey.
+
+## Tables from elsewhere
+
+Nearly every app can export a CSV, and no two look alike. What worked: guess what each column is from its name **and** its contents, show the first results, and let people correct it. Two details matter most:
+
+- **3/4/2026** is only asked about if no date in the whole file settles it
+- **Every row gets a name made from what is in it**, so the same file again adds nothing, and two equal rows are still two
+
 ## Plugins
 
 A plugin runs in a worker inside a frame without an origin. It has no page, no network and no storage. It asks for data through a gate, which only answers for trackers that were allowed, and it returns a description of what to show, which the app draws. WebAssembly works, so plugins can be written in Rust.
 
 `tests/attack` tries to get data out: 12 ways from a worker, over 20 from a page. From the worker nothing got through in either engine. From a page, WebRTC did in Chromium. WebKitGTK has no WebRTC, so Safari still has to be tested.
+
+Besides values, a plugin can ask for four more things. None of them opens a way out:
+
+| | How it is kept in |
+| --- | --- |
+| Reading and searching notes | Off until someone allows it. Search looks only through what the plugin may see. Otherwise, a hit would tell it about the rest |
+| Hearing of a new note | The same text, cut in the same way. What plugins write tells nobody, so two of them cannot keep each other busy. Only while the app is open |
+| Keeping data | 100 KB each, on this device only. If it was synced, a plugin that counts how often it was drawn would never let two devices rest |
+| Standing where one writes | It may put text in the field. The person saves it |
 
 One gap is left: a plugin may write to trackers it was allowed to change, so it can write nonsense. All of it can be taken back with one button.
 

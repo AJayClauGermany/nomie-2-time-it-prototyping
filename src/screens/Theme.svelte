@@ -8,10 +8,10 @@
   import { shareFile } from '../platform/device.svelte'
   import type { Nudge, Theme } from '../core/types'
   import { clock } from '../state/clock.svelte'
-  import { go } from '../state/route.svelte'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from '../ui/Icon.svelte'
+  import PromptCard from '../ui/PromptCard.svelte'
   import { ui } from '../ui/ui.svelte'
 
   /**
@@ -34,8 +34,6 @@
     { name: 'Season of moving', why: 'My body carries everything else', ideals: ['Moved on purpose', 'Went outside', 'Listened to what hurt'] },
     { name: 'Season of people', why: 'The ones I would miss', ideals: ['Really listened', 'Reached out first', 'Phone stayed away'] },
   ]
-  const PROMPTS = ['What gave you energy today?', 'What did you say yes to that you did not want?', 'What would make tomorrow easier?', 'What went better than you thought?', 'What are you putting off, and why?', 'Who did you think about today?', 'What did you notice about your sleep?']
-  const prompt = $derived(PROMPTS[(Date.parse(today) / 86_400_000) % PROMPTS.length])
 
   let name = $state('')
   function begin(t: { name: string; why?: string; ideals?: string[] }) {
@@ -110,7 +108,6 @@
       <p class="small dim">Four weeks. Empty days are fine: the pattern is what counts.</p>
     {/if}
   </section>
-  <button type="button" class="card prompt" onclick={() => { ui.draft = `**${prompt}** `; go('now') }}><span class="small dim">A question for today</span><br /><b>{prompt}</b></button>
 {:else}
   <header><h1>A theme, not a goal</h1><p class="dim">Pick a direction for a season. It cannot be failed, only leaned towards. Ideals say what a day in that direction looks like.</p></header>
   <section class="stack">
@@ -118,6 +115,7 @@
     <form class="row" onsubmit={(e) => { e.preventDefault(); if (name.trim()) begin({ name: name.trim() }) }}><input bind:value={name} placeholder="Or your own: Year of …" aria-label="Name of your theme" /><button class="button main" disabled={!name.trim()}>Begin</button></form>
   </section>
 {/if}
+<PromptCard />
 
 <section class="stack">
   <div class="row spread"><h2>Small things you are trying</h2><button type="button" class="button small" onclick={() => ui.show({ kind: 'nudge' })}><Icon name="plus" size={16} /> Add</button></div>
@@ -203,7 +201,6 @@
     border-color: var(--accent);
     opacity: 1;
   }
-  .prompt,
   .stack > .card {
     text-align: left;
   }
