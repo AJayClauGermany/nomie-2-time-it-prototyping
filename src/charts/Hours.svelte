@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
+  import { weekdays } from '../core/periods'
   import { clock as clockText } from '../core/time'
   import { store } from '../state/store.svelte'
   import { hours, weekdayName } from './charts'
@@ -11,8 +13,8 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the label says the same) -->
-<div class="heat" style:--c="var(--{t.colour})" onpointerover={(e) => (on = (e.target as HTMLElement).title)} role="img" aria-label="Hours of the week with {t.label.toLowerCase()}">
-  {#each [1, 2, 3, 4, 5, 6, 0] as d (d)}
+<div class="heat" style:--c="var(--{t.colour})" onpointerover={(e) => (on = (e.target as HTMLElement).title)} role="img" aria-label="Hours of the week with {low(t.label)}">
+  {#each weekdays(store.settings.weekStart) as d (d)}
     <span class="small dim">{weekdayName(d)}</span>
     {#each grid[d] as v, h (h)}<i style:--v="{Math.round(v * 100)}%" title="{weekdayName(d)} {clockText(h * 60, h12)}: {Math.round(v * 100)}% of weeks"></i>{/each}
   {/each}

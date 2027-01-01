@@ -14,6 +14,7 @@ import { rowOf as split, write } from './actions'
 import { clock } from './clock.svelte'
 import { heard, meetAll, refuse, understood } from './contexts'
 import { nouns } from './nouns'
+import { tellNote } from './heard'
 import { store } from './store.svelte'
 import { tabs } from './tabs.svelte'
 import { say } from './toast.svelte'
@@ -129,6 +130,7 @@ class Sorter {
         const note = newId(e.at)
         store.put('note', note, { ...where, text: e.text, said: id, ...(spans.length === 1 ? { span: spans[0] } : {}), ...(e.end && spans.length === 1 ? { mark: 'end' as const } : {}), ...(s.place && Math.abs(e.at - s.at) < 60_000 ? { place: s.place } : {}) })
         made.push(`note:${note}`)
+        tellNote(e.text)
         for (const n of e.goes) kept[n].note = note
         for (const g of e.guesses) {
           const i = e.spans.findIndex((x) => x.tag === g.tag)

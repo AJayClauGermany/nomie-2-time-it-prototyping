@@ -9,7 +9,12 @@
   import { store } from '../state/store.svelte'
   import { ui, type SheetState } from './ui.svelte'
   let { ask }: { ask: Extract<SheetState, { kind: 'ask' }> } = $props()
-  let answers = $state<Answers>(untrack(() => (ask.note ? textToAnswers(store.get('note', ask.note)?.text ?? '', store.get('note', ask.note)?.at) : {})))
+  let answers = $state<Answers>(untrack(() => (ask.note ? textToAnswers(store.get('note', ask.note)?.text ?? '', store.get('note', ask.note)?.at) : begins())))
+  /** On a card, what nobody touched is no answer. For one thing alone, saving it is what says so. */
+  function begins(): Answers {
+    const { type, preset, many } = ask.tags.length === 1 && !ask.card ? store.tracker(ask.tags[0]) : {}
+    return preset === undefined || type === 'timer' ? {} : { [ask.tags[0]]: many ? [String(preset)] : preset }
+  }
   const any = $derived(Object.values(answers).some((v) => v != null))
   onMount(() => {
     if (ask.tags.length > 1) lab.begin('answer questions')

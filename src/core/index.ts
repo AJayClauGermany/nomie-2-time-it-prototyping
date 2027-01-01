@@ -4,7 +4,7 @@ import { giveOfDay, through, together } from './about'
 import { oneOf, rises, wayOf, type Way } from './adding'
 import { derive, givesAt, type Rule } from './derive'
 import { arithmetic, parse } from './formula'
-import { tokens, type Token, type Value } from './text'
+import { pickIn, tokens, type Token, type Value } from './text'
 import { Days } from './days'
 import { guess } from './nouns'
 import { addDays, HOUR, minuteOf, MIN } from './time'
@@ -186,7 +186,7 @@ export class Index {
         // `#sleep` in a sentence mentions it, but nothing was measured.
         if (type === 'timer' && (v.kind === 'none' || v.kind === 'word')) continue
         const word = v.kind === 'word' && (this.#asWritten || !type || !['value', 'range', 'yesno'].includes(type)) && worth(v, t.raw, def) !== 0
-        if (word || (type === 'choice' && t.raw)) push(this.samples, { ...base, tag, value: 1, word: t.raw })
+        if (word || (type === 'choice' && pickIn(t))) push(this.samples, { ...base, tag, value: 1, word: pickIn(t) })
         else {
           if (v.kind === 'number' && v.unit && isMeasure(v.unit) && !def?.unit && (!def || type === 'value') && !this.#units.has(tag)) this.#units.set(tag, unitOf(v.unit))
           const unit = this.unit(tag)
@@ -372,7 +372,9 @@ export class Index {
     const list = this.of(tag).filter((s) => !s.span || s.span.end !== undefined)
     if (!list.length) return out
     const way = this.wayOf(tag)
-    const values = way === 'sum' ? list : list.filter((s) => !s.word)
+    // Nobody rates something with 0 that begins at 1. Some say with it that they did not want to answer.
+    const skip = way === 'mean' && this.def(tag)?.skipZeros
+    const values = way === 'sum' ? list : list.filter((s) => !s.word && !(skip && !s.value))
     if (way === 'rise') {
       // The meters for gas and for power are read each by itself, and what they rose adds up.
       const spread = new Set<string>()

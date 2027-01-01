@@ -1,9 +1,11 @@
-import { mount } from 'svelte'
 import './app.css'
-import App from './App.svelte'
-import { offline } from './platform/offline.svelte'
-import { store } from './state/store.svelte'
+import { guess, speak, type Lang } from './lang/lang'
+import { load } from './platform/local'
 
-await store.open()
-mount(App, { target: document.getElementById('app')! })
-void offline.start()
+const words: Record<Exclude<Lang, 'en'>, () => Promise<{ default: Record<string, string> }>> = { de: () => import('./lang/de.json'), it: () => import('./lang/it.json'), zh: () => import('./lang/zh.json') }
+const to = load<Lang | undefined>('lang', undefined) ?? guess(navigator.languages)
+// English needs nothing, and is there if the others cannot be fetched.
+speak(to, to === 'en' ? undefined : await words[to]?.().then((x) => x.default, () => undefined), navigator.languages)
+document.documentElement.lang = to
+// Only now, since much of the app reads its texts while it loads.
+await import('./begin')

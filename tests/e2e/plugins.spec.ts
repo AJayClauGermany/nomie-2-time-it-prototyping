@@ -34,6 +34,31 @@ test('the samples work, one of them in WebAssembly, and nothing is written witho
   await expect(page.getByText(/Sleep debt wrote/)).toHaveCount(0)
 })
 
+test('one that stands where one writes, is told about notes, searches them and keeps a count', async ({ page }) => {
+  await atTime(page)
+  await open(page, 'more/plugins')
+  await page.getByLabel('Or paste it').fill(samples.find((s) => s.name === 'Three good things')!.code)
+  const may = page.getByLabel(/^May read and search your notes/)
+  await expect(may).not.toBeChecked()
+  await may.check()
+  await button(page, 'Add it').click()
+  await open(page)
+  const note = page.getByRole('textbox', { name: 'Note' })
+  await note.focus()
+  await button(page, 'Three good things').click()
+  const sheet = page.getByRole('dialog', { name: 'Three good things' })
+  await sheet.getByLabel('First').fill('Sun')
+  await sheet.getByLabel('Second').fill('Soup')
+  await sheet.getByRole('button', { name: 'Write them down' }).click()
+  await expect(note).toHaveValue('Good: Sun\nGood: Soup')
+  await button(page, 'Save').click()
+  await expect(page.getByText('Three good things: 2 good things so far')).toBeVisible()
+  await open(page, 'more/plugins')
+  await expect(page.getByText(/^\d{4}-\d\d-\d\d: Sun/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Three good things' }).getByText('good things so far')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('time-it:boxes') ?? '{}')))).toEqual([{ count: 2 }])
+})
+
 // Refusals show up as errors in the console, which is right here, so these do without the usual check.
 for (const kind of ['logic', 'view'] as const) {
   plain(`a hostile plugin that ${kind === 'logic' ? 'answers' : 'draws itself'} gets nothing out`, async ({ page }) => {

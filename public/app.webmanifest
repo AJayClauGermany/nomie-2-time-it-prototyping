@@ -3,7 +3,7 @@
   "name": "Time It",
   "short_name": "Time It",
   "description": "Time what you do, note what you feel, see what goes together. Everything stays on your device.",
-  "start_url": "./#/now",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#101012",

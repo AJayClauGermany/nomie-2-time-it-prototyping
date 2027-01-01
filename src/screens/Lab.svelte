@@ -34,7 +34,8 @@
   const made = $derived(store.all('span').filter(isMade).length + store.all('note').filter(isMade).length)
   async function fill(days: number) {
     const undo = store.step(() => {
-      for (const p of packs) addPack(p)
+      // Not what everyone wants to see when they only try it.
+      for (const p of packs) if (!['cycle', 'attention', 'care'].includes(p.id)) addPack(p)
       bring(demo(days, clock.now()), 'demo')
     })
     await store.saved()
@@ -110,7 +111,7 @@
 
   // Inside
   let kind = $state<Kind>('note')
-  const KINDS: Kind[] = ['note', 'span', 'tracker', 'board', 'theme', 'day', 'nudge', 'plugin', 'media', 'setting', 'noun', 'said', 'context']
+  const KINDS: Kind[] = ['note', 'span', 'tracker', 'board', 'theme', 'day', 'nudge', 'plugin', 'media', 'setting', 'noun', 'said', 'context', 'goal', 'dashboard', 'template']
 </script>
 
 <header><h1>Lab</h1><p class="dim small">Nothing in here is meant to stay. It is for finding out what should.</p></header>

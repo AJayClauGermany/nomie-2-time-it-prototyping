@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { clock as clockText, human, minuteOf } from '../core/time'
   import { loosely } from '../core/about'
   import { untracked } from '../core/library'
@@ -119,7 +120,7 @@
       {/each}
       {#if offers.length}
         <div class="guess row wrap" role="group" aria-label="Not tracked yet"><span>You also mentioned</span>
-          {#each offers as t (t.tag)}<button type="button" class="chip" aria-label="Track {t.label.toLowerCase()}" onclick={() => sorter.track(id, t)}><Icon name="plus" size={14} /> {t.emoji} {t.label}</button>{/each}
+          {#each offers as t (t.tag)}<button type="button" class="chip" aria-label="Track {low(t.label)}" onclick={() => sorter.track(id, t)}><Icon name="plus" size={14} /> {t.emoji} {t.label}</button>{/each}
         </div>
       {/if}
       <ul>
@@ -129,7 +130,7 @@
             <div class="grow">
               {#if l.span && t}<button type="button" class="span" onclick={() => ui.show({ kind: 'span', id: l.span!.id })}>{t.emoji} <b>{t.label}</b> <span class="num">{loosely(human, (l.span.end ?? said.at) - l.span.start, giveOfSpan(l.span, (l.span.end ?? said.at) - l.span.start))}</span> <span class="num dim small">{time(l.span.start, l.span.off)}–{l.span.end ? time(l.span.end, l.span.endOff) : ''}</span></button>{/if}
               {#if l.note}<NoteLine note={l.note} time={!l.span} />{/if}
-              {#if l.ran}<span class="small dim">With the {store.tracker(l.ran.tag).label.toLowerCase()} you had already recorded, {time(l.ran.start, l.ran.off)}–{l.ran.end ? time(l.ran.end, l.ran.endOff) : ''}</span>{/if}
+              {#if l.ran}<span class="small dim">With the {low(store.tracker(l.ran.tag).label)} you had already recorded, {time(l.ran.start, l.ran.off)}–{l.ran.end ? time(l.ran.end, l.ran.endOff) : ''}</span>{/if}
             </div>
             <button type="button" class="chip" aria-label="Remove" onclick={() => remove(l)}><Icon name="x" size={16} /></button>
           </li>

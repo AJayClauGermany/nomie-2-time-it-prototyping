@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Map from '../charts/Map.svelte'
   import Among from '../charts/Among.svelte'
   import { isWhere } from '../core/contexts'
   import { ago, dateOf } from '../core/time'
@@ -12,6 +13,8 @@
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
   import Md from './Md.svelte'
+  import OnTabs from './OnTabs.svelte'
+  import Picture from './Picture.svelte'
   import NoteLine from './NoteLine.svelte'
   import { ui } from './ui.svelte'
 
@@ -27,6 +30,7 @@
   const WHAT: [Noun['what'], string][] = [['person', 'Someone'], ['place', 'Somewhere'], ['thing', 'Something']]
   let writing = $state(false)
   let looking = $state(false)
+  let map = $state(false)
   async function pin() {
     looking = true
     const place = await here()
@@ -39,7 +43,7 @@
 
 <div class="stack">
   <div class="row">
-    <input class="emoji" aria-label="Emoji" value={n.emoji ?? ''} placeholder={faceOf(n)} maxlength="8" onchange={(e) => editNoun(name, { emoji: e.currentTarget.value.trim() || undefined })} />
+    <Picture emoji={n.emoji ?? ''} usual={faceOf(n)} picture={n.picture} set={(f) => editNoun(name, f)} />
     <input class="grow" aria-label="Name" value={n.label} maxlength="60" onchange={(e) => e.currentTarget.value.trim() && editNoun(name, { label: e.currentTarget.value.trim() })} />
   </div>
   <div class="row wrap" role="radiogroup" aria-label="What it is">
@@ -55,7 +59,8 @@
   </section>
   {#if n.what === 'place'}
     {#if n.place}<p class="row spread small"><span>📍 {n.place.lat}, {n.place.lng}</span><button type="button" class="button small quiet" onclick={() => editNoun(name, { place: undefined })}>Forget where</button></p>
-    {:else}<div class="row spread small"><span class="dim grow">Works without saying where it is</span><button type="button" class="button small" disabled={looking} onclick={pin}><Icon name="pin" size={16} /> {looking ? 'Looking…' : 'It is here'}</button></div>{/if}
+    {:else}<div class="row spread small"><span class="dim grow">Works without saying where it is</span><button type="button" class="button small" disabled={looking} onclick={pin}><Icon name="pin" size={16} /> {looking ? 'Looking…' : 'It is here'}</button><button type="button" class="button small quiet" aria-expanded={map} onclick={() => (map = !map)}>On a map</button></div>{/if}
+    {#if map}<Map label="Where {n.label} is" height={240} pins={store.nouns.filter((x) => x.place).map((x) => ({ id: x.name, place: x.place!, name: x.label, only: true }))} onchoose={(p) => (editNoun(name, { place: { lat: Math.round(p.lat * 1000) / 1000, lng: Math.round(p.lng * 1000) / 1000 } }), (map = false))} />{/if}
   {/if}
   {#if inside.length}<div class="row wrap">{#each inside as x (x)}<button type="button" class="chip" onclick={() => ui.show({ kind: 'noun', name: x })}>{faceOf(nounOf(x))} {nounOf(x).label}</button>{/each}</div>{/if}
   {#if during.length}
@@ -67,22 +72,19 @@
   <!-- Being away is one thing, whether it was called a trip or a holiday. -->
   {#if n.what === 'place' && during.length}<Among kind="place" ix={store.ix} name={during.some((x) => isWhere(x.e.name)) ? undefined : during[0].e.name} here={name} title />
   {:else if n.what === 'person' && list.length}<Among kind="person" ix={store.ix} here={name} title />{/if}
+  {#if list.length}<a class="button small quiet start" href="#/look/{encodeURIComponent(`@${name}`)}"><Icon name="insights" size={16} /> Look back</a>{/if}
   <section class="stack tight">
     <h3>{list.length ? `Mentioned ${list.length === 1 ? 'once' : `${list.length} times`}, last ${ago(list.at(-1)!.at, clock.now())}` : 'Not mentioned yet'}</h3>
     {#each latest as x (x.id)}<div><span class="small dim">{dayName(x.at)}</span><NoteLine note={x} time={false} /></div>{/each}
   </section>
+  <OnTabs tag="@{name}" />
   <div class="row spread">
     <span class="small dim">Written as <code>@{name}</code></span>
-    {#if has}<button type="button" class="button small danger" onclick={() => { say('Card emptied. What you wrote stays.', store.step(() => store.remove('noun', name))); ui.close() }}><Icon name="trash" size={16} /> Empty the card</button>{/if}
+    {#if has}<button type="button" class="button small danger" onclick={() => { say('Card emptied. What you wrote stays.', store.step(() => store.delete('noun', name))); ui.close() }}><Icon name="trash" size={16} /> Empty the card</button>{/if}
   </div>
 </div>
 
 <style>
-  .emoji {
-    width: 58px !important;
-    text-align: center;
-    padding: 0 !important;
-  }
   .went {
     min-height: 40px;
     border-bottom: 1px solid var(--line);

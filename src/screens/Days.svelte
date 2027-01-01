@@ -1,6 +1,9 @@
 <script lang="ts">
   import { gaps } from '../core/span'
   import { addDays, clock as clockText, human, minuteOf, offsetAt } from '../core/time'
+  import { addMonths } from '../core/periods'
+  import { levelOf, mood } from '../core/positivity'
+  import { onThisDay } from '../core/search'
   import { newId } from '../core/id'
   import DayColumn from '../days/DayColumn.svelte'
   import Ribbon from '../days/Ribbon.svelte'
@@ -29,11 +32,8 @@
     filling = -1
   }
   const time = (ms: number) => clockText(minuteOf(ms), store.settings.hour12)
-  const found = $derived.by(() => {
-    const q = query.trim().toLowerCase()
-    return q.length < 2 ? [] : store.ix.notes.filter((n) => n.text.toLowerCase().includes(q)).slice(-40).toReversed()
-  })
-  let query = $state('')
+  const good = $derived(mood(store.ix, new Set([day])))
+  const before = $derived(onThisDay(store.ix, day, addMonths).length)
 </script>
 
 <header>
@@ -48,6 +48,14 @@
   </div>
 </header>
 
+<div class="scroll" role="group" aria-label="Look back">
+  <a class="chip" href="#/search"><Icon name="search" size={16} /> Search</a>
+  {#if before}<a class="chip" href="#/back/{day}"><Icon name="clock" size={16} /> On this day</a>{/if}
+  <a class="chip" href="#/look"><Icon name="insights" size={16} /> One thing</a>
+  {#if store.ix.notes.some((n) => n.place)}<a class="chip" href="#/places"><Icon name="pin" size={16} /> Map</a>{/if}
+  {#if store.ix.notes.some((n) => n.text.includes('['))}<a class="chip" href="#/more/todos"><Icon name="check" size={16} /> To do</a>{/if}
+</div>
+{#if good.all.length}<p class="small"><a href="#/look/%3Dgood">{levelOf(good.mean!).emoji} {levelOf(good.mean!).name}</a> <span class="dim num">{good.good} good{good.bad ? `, ${good.bad} not` : ''}</span></p>{/if}
 <ContextStrip {day} />
 {#if how === 'ribbon'}
   <Ribbon {day} />
@@ -68,14 +76,6 @@
     </section>
   {/if}
 {/if}
-
-<section class="stack">
-  <label class="small dim">Search everything<input type="search" bind:value={query} placeholder="A word, @someone or #something" /></label>
-  {#each found as n (n.id)}
-    <a class="hit" href="#/days/{store.ix.dayOf(n.at, n.off)}"><span class="dim small">{dayName(store.ix.dayOf(n.at, n.off))}</span> <span class="cut">{n.text}</span></a>
-  {/each}
-  {#if query.trim().length > 1 && !found.length}<p class="dim">Nothing with “{query}”.</p>{/if}
-</section>
 
 <style>
   header input {
@@ -105,12 +105,5 @@
     border-radius: 10px;
     border: 1px dashed var(--line);
     margin-bottom: 6px;
-  }
-  .hit {
-    display: grid;
-    color: inherit;
-    text-decoration: none;
-    padding: 6px 0;
-    border-bottom: 1px solid var(--line);
   }
 </style>

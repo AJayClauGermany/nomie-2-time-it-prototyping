@@ -31,7 +31,7 @@ Some offer one small thing to try, which becomes a nudge and is judged later by 
 
 **Direct sync without any server.** Two QR codes, one each way, connect two devices over WebRTC. The connection details are squeezed to about 100 bytes, so the codes stay easy to scan.
 
-**Deleting wins, and leaves nothing.** Merging keeps the newest of each field. The first version kept the text of deleted notes in storage and sent it to other devices. Now a deleted row is emptied at once, and undo works from memory.
+**Deleting wins, and what was deleted does not travel.** Merging keeps the newest of each field. The first version sent the text of deleted notes to other devices. Now only the fact that something is gone is sent. Each device keeps its own copy for 30 days, so that it can be brought back, and [then nothing of it is left](#deleting-on-two-devices).
 
 **The browser as guard.** A content policy, set before anything else runs, stops the page from talking to any address that was not allowed by hand. That covers mistakes in our own code too.
 
@@ -288,6 +288,8 @@ Nomie has no stretches of time and hardly any forms, so people made their own. T
 
 **Nomie saves answers nobody gave.** In a survey, every slider, timer and list that was not touched is written as 1. So each survey adds one second of sleep and one “1” for the mood. The import leaves out the timers and lists, where a 1 cannot be meant. For scales nobody can know, so it shows how many there are and asks.
 
+**A tag without a value** is 1 in Nomie, and has no amount here. Where things are counted up, the import writes the 1 down.
+
 **Every value is counted twice**, as Nomie counts it and as Time It does, and each difference has to have a reason. The first half is Nomie's own reading of a note, compared with the original on 601 notes. Random notes with random choices are tested the same way. That found several mistakes which no example had shown.
 
 **Years of logs are few patterns.** Nobody can check 50,000 logs, but anybody can check one example of each way to write one. My made-up eight years have 14. Yours will have more, sorted by how often they occur. The report about them can stay free of anything personal.
@@ -301,7 +303,7 @@ What the import changed in the app:
 - A filled-in card writes its own name into the note, as Nomie does, so it is known when it was filled in
 - Insights look at the last months before the latest entry, not before today
 
-People, locations and contexts become cards, if there is more in them than a name. Nothing here takes over goals, dashboards, saved searches, prompts and plugins of Nomie, pinned logs and scores, or trackers that add text of their own to each log. The import says so. [FORMAT.md](FORMAT.md) has it field by field. A timer that still runs in Nomie has to be stopped there first.
+People, locations and contexts become cards, if there is more in them than a name. Goals, dashboards, saved searches, prompts, pinned logs, scores and added text come along since each has a place here. Plugins do not, and the import says so. [FORMAT.md](FORMAT.md) has it field by field. A timer that still runs in Nomie has to be stopped there first.
 
 ## Alerts
 
@@ -322,11 +324,43 @@ No browser lets a web app set an alarm. This is how far it gets without one:
 - The nightstand has an alarm. I would not rely on it for a flight: it needs the screen to stay on.
 - **This is the second best reason for a native app.** There, all of it is one call to the system, without a relay.
 
+## The lock
+
+A PIN keeps out whoever picks up an unlocked phone, and that is all it does. Before it is opened for the first time, none of the app is there, so nothing can be read off the page. But the data itself is not encrypted, and the settings say so. Encrypting it would mean that a forgotten PIN loses everything, and that alerts stop while it is locked.
+
+After five wrong tries it makes one wait, longer each time. The face or finger of the device can open it as well, through a passkey. The PIN stays beside it, because an update or a cleared browser can lose a passkey.
+
+## Tables from elsewhere
+
+Nearly every app can export a CSV, and no two look alike. What worked: guess what each column is from its name **and** its contents, show the first results, and let people correct it. Two details matter most:
+
+- **3/4/2026** is only asked about if no date in the whole file settles it
+- **Every row gets a name made from what is in it**, so the same file again adds nothing, and two equal rows are still two
+
+## Languages
+
+Texts stay in the code as plain English, and the English text is also the key. While building, `scripts/texts.mjs` finds each one and puts a lookup around it. So nobody has to invent names for texts, English costs nothing, and only the language in use is loaded (about 125 KB). A test fails if a new text is missing in one of the lists, or a list has one that is gone.
+
+- **Tags stay English** (`#sleep`), and only their names are translated. Otherwise two devices in two languages would not find each other's entries. A tracker keeps the name it got when it was added
+- **What is written stays the same** in every language: `+travel(until friday)`
+- **English only:** sorting what was said, the Lab, and what assistants get to read
+
+**Take this with care.** The translations come from a machine. Tests find English that was left over and pages that got too wide, but not a wrong word or an odd tone. Someone who speaks the language has to read them before a release.
+
 ## Plugins
 
 A plugin runs in a worker inside a frame without an origin. It has no page, no network and no storage. It asks for data through a gate, which only answers for trackers that were allowed, and it returns a description of what to show, which the app draws. WebAssembly works, so plugins can be written in Rust.
 
 `tests/attack` tries to get data out: 12 ways from a worker, over 20 from a page. From the worker nothing got through in either engine. From a page, WebRTC did in Chromium. WebKitGTK has no WebRTC, so Safari still has to be tested.
+
+Besides values, a plugin can ask for four more things. None of them opens a way out:
+
+| | How it is kept in |
+| --- | --- |
+| Reading and searching notes | Off until someone allows it. Search looks only through what the plugin may see. Otherwise, a hit would tell it about the rest |
+| Hearing of a new note | The same text, cut in the same way. What plugins write tells nobody, so two of them cannot keep each other busy. Only while the app is open |
+| Keeping data | 100 KB each, on this device only. If it was synced, a plugin that counts how often it was drawn would never let two devices rest |
+| Standing where one writes | It may put text in the field. The person saves it |
 
 One gap is left: a plugin may write to trackers it was allowed to change, so it can write nonsense. All of it can be taken back with one button.
 
@@ -365,6 +399,42 @@ A made-up year, 6,071 entries, in bytes over a direct connection, both ways:
 - Something that cannot be read by an older version is asked for three times at most, until the app is opened again. After an update the sum brings it
 - Adding up 48,700 entries takes 0.13 s once, on a fast computer, and 4 ms after that
 - **Files are as they were**: always everything, in the form every version reads
+
+### Deleting, on two devices
+
+What a person deletes is kept on each device that had it for 30 days. Only the fact travels, never what was in it. What another device changed in the meantime is not lost either: it is there when the entry is brought back.
+
+**More → Devices → Deleting here stays here** is for a phone that only collects. It is always so on a device that [goes one way](#one-way):
+
+| Deleted on | The other one | Then |
+| --- | --- | --- |
+| The phone | has it | Keeps it. The phone no longer shows it, and can still delete it everywhere |
+| The phone | does not have it yet | Never hears that it existed |
+| The computer | has it | It is deleted on the phone too |
+
+- **The phone does not forget the entry, it only hides it.** So both still have the same, and comparing them goes on as before. Without that, the computer would send it again every time
+- **Nobody can know whether a letter was read a moment ago.** If the phone is wrong about that, the computer sends the entry, and the phone learns that it has to leave it there. Tested with deletions between 0 and 1.4 seconds after writing
+- **Undoing a tap is no deletion.** It goes everywhere, or a slip on the phone would stay on the computer
+- An older version of the app understands all of this, but keeps nothing to bring back
+
+### One way
+
+Like the folders of Syncthing, each device has one of three ways, under **More → Devices**:
+
+| | What is logged here | What is logged elsewhere |
+| --- | --- | --- |
+| Send and receive | Goes out | Comes here |
+| Only send | Goes out | Does not come here. Trackers, tabs, cards and settings still do, or nobody could log with them |
+| Only receive | Stays here, until the device may send again | Comes here |
+
+- **The way belongs to the device, not to the pair.** The others show it, and need no setting
+- **What was sent already stays on a phone that only sends**, and it still hears of changes to that. Switching to it does not clear away what came before
+- **It receives the rest and throws it away**, and keeps two numbers for each entry. Without them the two would never agree that they have the same, and the computer would offer everything again. So it saves space and keeps things private, but no data on the way
+- **Nobody counts on it.** It does not say that it holds the recordings and pictures of others, so they are not cleared away elsewhere because of it
+- **Switching back brings everything that was left out**
+- **A device that only receives cannot be sent as a file** to another one either. **More → Your data** still takes everything out of it
+
+**Tabs on this device** chooses what it carries. For a day at a convention, one tab is enough, and sleep stays at home. It is only out of sight: the trackers are known, so `#sleep` in a note still means what it did, and the other devices keep all their tabs.
 
 ### Other networks, and the camera
 

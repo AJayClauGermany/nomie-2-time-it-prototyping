@@ -27,10 +27,14 @@
   import { reading, writing } from '../state/reading'
   import { editNoun, faceOf, nouns } from '../state/nouns'
   import { setUp } from '../state/trackers'
+  import { inMenu } from '../state/plugins.svelte'
+  import { partOf, promptFor } from '../core/prompts'
   import { clock } from '../state/clock.svelte'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from '../ui/Icon.svelte'
+  import Where from '../ui/Where.svelte'
+  import type { Place } from '../core/types'
   import { ui } from '../ui/ui.svelte'
 
   /** One place for anything: words, #values, a voice, a picture. `span` ties it to a stopwatch. */
@@ -42,6 +46,8 @@
   let media = $state<Kept[]>([])
   let at = $state('')
   let showTime = $state(false)
+  /** Chosen by hand, for what happened somewhere else. */
+  let spot = $state<Place | undefined>()
   /** undefined: not chosen, so time decides. null: chosen to stand alone. */
   let chosen = $state<string | null | undefined>()
   let pick = $state(0)
@@ -150,6 +156,10 @@
     if (fresh && !list.some((c) => c.name === clean)) out.push({ key: `+${clean}`, name: `New: ${clean}`, put: clean, make: true })
     return out
   })
+  let focused = $state(false)
+  const menu = $derived(inMenu())
+  /** One of their own questions, if they have any for now. */
+  const asked = $derived(!span && store.settings.prompts.some((p) => !p.at || p.at === partOf(minuteOf(clock.minute))) ? promptFor(store.settings.prompts, store.today, minuteOf(clock.minute)) : undefined)
   /** Save first, sort later. In the diary of a stopwatch, everything belongs to that one already. */
   const later = $derived(lab.pick('said') === 'after' && !target)
   const found = $derived(!later && text.length > 3 ? suggest(text, store.trackers).filter((s) => !refused.includes(s.tag)) : [])
@@ -203,7 +213,7 @@
     if (!text.trim() && !media.length) return
     const when = at ? new Date(at).getTime() : undefined
     const body = { text, media: $state.snapshot(media) }
-    const place = store.settings.places ? await here() : null
+    const place = spot ? $state.snapshot(spot) : store.settings.places ? await here() : null
     for (const m of body.media) store.put('media', m.id, { type: m.type, bytes: m.bytes, ...(m.thumb ? { thumb: m.thumb } : {}), ...(m.seconds ? { seconds: m.seconds } : {}), from: store.me.id, on: [store.me.id] })
     const spoken = !body.text.trim() && models.has('speech') && body.media.some((m) => m.type.startsWith('audio/'))
     if (later && (spoken || body.text.trim()) && !isWritten(body.text)) sorter.take(body.text, { ...(when ? { at: when } : {}), ...(body.media.length ? { media: body.media.map((m) => m.id) } : {}), ...(place ? { place } : {}) })
@@ -211,6 +221,7 @@
     text = ''
     media = []
     at = ''
+    spot = undefined
     showTime = false
     chosen = undefined
     refused = []
@@ -287,10 +298,12 @@
     <div class="scroll opts" role="group" aria-label="How long">
       {#each lengths(lasting.name) as l (l.raw)}<button type="button" class="chip" aria-pressed={(timeIn(lasting) ?? '') === l.raw} onpointerdown={(e) => e.preventDefault()} onclick={() => setLength(l.raw)}>{l.name}</button>{/each}
       <button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={askWho}>{isWhere(lasting.name) ? '📍 Where?' : '👤 With whom?'}</button>
-      <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength(`until ${e.currentTarget.value}`)} /></label>
+      <label class="until small">Until <input type="date" min={store.today} onchange={(e) => e.currentTarget.value && setLength('until ' + e.currentTarget.value)} /></label>
     </div>
   {:else if under}
     <div class="under">{#if says}<p class={['small', { warn: !says.ok }]} role="status">{says.text}</p>{/if}{#key under.tracker.tag}<Amount tracker={under.tracker} value={answerOf(under.token)} usual={store.ix.usual(under.tracker.tag)} set={setValue} />{/key}</div>
+  {:else if (asked || (!span && menu.length)) && focused && !text}
+    <div class="scroll opts">{#if asked}<button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={() => ((text = `**${asked.text}** `), place(text.length))}><Icon name="pen" size={14} /> {asked.text}</button>{/if}{#if !span}{#each menu as m (m.id)}<button type="button" class="chip" onpointerdown={(e) => e.preventDefault()} onclick={() => ui.show({ kind: 'plugin', id: m.id })}>{m.name}</button>{/each}{/if}</div>
   {:else if found.length || goes.length}
     <div class="scroll opts" aria-label="Found in your words">
       {#each goes as g (g.name)}<button type="button" class="chip found" onpointerdown={(e) => e.preventDefault()} onclick={() => goOn(g)}><Icon name="plus" size={14} /> {understood(goingToken(g, store.today), g.nouns).what}</button>{/each}
@@ -315,6 +328,7 @@
   {/if}
   {#if showTime}
     <input type="datetime-local" aria-label="When" bind:value={at} max={localNow()} />
+    <Where value={spot} set={(p) => (spot = p)} />
   {/if}
   <div class="row line">
     <label class="ic"><span class="sr">Add a picture</span><Icon name="camera" /><input class="sr" type="file" accept="image/*" multiple onchange={(e) => (void pictures(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
@@ -323,12 +337,12 @@
     {/if}
     <textarea
       rows="1" bind:this={el} bind:value={text} {placeholder} aria-label="Note" enterkeyhint="enter" autocapitalize="sentences"
-      onfocus={() => !text && lab.begin('write a note')} onselectionchange={moved} oninput={(e) => ((ours = false), moved(e), (pick = 0))} onkeyup={moved} onpointerdown={() => (ours = false)} onclick={moved}
+      onfocus={() => ((focused = true), !text && lab.begin('write a note'))} onblur={() => (focused = false)} onselectionchange={moved} oninput={(e) => ((ours = false), moved(e), (pick = 0))} onkeyup={moved} onpointerdown={() => (ours = false)} onclick={moved}
       onkeydown={keys} onpaste={(e) => e.clipboardData?.files.length && (e.preventDefault(), void pictures(e.clipboardData.files))}
     ></textarea>
     {#if rec}<span class="num small">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
     {:else if text.trim() || media.length}
-      <button type="button" class={['ic', { set: at }]} aria-label="Change the time{at ? `, now ${clockText(minuteOf(new Date(at).getTime()))}` : ''}" aria-expanded={showTime} onclick={() => ((showTime = !showTime), (at = showTime ? localNow() : ''))}><Icon name="clock" /></button>
+      <button type="button" class={['ic', { set: at || spot }]} aria-label="When and where{at ? `, now ${clockText(minuteOf(new Date(at).getTime()))}` : ''}" aria-expanded={showTime} onclick={() => ((showTime = !showTime), (at = showTime ? localNow() : ''), showTime || (spot = undefined))}><Icon name="clock" /></button>
       <button type="button" class="ic go" aria-label="Save" onclick={send}><Icon name="send" /></button>
     {/if}
   </div>

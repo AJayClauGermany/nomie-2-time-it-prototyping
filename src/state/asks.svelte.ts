@@ -1,6 +1,7 @@
+import { low } from '../lang/lang'
 import { SvelteSet } from 'svelte/reactivity'
-import { DAY, hms, MIN } from '../core/time'
-import { insideOf, prose, token, tokens, type Token } from '../core/text'
+import { DAY, hms, human, MIN } from '../core/time'
+import { insideOf, pickIn, prose, token, tokens, type Token } from '../core/text'
 import { counted, isMeasure } from '../core/units'
 import { asOf, giveOf, unitFor, worth } from '../core/worth'
 import { written } from '../core/about'
@@ -14,6 +15,8 @@ import { clock } from './clock.svelte'
 import { go, route } from './route.svelte'
 import { mark, start, stop } from './actions'
 import { alerts, hold } from './alerts.svelte'
+import { withAdds } from './log'
+import { tellNote } from './heard'
 import { store } from './store.svelte'
 import { say } from './toast.svelte'
 
@@ -32,6 +35,7 @@ function looseText(t: Tracker, { n, by }: Loose): string {
 export function answerOf(t: Token, at = Infinity): Answer {
   const { value: v } = t
   const def = asOf(store.tracker(t.name), at)
+  if (def.type === 'choice' && pickIn(t)) return pickIn(t)!
   if (v.kind === 'word' && !['value', 'range', 'yesno', 'tick'].includes(def.type)) return v.word
   const n = v.kind === 'none' || v.kind === 'clock' || (v.kind === 'between' && def.type !== 'timer') ? null : worth(v, t.raw, def)
   if (n === null || (v.kind !== 'number' && v.kind !== 'length') || !v.about) return n
@@ -46,6 +50,8 @@ export function answersToText(answers: Answers, inside: Record<string, string> =
     if (v === null || v === '') continue
     if (store.tracker(tag).type === 'text') words.push(`${String(v).trim()} #${tag}`)
     else if (Array.isArray(v)) values.push(...v.map((x) => token(tag, x)))
+    // What was chosen can be a part itself, which must not stay beside what is chosen instead.
+    else if (store.tracker(tag).type === 'choice') values.push(token(tag, String(v)))
     // A length is written so that it can be read.
     else values.push(token(tag, store.tracker(tag).type === 'timer' && typeof v === 'number' ? hms(v, true) : typeof v === 'string' ? v : (withUnit(asOf(store.tracker(tag), at), v) as string | number), inside[tag]))
   }
@@ -60,12 +66,13 @@ export function textToAnswers(text: string, at = Infinity): Answers {
       if (t.type !== 'tracker') continue
       const v = t.value
       const { many, type } = store.tracker(t.name)
-      if (many && t.raw) {
+      const pick = many ? pickIn(t) : undefined
+      if (pick) {
         const have = out[t.name]
-        out[t.name] = [...(Array.isArray(have) ? have : []), t.raw]
+        out[t.name] = [...(Array.isArray(have) ? have : []), pick]
         continue
       }
-      out[t.name] = v.kind !== 'none' ? answerOf(t, at) : type === 'text' ? prose(line) : worth(v, undefined, store.tracker(t.name))
+      out[t.name] = v.kind !== 'none' || type === 'choice' ? answerOf(t, at) : type === 'text' ? prose(line) : worth(v, undefined, store.tracker(t.name))
     }
   }
   return out
@@ -116,7 +123,8 @@ export function answer(w: { span?: string; mark?: Mark; note?: string; card?: st
   // The card only asks for the value. What it was made of was written by hand, and stays.
   const said = answersToText(answers, Object.fromEntries(tokens(old).map((t) => [t.name, insideOf(old, t)])), before?.at)
   // Like Nomie does, so that it is known when a card was filled in, and what belonged together.
-  const text = said && w.card ? `#${w.card} ${said}` : said
+  const full = said && w.card ? `#${w.card} ${said}` : said
+  const text = w.note || w.mark ? full : withAdds(full)
   const undo = store.step(() => {
     if (w.note) store.put('note', w.note, { text })
     else if (w.span) {
@@ -130,6 +138,7 @@ export function answer(w: { span?: string; mark?: Mark; note?: string; card?: st
       store.put('note', newId(at), { at, off: offsetAt(at), text })
     }
   })
+  if (text && !w.note) tellNote(text)
   if (text) say('Saved', undo)
 }
 
@@ -142,7 +151,7 @@ export function begin(tag: string, at?: number, aim?: number) {
   }
   const tags = known(store.ix.def(tag)?.ask?.start)
   const ask = () => {
-    if (tags.length && lab.pick('stop') === 'sheet' && !has(id, 'start')) ui.show({ kind: 'ask', tags, title: `Before ${store.tracker(tag).label.toLowerCase()}`, span: id, mark: 'start' })
+    if (tags.length && lab.pick('stop') === 'sheet' && !has(id, 'start')) ui.show({ kind: 'ask', tags, title: `Before ${low(store.tracker(tag).label)}`, span: id, mark: 'start' })
   }
   if (store.ix.def(tag)?.zen?.open && route.screen !== 'zen') go(`zen/${tag}`, ask)
   else ask()
@@ -150,6 +159,10 @@ export function begin(tag: string, at?: number, aim?: number) {
 }
 export function finish(span: Span) {
   stop(span.id)
+  const { adds } = store.tracker(span.tag)
+  const now = store.get('span', span.id)
+  // What goes along with a stopwatch is only known once it was stopped.
+  if (adds && now?.end) store.put('note', newId(now.end), { at: now.end, off: now.endOff ?? now.off, text: adds.replaceAll('{value}', human(now.end - now.start)), span: span.id })
   const tags = known(store.ix.def(span.tag)?.ask?.end)
-  if (tags.length && lab.pick('stop') === 'sheet' && !has(span.id, 'end')) ui.show({ kind: 'ask', tags, title: `How was ${store.tracker(span.tag).label.toLowerCase()}?`, span: span.id, mark: 'end' })
+  if (tags.length && lab.pick('stop') === 'sheet' && !has(span.id, 'end')) ui.show({ kind: 'ask', tags, title: `How was ${low(store.tracker(span.tag).label)}?`, span: span.id, mark: 'end' })
 }

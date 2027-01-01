@@ -54,3 +54,22 @@ describe('the gate', () => {
     for (const name of ['constructor', 'eval', '__proto__']) expect(() => gate({ reads: ['*'] }).call(name)).toThrow(Denied)
   })
 })
+
+describe('what plugins can do besides', () => {
+  it('search only finds what may be seen', () => {
+    const g = gate({ reads: ['mood'], words: true })
+    expect(g.call('search_notes', { text: 'test #mood' })).toMatchObject([{ text: expect.stringContaining('results #mood(2)') }])
+    // It is there, but not for this one.
+    for (const text of ['coffee', 'sam', '']) expect(g.call('search_notes', { text }), text).toEqual([])
+    expect(() => gate({ reads: ['*'] }).call('search_notes', { text: 'a' })).toThrow(Denied)
+  })
+  it('hears of a note what it may see of it', () => {
+    const text = 'Told @sam about it #mood(2) #coffee(#water(3))'
+    expect(gate({ reads: ['mood'] }).hear(text)).toEqual({ text: '#mood(2)' })
+    expect(gate({ reads: ['sleep'] }).hear(text)).toBeUndefined()
+    expect(gate({ reads: ['water'], words: true }).hear(text)).toEqual({ text: 'Told person 1 about it' })
+  })
+  it('keeps things and fills the field only where it was given a way to', () => {
+    for (const name of ['keep', 'kept', 'fill']) expect(() => gate({ reads: ['*'], writes: ['*'], words: true }).call(name, {})).toThrow(Denied)
+  })
+})

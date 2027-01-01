@@ -38,6 +38,31 @@ export async function keep(blob: Blob, more: Partial<Kept> = {}): Promise<Kept> 
   return { id, type: blob.type.split(';')[0], bytes: data.byteLength, ...more }
 }
 
+/** A face for a tracker or a person: square, and so small that it can travel with the card itself. */
+export async function face(file: Blob, size = 128): Promise<string> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  const from = Math.min(bitmap.width, bitmap.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const c = canvas.getContext('2d')!
+  // JPEG knows no holes, and would fill them with black.
+  c.fillStyle = '#fff'
+  c.fillRect(0, 0, size, size)
+  c.drawImage(bitmap, (bitmap.width - from) / 2, (bitmap.height - from) / 2, from, from, 0, 0, size, size)
+  bitmap.close()
+  return canvas.toDataURL('image/jpeg', 0.8)
+}
+/** The same for one that comes as text, if it is large. One that cannot be read is left out. */
+export async function smallPicture(url: string): Promise<string | undefined> {
+  if (url.length < 12_000) return url
+  const [head, data] = url.split(',')
+  try {
+    return await face(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: /data:([^;]+)/.exec(head)?.[1] }))
+  } catch {
+    return undefined
+  }
+}
+
 const dataUrl = (b: Blob) =>
   new Promise<string>((ok) => {
     const r = new FileReader()

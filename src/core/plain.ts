@@ -14,7 +14,7 @@ export const VERSION = 1
 
 /** Under which name each kind stands in the file, in this order. What is not here stays on the device. */
 const LISTS = {
-  note: 'notes', span: 'spans', media: 'media', tracker: 'trackers', noun: 'nouns', context: 'contexts', said: 'said', theme: 'themes', day: 'days', nudge: 'nudges', board: 'boards', setting: 'settings',
+  note: 'notes', span: 'spans', media: 'media', tracker: 'trackers', noun: 'nouns', context: 'contexts', said: 'said', theme: 'themes', day: 'days', nudge: 'nudges', board: 'boards', goal: 'goals', dashboard: 'dashboards', template: 'templates', setting: 'settings',
 } as const satisfies Partial<Record<Kind, string>>
 type Listed = keyof typeof LISTS
 const KINDS = Object.entries(LISTS) as [Listed, string][]
@@ -27,8 +27,8 @@ export type Dated<T> = T & {
 }
 export type Plain = { timeit: number; created: number } & { [K in Listed as (typeof LISTS)[K]]?: Dated<Rows[K] & (K extends 'media' ? { file?: string } : unknown)>[] }
 
-/** What a day is depends on these. The others are about one device, or allow something, which no file should. */
-const SETTINGS = new Set(['dayStart', 'bySleep', 'hour12'])
+/** What a day or a week is depends on the first of these, and the others are what someone wrote or wants to see. The others are about one device, or allow something, which no file should. */
+const SETTINGS = new Set(['dayStart', 'bySleep', 'hour12', 'weekStart', 'units', 'goals', 'dashboards', 'streaks', 'prompts', 'searches'])
 /** Which device has a picture means nothing to others. */
 const OWN = new Set(['from', 'on'])
 
@@ -66,10 +66,10 @@ export function toPlain(rows: Iterable<Row>, created: number, have: ReadonlySet<
 const NEEDS: Record<Listed, Record<string, 'string' | 'number' | 'object'>> = {
   note: { at: 'number', text: 'string' }, span: { tag: 'string', start: 'number' }, media: { type: 'string' }, tracker: { tag: 'string', label: 'string', type: 'string' },
   noun: { name: 'string', label: 'string', what: 'string' }, context: { name: 'string', label: 'string' }, said: { at: 'number', text: 'string' }, theme: { name: 'string', from: 'string', until: 'string', ideals: 'object' },
-  day: { marks: 'object' }, nudge: { text: 'string', when: 'object', since: 'number', log: 'object' }, board: { tiles: 'object' }, setting: {},
+  day: { marks: 'object' }, nudge: { text: 'string', when: 'object', since: 'number', log: 'object' }, board: { tiles: 'object' }, goal: { of: 'string', what: 'string', is: 'string', target: 'number', per: 'string' }, dashboard: { name: 'string', widgets: 'object' }, template: { name: 'string', trackers: 'object' }, setting: {},
 }
 /** Where the app would trip over something missing. */
-const USUAL: Partial<Record<Listed, Record<string, unknown>>> = { tracker: { emoji: '•', colour: 'blue' }, board: { name: 'Now', order: 0 }, theme: { why: '' }, said: { from: '' }, media: { bytes: 0 } }
+const USUAL: Partial<Record<Listed, Record<string, unknown>>> = { tracker: { emoji: '•', colour: 'blue' }, board: { name: 'Now', order: 0 }, goal: { order: 0 }, dashboard: { order: 0 }, template: { boards: [], dashboards: [], goals: [] }, theme: { why: '' }, said: { from: '' }, media: { bytes: 0 } }
 const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const HASH = /^[0-9a-f]{64}$/
 /** Up to the year 2100, as when reading Nomie. */

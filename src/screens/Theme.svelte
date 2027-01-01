@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, low } from '../lang/lang'
   import { dayName } from '../charts/charts'
   import { toCalendar } from '../core/ics'
   import { newId } from '../core/id'
@@ -8,10 +9,10 @@
   import { shareFile } from '../platform/device.svelte'
   import type { Nudge, Theme } from '../core/types'
   import { clock } from '../state/clock.svelte'
-  import { go } from '../state/route.svelte'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from '../ui/Icon.svelte'
+  import PromptCard from '../ui/PromptCard.svelte'
   import { ui } from '../ui/ui.svelte'
 
   /**
@@ -34,8 +35,6 @@
     { name: 'Season of moving', why: 'My body carries everything else', ideals: ['Moved on purpose', 'Went outside', 'Listened to what hurt'] },
     { name: 'Season of people', why: 'The ones I would miss', ideals: ['Really listened', 'Reached out first', 'Phone stayed away'] },
   ]
-  const PROMPTS = ['What gave you energy today?', 'What did you say yes to that you did not want?', 'What would make tomorrow easier?', 'What went better than you thought?', 'What are you putting off, and why?', 'Who did you think about today?', 'What did you notice about your sleep?']
-  const prompt = $derived(PROMPTS[(Date.parse(today) / 86_400_000) % PROMPTS.length])
 
   let name = $state('')
   function begin(t: { name: string; why?: string; ideals?: string[] }) {
@@ -54,8 +53,8 @@
   let editing = $state(false)
   let ideal = $state('')
 
-  const when = (n: Nudge) => (n.when.kind === 'clock' ? `Around ${clockText(n.when.minute, store.settings.hour12)}` : `${n.when.kind === 'after' ? 'After' : 'Before'} ${store.tracker(n.when.tag).label.toLowerCase()}`)
-  const measure = (n: Nudge) => (n.watch ? `${n.watch.measure === 'total' ? '' : `the ${n.watch.measure} of `}${store.tracker(n.watch.tag).label.toLowerCase()}` : '')
+  const when = (n: Nudge) => (n.when.kind === 'clock' ? `Around ${clockText(n.when.minute, store.settings.hour12)}` : `${n.when.kind === 'after' ? 'After' : 'Before'} ${low(store.tracker(n.when.tag).label)}`)
+  const measure = (n: Nudge) => (n.watch ? `${n.watch.measure === 'total' ? '' : n.watch.measure === 'start' ? `the start of ` : `the end of `}${low(store.tracker(n.watch.tag).label)}` : '')
   const byText = (n: Nudge, by: number) => {
     if (n.watch!.measure !== 'total') return `${human(by * MIN)} ${by < 0 ? 'earlier' : 'later'}`
     return store.ix.isTime(n.watch!.tag) ? `${human(by * MIN)} ${by < 0 ? 'less' : 'more'}` : `${Math.abs(Math.round(by * 10) / 10)} ${by < 0 ? 'lower' : 'higher'}`
@@ -71,7 +70,7 @@
   <header>
     <div class="row spread"><h1>{theme.name}</h1><button type="button" class="button small quiet" onclick={() => (editing = !editing)}>{editing ? 'Done' : 'Edit'}</button></div>
     {#if theme.why && !editing}<p class="dim">{theme.why}</p>{/if}
-    <p class="small dim num">Day {daysBetween(theme.from, today) + 1}, until around {new Date(`${theme.until}T12:00`).toLocaleDateString(undefined, { month: 'long' })}</p>
+    <p class="small dim num">Day {daysBetween(theme.from, today) + 1}, until around {new Date(`${theme.until}T12:00`).toLocaleDateString(locale(), { month: 'long' })}</p>
   </header>
   {#if editing}
     <section class="card stack">
@@ -110,7 +109,6 @@
       <p class="small dim">Four weeks. Empty days are fine: the pattern is what counts.</p>
     {/if}
   </section>
-  <button type="button" class="card prompt" onclick={() => { ui.draft = `**${prompt}** `; go('now') }}><span class="small dim">A question for today</span><br /><b>{prompt}</b></button>
 {:else}
   <header><h1>A theme, not a goal</h1><p class="dim">Pick a direction for a season. It cannot be failed, only leaned towards. Ideals say what a day in that direction looks like.</p></header>
   <section class="stack">
@@ -118,6 +116,7 @@
     <form class="row" onsubmit={(e) => { e.preventDefault(); if (name.trim()) begin({ name: name.trim() }) }}><input bind:value={name} placeholder="Or your own: Year of …" aria-label="Name of your theme" /><button class="button main" disabled={!name.trim()}>Begin</button></form>
   </section>
 {/if}
+<PromptCard />
 
 <section class="stack">
   <div class="row spread"><h2>Small things you are trying</h2><button type="button" class="button small" onclick={() => ui.show({ kind: 'nudge' })}><Icon name="plus" size={16} /> Add</button></div>
@@ -203,7 +202,6 @@
     border-color: var(--accent);
     opacity: 1;
   }
-  .prompt,
   .stack > .card {
     text-align: left;
   }

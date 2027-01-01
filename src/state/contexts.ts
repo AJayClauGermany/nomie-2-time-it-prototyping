@@ -1,3 +1,4 @@
+import { low } from '../lang/lang'
 import { dayName } from '../charts/charts'
 import { changeNoun, COMMON, contextToken, inWords, isOf, isOn, isWhere, newIn, readWhen, rewrite, rhythmOf, timeIn, withOn, type Episode, type When } from '../core/contexts'
 import { goingOn, type Going } from '../core/going'
@@ -83,10 +84,10 @@ const tokenText = (t: Token) => (t.parts ? '' : contextToken(t.name, t.raw))
 function lasting(w: When, label: string): { text: string; ok: boolean } | undefined {
   if (w.kind === 'day') return
   if (w.kind === 'end') return going().some((e) => contextOf(e.name).label === label) ? { text: `${label} is over`, ok: true } : { text: `${label} is not going on, so there is nothing to end`, ok: false }
-  if (w.kind === 'not') return { text: `Not ${label.toLowerCase()}`, ok: true }
+  if (w.kind === 'not') return { text: `Not ${low(label)}`, ok: true }
   if (w.kind === 'word') return { text: `${label}: “${w.word}” says nothing about how long, so it is about today`, ok: true }
   if (w.kind === 'length') return { text: `${label} for the next ${human(w.ms)}`, ok: true }
-  if (w.kind === 'hours') return { text: `${label} ${w.from === undefined ? 'until' : `from ${minute(w.from)} to`} ${minute(w.to)}`, ok: true }
+  if (w.kind === 'hours') return { text: `${label} ${w.from === undefined ? `until ${minute(w.to)}` : `from ${minute(w.from)} to ${minute(w.to)}`}`, ok: true }
   if (w.last === undefined) return { text: `${label} ${w.first === store.today ? 'from today' : `since ${day(w.first)}`}, until you say it is over`, ok: true }
   return { text: `${label}: ${rangeText(w.first, w.last)}, ${daysText(daysBetween(w.first, w.last) + 1)}`, ok: true }
 }
@@ -123,10 +124,12 @@ export function understood(token: string, nouns: Named[]): { what: string; when:
   return { what: `${signOf(c)} ${c.label}${some('place', c.name.startsWith('travel') ? ' to ' : ' in ')}${some('person', nouns.some((n) => n.what === 'place') || isWhere(c.name) ? ' with ' : ': ')}`, when }
 }
 
+/** How long it goes on without saying more. */
+export const usualDays = (name: string) => daysText(contextOf(name).days ?? 1)
 /** What can be said about how long with one tap. */
 export function lengths(name: string): { name: string; raw: string }[] {
   const on = goingOf(name)
-  const usual = habit(name).length
+  const usual = contextOf(name).days ?? habit(name).length
   const some = [...new Set([...(usual && usual > 1 ? [usual] : []), 3, 7])].slice(0, 3).map((n) => ({ name: n === usual ? `${daysText(n)}, as usual` : daysText(n), raw: daysText(n) }))
   return on ? [{ name: 'It is over', raw: 'end' }, { name: 'Still going on', raw: '' }, { name: 'Until tomorrow', raw: 'until tomorrow' }] : [{ name: 'Today', raw: '' }, { name: 'Until I say it is over', raw: 'start' }, ...some]
 }

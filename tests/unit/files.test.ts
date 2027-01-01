@@ -2,7 +2,7 @@ import jsQR from 'jsqr'
 import { describe, expect, it } from 'vitest'
 import { pack, unpack } from '../../src/core/bundle'
 import { sha256, utf8 } from '../../src/core/crypto'
-import { readMarkdown, toCsv, toMarkdown } from '../../src/core/export'
+import { readMarkdown, toCsv, toLogs, toMarkdown } from '../../src/core/export'
 import { toCalendar } from '../../src/core/ics'
 import { Index } from '../../src/core/index'
 import { qr } from '../../src/core/qr'
@@ -76,4 +76,20 @@ it('QR codes can be read back, at every size', () => {
     }))
     expect(jsQR(image, size, size)?.data, `${n} bytes`).toBe(text)
   }
+})
+
+it('a table with a row for each time, of some days and some things', () => {
+  const at = new Date('2026-05-01T10:00').getTime()
+  const off = -new Date(at).getTimezoneOffset()
+  const ix = new Index([
+    { id: '1', at, off, text: '#coffee(2) with @sam', place: { lat: 1.5, lng: 2 } }, { id: '2', at: at + HOUR, off, text: 'Only words, "quoted"' }, { id: '3', at: at + 48 * HOUR, off, text: '#coffee' },
+  ], [{ id: 's', tag: 'focus', start: at - HOUR, off, end: at + HOUR / 2, endOff: off }], trackers, at + 72 * HOUR)
+  const rows = toLogs(ix).trim().split('\r\n')
+  expect(rows[0]).toBe('date,time,utc_offset,what,name,value,unit,low,high,started,ended,text,people,contexts,worked_out,latitude,longitude,place,id')
+  expect(rows.slice(1).map((r) => r.split(',').filter((_, i) => i !== 2).slice(0, 5).join(','))).toEqual(['2026-05-01,10:00,coffee,Coffee,2', '2026-05-01,10:30,focus,Focus,1.5', '2026-05-01,11:00,,,', '2026-05-03,10:00,coffee,Coffee,1'])
+  expect(rows[1]).toContain(',sam,')
+  expect(rows[2]).toContain(',h,,,2026-05-01 09:00,2026-05-01 10:30,')
+  expect(rows[3]).toContain('"Only words, ""quoted"""')
+  expect(toLogs(ix, { until: '2026-05-02', tags: ['coffee'] }).trim().split('\r\n')).toHaveLength(2)
+  expect(toCsv(ix, { from: '2026-05-02', tags: ['coffee'] })).toBe('date,coffee\r\n2026-05-03,1\r\n')
 })

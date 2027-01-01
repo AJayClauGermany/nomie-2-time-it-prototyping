@@ -18,7 +18,7 @@
 
   let { insight: i, chart = true, large = false }: { insight: Insight; chart?: boolean; large?: boolean } = $props()
   let open = $state(false)
-  const word = { early: 'First impression', likely: 'Likely', clear: 'Clear' }
+  const word = { early: 'First impression', likely: 'Likely', clear: 'Quite sure' }
   const judged = $derived(store.get('setting', `judged-${i.id}`)?.value)
   const tried = $derived(store.all('nudge').some((n) => n.text === i.offer?.text && !n.off))
   const [a, b, lag] = $derived(i.id.startsWith('pair:') ? [i.id.split(':')[1], i.id.split(':')[2], i.lag ?? 0] : ['', '', 0])

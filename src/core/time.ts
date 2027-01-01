@@ -1,3 +1,4 @@
+import { locale } from '../lang/lang'
 /** Time maths and formatting. No dependencies; `Temporal` can replace parts of this once WebKit has it. */
 export const MIN = 60_000
 export const HOUR = 60 * MIN
@@ -8,7 +9,7 @@ export const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.ma
 export const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Minutes east of UTC at a moment, on this device. */
-export const dateOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+export const dateOf = (ms: number) => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
 export const offsetAt = (ms: number) => -new Date(ms).getTimezoneOffset()
 
 /**

@@ -6,7 +6,7 @@
   import Plot, { hourTicks, niceTicks, type Col } from './Plot.svelte'
   let { tag }: { tag: string } = $props()
   const t = $derived(store.tracker(tag))
-  const data = $derived(byWeekday(store.past, tag))
+  const data = $derived(byWeekday(store.past, tag, store.settings.weekStart))
   const isTime = $derived(store.past.isTime(tag))
   const max = $derived(Math.max(...data.map((d) => d.v), 1e-6) * 1.12)
   const ticks = $derived((isTime ? hourTicks(0, max, HOUR) : niceTicks(0, max)).map((v) => ({ v, text: isTime ? (v % HOUR ? `${Math.round(v / 60_000)}m` : `${v / HOUR}h`) : String(v) })))

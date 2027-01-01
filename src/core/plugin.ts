@@ -17,6 +17,13 @@ export interface About {
   kind: PluginRow['kind']
   reads: string[]
   writes: string[]
+  /** Would like to read what was written, and the names in it. */
+  notes: boolean
+  people: boolean
+  /** Would like to know when something is written. */
+  hears: boolean
+  /** What it is called in the menu where one writes. */
+  menu?: string
 }
 
 const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).replace(/^#/, '').toLowerCase()).filter((x) => /^[\p{L}\p{N}_]+$/u.test(x)).slice(0, 30) : [])
@@ -34,7 +41,9 @@ export function about(code: string): About {
   if (!name) throw new Error('This plugin has no name.')
   if (code.length > 400_000) throw new Error('This plugin is too large.')
   // Never everything at once: a plugin has to say which trackers it needs.
-  return { name, about: words(o.about, 200), kind: o.kind === 'view' ? 'view' : 'logic', reads: list(o.reads), writes: list(o.writes) }
+  const menu = words(o.menu, 28).trim()
+  const kind = o.kind === 'view' ? 'view' : 'logic'
+  return { name, about: words(o.about, 200), kind, reads: list(o.reads), writes: list(o.writes), notes: o.notes === true, people: o.people === true, hears: kind === 'logic' && Array.isArray(o.on) && o.on.includes('note'), ...(menu ? { menu } : {}) }
 }
 
 /** Whatever a plugin answers is taken apart and built again, so that only what is listed here can come through. */

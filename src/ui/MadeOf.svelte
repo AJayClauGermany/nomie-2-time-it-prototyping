@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { givesAt, regive, ungive } from '../core/derive'
   import { arithmetic } from '../core/formula'
   import { toTag } from '../core/text'
@@ -93,15 +94,15 @@
       <p class="small dim">Type <code>12oz</code> or <code>340g</code>: it is kept as you wrote it, and counted in {t.unit}. Household sizes can be added here.</p>
       {#each t.sizes ?? [] as s (s.name)}<div class="row spread"><span>1 {s.name} = {amount(s.n, s.unit)}</span><button type="button" class="chip" aria-label="Remove {s.name}" onclick={() => edit({ sizes: t.sizes!.filter((x) => x !== s) })}><Icon name="x" size={14} /></button></div>{/each}
       <form class="size" onsubmit={addSize}><span>1</span><input bind:value={size} aria-label="Name of the size" placeholder="mug" maxlength="20" autocomplete="off" /><span>=</span><input bind:value={is} aria-label="How much it is" placeholder={d === 'volume' ? '350 ml' : `20 ${t.unit}`} maxlength="20" autocomplete="off" /><button class="button small" disabled={!size.trim() || !read}>Add</button></form>
-      {#if pours}<label class="small dim">One millilitre of it weighs, in grams<input type="number" min="0" step="any" value={t.density ?? ''} placeholder={densityOf(t.tag) ? `${densityOf(t.tag)}, known for ${t.label.toLowerCase()}` : 'Water is 1, oil 0.92, flour 0.53'} onchange={(e) => edit({ density: Number(e.currentTarget.value) || undefined })} /><span>Needed only to turn weight into volume</span></label>{/if}
+      {#if pours}<label class="small dim">One millilitre of it weighs, in grams<input type="number" min="0" step="any" value={t.density ?? ''} placeholder={densityOf(t.tag) ? `${densityOf(t.tag)}, known for ${low(t.label)}` : 'Water is 1, oil 0.92, flour 0.53'} onchange={(e) => edit({ density: Number(e.currentTarget.value) || undefined })} /><span>Needed only to turn weight into volume</span></label>{/if}
     </div>
   </details>
 {/if}
 
 <details>
-  <summary><b>Kinds</b><span class="small dim">{up ? `A kind of ${store.tracker(up).label.toLowerCase()}. ` : ''}{kinds.length ? kinds.map((k) => store.tracker(k).label).slice(0, 5).join(', ') : up ? '' : 'Such as chips → Lay’s → Cool Ranch'}</span></summary>
+  <summary><b>Kinds</b><span class="small dim">{up ? `A kind of ${low(store.tracker(up).label)}. ` : ''}{kinds.length ? kinds.map((k) => store.tracker(k).label).slice(0, 5).join(', ') : up ? '' : 'Such as chips → Lay’s → Cool Ranch'}</span></summary>
   <div class="in">
-    <p class="small dim">Each counts for {t.label.toLowerCase()} too. Hold the tile to choose one, as exactly as you like. In a note: <code>#{t.tag}.{kinds[0]?.split('.').at(-1) ?? 'kind'}</code></p>
+    <p class="small dim">Each counts for {low(t.label)} too. Hold the tile to choose one, as exactly as you like. In a note: <code>#{t.tag}.{kinds[0]?.split('.').at(-1) ?? 'kind'}</code></p>
     <div class="row wrap">
       {#if up}<button type="button" class="chip" onclick={() => ui.show({ kind: 'tracker', tag: up })}><Icon name="up" size={14} /> {store.tracker(up).label}</button>{/if}
       {#each kinds as k (k)}<button type="button" class="chip" onclick={() => ui.show({ kind: 'tracker', tag: k })}>{store.tracker(k).label}</button>{/each}
@@ -125,16 +126,16 @@
       <div class="row wrap">{#each offered as o (o.tag)}<button type="button" class="chip" aria-pressed={parts.includes(o.tag)} onclick={() => toggle(o.tag)}>{o.emoji} {o.label}</button>{/each}{#if offered.length < others.length}<button type="button" class="chip" onclick={() => (all = true)}>{others.length - offered.length} more</button>{/if}</div>
       <form class="row" onsubmit={addPart}><input class="grow" bind:value={part} aria-label="New part" placeholder="Something new" maxlength="40" autocomplete="off" /><button class="button small" disabled={!toTag(part)}>Add</button></form>
       {#if parts.length}
-        <label class="row small"><input type="checkbox" checked={t.apart ?? false} onchange={(e) => edit({ apart: e.currentTarget.checked || undefined })} /><span>Keep the parts out of their own totals<br /><span class="dim">Off: water in a {t.label.toLowerCase()} also counts as water</span></span></label>
+        <label class="row small"><input type="checkbox" checked={t.apart ?? false} onchange={(e) => edit({ apart: e.currentTarget.checked || undefined })} /><span>Keep the parts out of their own totals<br /><span class="dim">Off: water in a {low(t.label)} also counts as water</span></span></label>
       {/if}
       <h3>Worked out from it</h3>
-      {#each gives as g, i (i)}<div class="row spread"><label class="row grow"><span>{store.tracker(g.tag).label} =</span><input class="grow" value={g.formula} aria-label="How {store.tracker(g.tag).label.toLowerCase()} is worked out" autocapitalize="off" autocomplete="off" oninput={(e) => e.currentTarget.setAttribute('aria-invalid', String(!ok(e.currentTarget.value)))} onchange={(e) => { const next = e.currentTarget.value.trim(); if (next !== g.formula && ok(next)) change(g, next) }} /></label><button type="button" class="chip" aria-label="Remove" onclick={() => change(g)}><Icon name="x" size={14} /></button></div>{/each}
+      {#each gives as g, i (i)}<div class="row spread"><label class="row grow"><span>{store.tracker(g.tag).label} =</span><input class="grow" value={g.formula} aria-label="How {low(store.tracker(g.tag).label)} is worked out" autocapitalize="off" autocomplete="off" oninput={(e) => e.currentTarget.setAttribute('aria-invalid', String(!ok(e.currentTarget.value)))} onchange={(e) => { const next = e.currentTarget.value.trim(); if (next !== g.formula && ok(next)) change(g, next) }} /></label><button type="button" class="chip" aria-label="Remove" onclick={() => change(g)}><Icon name="x" size={14} /></button></div>{/each}
       <Past ask={waiting && `You logged this ${logged(waiting.g) === 1 ? 'once' : `${logged(waiting.g)} times`} with the formula before.`} {answer} kept={every.filter((g) => g.until !== undefined).map((g) => ({ until: g.until!, text: `${store.tracker(g.tag).label} = ${g.formula}`, drop: () => say('Changed', store.step(() => edit({ gives: ungive(every, g) }))) }))} />
       <form class="size gives" onsubmit={addGives}>
         <select bind:value={to} aria-label="What to work out"><option value="">Choose…</option>{#each others as o (o.tag)}<option value={o.tag}>{o.label}</option>{/each}</select><span>=</span>
         <input bind:value={formula} aria-label="How to work it out" placeholder={parts[0] ? `${parts[0]} * 10` : 'n * 80'} aria-invalid={!!formula && !ok(formula)} autocapitalize="off" autocomplete="off" /><button class="button small" disabled={!to || !ok(formula)}>Add</button>
       </form>
-      <p class="small dim">Use the names of the parts, or <code>n</code> for how many. It works the other way round too: from {gives[0] ? store.tracker(gives[0].tag).label.toLowerCase() : 'the caffeine'} to what it is worked out from.</p>
+      <p class="small dim">Use the names of the parts, or <code>n</code> for how many. It works the other way round too: from {gives[0] ? low(store.tracker(gives[0].tag).label) : 'the caffeine'} to what it is worked out from.</p>
     </div>
   </details>
   <details>

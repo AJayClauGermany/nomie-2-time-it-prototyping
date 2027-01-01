@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { life } from '../core/span'
   import { median } from '../core/stats'
   import { hms, MIN } from '../core/time'
@@ -21,7 +22,7 @@
   const cols = $derived<Col[]>(data.map((d, i) => ({ key: String(i), title: `Lap ${i + 1}`, tick: String(i + 1), cells: [{ name: 'Middle value', text: hms(d.v) }, { name: 'sessions', text: String(d.n) }] })))
 </script>
 
-<Plot {cols} domain={[0, max]} ticks={hourTicks(0, max, 60 * MIN).map((v) => ({ v, text: hms(v) }))} label="Length of each lap of {t.label.toLowerCase()}">
+<Plot {cols} domain={[0, max]} ticks={hourTicks(0, max, 60 * MIN).map((v) => ({ v, text: hms(v) }))} label="Length of each lap of {low(t.label)}">
   {#snippet marks({ x, bar, y })}
     {#each data as d, i (i)}<path d={barPath(x(i), bar, y(0), y(d.v))} style:fill="var(--{t.colour})" />{/each}
   {/snippet}

@@ -26,6 +26,7 @@
 </script>
 
 <script lang="ts">
+  import { low } from '../lang/lang'
   import type { Snippet } from 'svelte'
   /** The frame all column charts share: grid, axis labels, a tooltip that follows, and the same data as a table. */
   let { cols, domain, ticks, height = 180, flip = false, label, note = '', shade = [], marks }: {
@@ -106,7 +107,7 @@
     {#if on >= 0 && cols[on]}
       <div class="tip" style:left="{Math.min(width - 90, Math.max(90, x(on)))}px">
         <b>{cols[on].title}</b>
-        {#each cols[on].cells as c (c.name)}<span class="num">{c.text}{cols[on].cells.length > 1 ? ` ${c.name.toLowerCase()}` : ''}</span>{/each}
+        {#each cols[on].cells as c (c.name)}<span class="num">{c.text}{cols[on].cells.length > 1 ? ` ${low(c.name)}` : ''}</span>{/each}
         {#if shade[on]}<span>{shade[on]}</span>{/if}
       </div>
     {/if}

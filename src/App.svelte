@@ -11,6 +11,7 @@
   import { agents } from './state/agents.svelte'
   import Wants from './more/Wants.svelte'
   import { clock as clockText, minuteOf } from './core/time'
+  import { fromLink } from './core/share'
   import { settle } from './state/actions'
   import { alerts, followHeld } from './state/alerts.svelte'
   import { clock } from './state/clock.svelte'
@@ -23,9 +24,17 @@
   import AskSheet from './ui/AskSheet.svelte'
   import ContextSheet from './ui/ContextSheet.svelte'
   import Library from './ui/Library.svelte'
+  import Palette from './ui/Palette.svelte'
+  import { startHearing } from './state/plugins.svelte'
+  import PluginCard from './more/PluginCard.svelte'
+  import { copies } from './state/copies.svelte'
+  import { lock } from './state/lock.svelte'
+  import Offered from './ui/Offered.svelte'
   import LogSheet from './ui/LogSheet.svelte'
   import NoteSheet from './ui/NoteSheet.svelte'
   import NounSheet from './ui/NounSheet.svelte'
+  import GoalSheet from './ui/GoalSheet.svelte'
+  import WidgetSheet from './ui/WidgetSheet.svelte'
   import NudgeSheet from './ui/NudgeSheet.svelte'
   import Ringing from './ui/Ringing.svelte'
   import SaidSheet from './ui/SaidSheet.svelte'
@@ -36,9 +45,16 @@
   import TrackerSheet from './ui/TrackerSheet.svelte'
   import { ui } from './ui/ui.svelte'
   import Days from './screens/Days.svelte'
+  import Dashboards from './screens/Dashboards.svelte'
+  import Goals from './screens/Goals.svelte'
+  import Streaks from './screens/Streaks.svelte'
   import Insights from './screens/Insights.svelte'
   import Lab from './screens/Lab.svelte'
+  import Look from './screens/Look.svelte'
   import More from './screens/More.svelte'
+  import Back from './screens/Back.svelte'
+  import Places from './screens/Places.svelte'
+  import Search from './screens/Search.svelte'
   import Night from './screens/Night.svelte'
   import Now from './screens/Now.svelte'
   import Pair from './screens/Pair.svelte'
@@ -47,8 +63,10 @@
 
   agents.offer()
   // Going back on a phone. Chrome closes dialogs by itself then, Safari does not.
-  addEventListener('hashchange', () => ui.close())
-  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair }
+  addEventListener('hashchange', () => ui.moved())
+  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair, look: Look, back: Back, places: Places, search: Search, goals: Goals, dashboards: Dashboards, streaks: Streaks }
+  /** Which of the five a screen belongs to, if it is none of them. */
+  const under: Record<string, string> = { look: 'insights', goals: 'insights', dashboards: 'insights', streaks: 'insights', back: 'days', places: 'days', search: 'days', lab: 'more', pair: 'more' }
   const tabs: [string, string, IconName][] = [['now', 'Now', 'now'], ['days', 'Days', 'days'], ['insights', 'Insights', 'insights'], ['theme', 'Theme', 'theme'], ['more', 'More', 'more']]
   const Screen = $derived(screens[route.screen] ?? Now)
   const title = $derived.by(() => {
@@ -64,16 +82,27 @@
     if (s.kind === 'log') return `${store.tracker(s.tag).emoji} ${store.tracker(s.tag).label}`
     if (s.kind === 'noun') return `@${s.name}`
     if (s.kind === 'context') return s.name ? titleOf(s.name) : 'What is going on'
-    return { note: 'Note', library: 'Add', nudge: 'Something to try', tabs: 'Arrange', said: 'What you said' }[s.kind]
+    if (s.kind === 'plugin') return store.get('plugin', s.id)?.name ?? 'Plugin'
+    if (s.kind === 'offer') return s.template.name
+    if (s.kind === 'goal') return s.id ? 'Goal' : 'New goal'
+    if (s.kind === 'widget') return s.id ? 'On the dashboard' : 'Add to the dashboard'
+    return { note: 'Note', library: 'Add', find: 'Find or do anything', nudge: 'Something to try', tabs: 'Arrange', said: 'What you said' }[s.kind]
   })
   shared()
+  function keys(e: KeyboardEvent) {
+    if (lock.locked || e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return
+    e.preventDefault()
+    if (ui.sheet?.kind === 'find') ui.close()
+    else ui.show({ kind: 'find' })
+  }
   $effect(() => {
-    if (route.screen !== 'do') return
+    if (route.screen !== 'do' && route.screen !== 'add') return
     const { parts, query } = route
     // Replaced, so that going back does not do it again.
     history.replaceState(null, '', '#/now')
     dispatchEvent(new HashChangeEvent('hashchange'))
-    untrack(() => follow(parts, query))
+    if (parts[0] === 'add') void fromLink(parts[1] ?? '').then((t) => (t ? ui.show({ kind: 'offer', template: t }) : say('This link is damaged, or not for Time It')))
+    else untrack(() => follow(parts, query))
   })
   $effect(() => badge(store.running.length))
   // Once a second, but only what runs and has a length is looked at.
@@ -105,6 +134,8 @@
     if (typeof e.data?.go === 'string') location.hash = e.data.go
   })
   peers.start()
+  copies.start()
+  startHearing()
   void models.look().then(() => sorter.resume())
   $effect(() => {
     void store.version
@@ -117,6 +148,7 @@
   })
 </script>
 
+<svelte:window onkeydown={keys} />
 {#if route.screen === 'night' && route.parts[1]}
   <Night id={route.parts[1]} />
 {:else if route.screen === 'zen' && route.parts[1]}
@@ -124,7 +156,7 @@
 {:else}
   <div class="app">
     <nav aria-label="Main">
-      {#each tabs as [id, name, icon] (id)}<a href="#/{id}" aria-current={route.screen === id ? 'page' : undefined}><Icon name={icon} size={22} /><span>{name}</span></a>{/each}
+      {#each tabs as [id, name, icon] (id)}<a href="#/{id}" aria-current={(under[route.screen] ?? route.screen) === id ? 'page' : undefined}><Icon name={icon} size={22} /><span>{name}</span></a>{/each}
     </nav>
     <main>
       {#if trying}<p class="trying small"><span>A trial with your data from Nomie</span>{#if route.parts[1] !== 'nomie'}<a href="#/more/nomie">Keep it?</a>{/if}</p>{/if}
@@ -143,7 +175,14 @@
       {:else if s.kind === 'span'}<SpanSheet id={s.id} />
       {:else if s.kind === 'note'}<NoteSheet id={s.id} />
       {:else if s.kind === 'library'}<Library />
+      {:else if s.kind === 'find'}<Palette />
+      {:else if s.kind === 'plugin'}
+        {const p = $derived(store.get('plugin', s.id))}
+        {#if p}<PluginCard plugin={p} />{/if}
+      {:else if s.kind === 'offer'}<Offered template={s.template} done={() => ui.close()} />
       {:else if s.kind === 'nudge'}<NudgeSheet id={s.id} from={s.from} />
+      {:else if s.kind === 'goal'}<GoalSheet id={s.id} of={s.of} />
+      {:else if s.kind === 'widget'}<WidgetSheet board={s.board} id={s.id} />
       {:else if s.kind === 'log'}<LogSheet log={s} />
       {:else if s.kind === 'noun'}<NounSheet name={s.name} />
       {:else if s.kind === 'context'}{#if s.name}<ContextSheet name={s.name} />{:else}<Contexts />{/if}

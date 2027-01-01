@@ -1,9 +1,10 @@
-import { flat, insideOf, readValue, tokens, type Token } from '../core/text'
+import { low } from '../lang/lang'
+import { flat, insideOf, pickIn, readValue, token, tokens, type Token } from '../core/text'
 import { below, isUnder, lineOf } from '../core/tree'
 import type { Note, Tracker } from '../core/types'
 import { loosely } from '../core/about'
 import { PACKETS } from '../core/index'
-import { amount, convert, counted, dimensionOf, neat, unitOf, waysOf } from '../core/units'
+import { amount, convert, counted, dimensionOf, isMeasure, neat, unitOf, waysOf } from '../core/units'
 import { rulesOf, unitFor, worth } from '../core/worth'
 import { clock } from './clock.svelte'
 import { store } from './store.svelte'
@@ -22,6 +23,23 @@ export const partsOf = (tag: string): string[] => {
     if (own) return own
   }
   return []
+}
+
+/** What is saved with one tap: the amount it begins with, if it has one. */
+export const atOnce = (t: Tracker) => token(t.tag, typeof t.preset === 'number' && t.unit && isMeasure(t.unit) ? `${t.preset}${t.unit}` : t.preset)
+/**
+ * With what goes along with each thing in it, unless that is there already. What is added adds nothing itself, so two
+ * that name each other do no harm.
+ */
+export function withAdds(text: string, values: Record<string, string | undefined> = {}): string {
+  let out = text
+  for (const t of tokens(text)) {
+    const adds = t.type === 'tracker' && store.byTag.get(t.name)?.adds
+    if (!adds) continue
+    const more = adds.replaceAll('{value}', values[t.name] ?? pickIn(t) ?? '').replace(/\(\)/g, '').trim()
+    if (more && !out.includes(more)) out = `${out} ${more}`
+  }
+  return out
 }
 
 const tokenIn = (n: Note, tag: string): Token | undefined => tokens(n.text).find((t) => t.type === 'tracker' && (t.name === tag || isUnder(t.name, tag)))
@@ -72,7 +90,7 @@ export function rest(t: Token, at?: number): string[] {
     if (f.said || tag === 'n' || tag === PACKETS) return []
     const unit = store.ix.unit(tag)
     const n = loosely((x) => amount(neat(x), unit), f.value, f.by)
-    return [dimensionOf(unit ?? '') === 'energy' ? n : `${n} ${store.tracker(tag).label.toLowerCase()}`]
+    return [dimensionOf(unit ?? '') === 'energy' ? n : `${n} ${low(store.tracker(tag).label)}`]
   })
   return [...ways, ...gives]
 }

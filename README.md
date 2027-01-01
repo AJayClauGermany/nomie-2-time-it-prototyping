@@ -31,12 +31,17 @@ It is a static site without a server, an account or a UI framework. Svelte is th
 | Now → **+** under the date | What is going on for days: `+travel(until friday)`, `+travel(to Niagara Falls, 5 days)`. It shows in charts, and what was different then. Tap it for its places and people, how places and people compare, and for what it puts away on Now |
 | **Days**, **Insights** | How time went, and sentences that say how sure they are                          |
 | **Theme**             | A direction for a season instead of goals, with small things to try                |
+| **If you want it**    | Goals, dashboards, streaks and awards. Off until someone switches them on          |
 | **More → From Nomie** | Your backlog, tried in a copy first. Time and surveys become timers and cards      |
 | **More → Alerts**     | What this device may tell you, how, and what works while it is locked              |
-| **More → Settings**   | Whether a new day begins after you sleep, at midnight or at another hour           |
-| **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay             |
+| **More → Settings**   | When a new day begins, text size, units, first day of the week, what opens first, a lock, and the language: English, German, Italian or Chinese |
+| **More → Devices**    | Phone to laptop: directly, as a file (AirDrop), or over your own relay. Each one can send and receive, only send or only receive, and carry only some tabs |
+| **More → Deleted**    | Bring back what was deleted in the last 30 days. Devices has a switch for a phone that only collects |
 | **More → Permissions** | Camera, microphone and others: what is allowed, why not, and switches            |
-| **More → Plugins**    | Code from others that cannot reach the internet or your notes                      |
+| **More → Plugins**    | Code from others that cannot reach the internet, and sees only what you allow      |
+| **More → Templates**  | What you track, without what you logged, as a link or a file. Opens those of Nomie |
+| **Ctrl K**, or the field under More | Find or do anything: “log mood”, “start sleep”, “backup”            |
+| **Your data → Any table (CSV)** | Says what it takes each column for, before anything is brought in        |
 | **More → Assistants** | Off. AI that sees only what you allow                                              |
 | **Lab → Controls**    | 17 ways to enter a value                                                           |
 | **Lab → This browser** | What this device can do. Worth copying from an iPhone                             |
@@ -85,6 +90,7 @@ Run `npm run build` before the last three.
 | `src/platform` | Everything that touches the browser: storage, crypto, microphone, camera, WebRTC |
 | `src/state`    | What is on screen follows from this                                             |
 | `src/inputs`   | One file for each way to enter a value                                          |
+| `src/lang`     | Every text of the app in German, Italian and Chinese. Its English is the key     |
 | `src/lab`      | Experiments, the time machine, and tests of the browser                         |
 | `tests/said`   | Notes as people say them, and what should be found in them                       |
 | `relay`        | The optional server, one file without dependencies                              |

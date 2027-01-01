@@ -10,6 +10,8 @@
   import { say } from '../state/toast.svelte'
   import ContextNow from './ContextNow.svelte'
   import Icon from './Icon.svelte'
+  import OnTabs from './OnTabs.svelte'
+  import Picture from './Picture.svelte'
   import Whom from './Whom.svelte'
   import { ui } from './ui.svelte'
 
@@ -81,6 +83,7 @@
   {/if}
   {#if usual.times > 1}<p class="small dim">{usual.times} times so far{usual.length ? `, usually for ${daysText(usual.length)}` : ''}{usual.every ? `, about every ${daysText(usual.every)}` : ''}.</p>{/if}
 
+  {#if store.ix.during(name).size}<a class="button small quiet start" href="#/look/{encodeURIComponent(`+${name}`)}"><Icon name="insights" size={16} /> Look back</a>{/if}
   {#if table.length}
     <section class="stack tight">
       <h3>What was different</h3>
@@ -123,17 +126,19 @@
   {/if}
 
   {#if kinds.length}<div class="row wrap">{#each kinds as k (k)}<button type="button" class="chip" onclick={() => ui.show({ kind: 'context', name: k })}>{titleOf(k)}</button>{/each}</div>{/if}
+  <OnTabs tag="+{name}" />
   <details>
     <summary>Name and notes</summary>
     <div class="stack tight">
       <div class="row">
-        <input class="emoji" aria-label="Emoji" value={c.emoji ?? ''} placeholder="🗓️" maxlength="8" onchange={(e) => editContext(name, { emoji: e.currentTarget.value.trim() || undefined })} />
+        <Picture emoji={c.emoji ?? ''} usual="🗓️" picture={c.picture} set={(f) => editContext(name, f)} />
         <input class="grow" aria-label="Name" value={c.label} maxlength="60" onchange={(e) => e.currentTarget.value.trim() && editContext(name, { label: e.currentTarget.value.trim() })} />
       </div>
+      <label class="small dim">How many days it usually lasts<input type="number" min="1" max="365" value={c.days ?? ''} placeholder={usual.length ? String(usual.length) : '1'} onchange={(e) => editContext(name, { days: Number(e.currentTarget.value) >= 1 ? Math.round(Number(e.currentTarget.value)) : undefined })} /><span>One tap on its tile notes that many</span></label>
       <label class="small dim">Worth knowing<textarea rows="2" value={c.about ?? ''} placeholder="What helped last time" onchange={(e) => editContext(name, { about: e.currentTarget.value.trim() || undefined })}></textarea></label>
       <div class="row spread">
         <span class="small dim">Written as <code>+{name}</code>, <code>+{name}(5 days)</code>, <code>+{name}(@someone)</code></span>
-        {#if store.get('context', name)}<button type="button" class="button small danger" onclick={() => say('Card emptied. The days stay.', store.step(() => store.remove('context', name)))}><Icon name="trash" size={16} /> Empty</button>{/if}
+        {#if store.get('context', name)}<button type="button" class="button small danger" onclick={() => say('Card emptied. The days stay.', store.step(() => store.delete('context', name)))}><Icon name="trash" size={16} /> Empty</button>{/if}
       </div>
     </div>
   </details>
@@ -162,11 +167,6 @@
     width: 100%;
     min-height: 44px;
     border-bottom: 1px solid var(--line);
-  }
-  .emoji {
-    width: 58px !important;
-    text-align: center;
-    padding: 0 !important;
   }
   summary {
     min-height: 40px;

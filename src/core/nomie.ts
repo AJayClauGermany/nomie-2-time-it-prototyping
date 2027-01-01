@@ -1,4 +1,5 @@
-import type { Context, Noun, Place } from './types'
+import type { Context, Focus, Noun, Place, Score } from './types'
+import { focusOf, isRecord, listOf, num, pictureOf, readExtras, scoresOf, text, type Extras } from './extras'
 import { offsetAt } from './time'
 import { arithmetic } from './formula'
 import { tokens, toTag } from './text'
@@ -21,13 +22,14 @@ export interface Backup {
   /** Oldest first. */
   logs: Log[]
   trackers: Map<string, Definition>
-  /** Tags on boards, in order. */
-  tiles: string[]
+  /** Tabs, in order, with what stands on them: a tag, or a name with its `@` or `+`. */
+  boards: { id: string; name: string; tiles: string[] }[]
   /** Timers that were running when it was made. */
   running: { tag: string; since: number }[]
   /** What Nomie knows about people and places, for the cards behind an @, and about contexts. */
   nouns: Omit<Noun, 'id'>[]
   contexts: Omit<Context, 'id'>[]
+  extras: Extras
   /** What could not be read, by reason. */
   bad: { empty: number; undated: number; broken: number; again: number }
   /** Things of Nomie that Time It has no place for. */
@@ -41,6 +43,9 @@ export interface Log {
   off: number
   text: string
   place?: Place
+  pinned?: true
+  /** How good it was. Nomie writes what the trackers say into it, too, so this may be nothing anybody chose. */
+  score?: number
 }
 export interface Definition {
   tag: string
@@ -61,13 +66,16 @@ export interface Definition {
   note: string
   /** What it writes into every log besides itself. */
   include: string
+  preset?: number
+  tap: boolean
+  skipZeros: boolean
+  picture?: string
+  focus: Focus[]
+  scores: Score[]
 }
 
 export class ImportError extends Error {}
 
-const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
-const text = (x: unknown) => (typeof x === 'string' ? x : typeof x === 'number' ? String(x) : '')
-const num = (x: unknown) => (x === '' || x === null || x === undefined || Number.isNaN(Number(x)) ? undefined : Number(x))
 const size = (x: unknown) => (Array.isArray(x) ? x.length : isRecord(x) ? Object.keys(x).length : 0)
 
 export function readNomie(input: string): Backup {
@@ -113,18 +121,30 @@ function fromFiles(version: string, files: Record<string, unknown>): Backup {
   return backup(version, 'files', logs, { ...by, boards: size(by.boards) ? by.boards : by.uniboards })
 }
 
+/** A template, which has everything but logs, read like a backup. */
+export function boardsOf(t: Record<string, unknown>): Backup {
+  const trackers = listOf(t.trackables).flatMap((x) => (isRecord(x.tracker) ? [x.tracker] : []))
+  const of = (type: string, key: string) => listOf(t.trackables).filter((x) => x.type === type).flatMap((x) => (isRecord(x[key]) ? [x[key]] : []))
+  return backup('', 'older', [], {
+    trackers: Object.fromEntries([...trackers, ...listOf(t.trackers)].map((x) => [text(x.tag), x])), people: of('person', 'person'), context: of('context', 'ctx'), boards: t.boards, goals: t.goals, dashboards: t.dashboards,
+  })
+}
+
 function backup(version: string, form: Backup['form'], raw: unknown[], data: Record<string, unknown>): Backup {
-  const out: Backup = { version, form, logs: [], trackers: new Map(), tiles: [], running: [], nouns: [], contexts: [], bad: { empty: 0, undated: 0, broken: 0, again: 0 }, other: [] }
+  const out: Backup = { version, form, logs: [], trackers: new Map(), boards: [], running: [], nouns: [], contexts: [], bad: { empty: 0, undated: 0, broken: 0, again: 0 }, extras: readExtras(data), other: [] }
+  const units = isRecord(data.uoms) ? data.uoms : {}
   for (const [key, t] of Object.entries(isRecord(data.trackers) ? data.trackers : {})) {
     if (!isRecord(t)) continue
     const tag = nameOf(`#${text(t.tag) || key}`)
     if (!tag) continue
-    const uom = text(t.uom)
+    const own = units[text(t.uom)]
+    const uom = isRecord(own) ? text(own.symbol) || text(own.plural) || text(t.uom) : text(t.uom)
     out.trackers.set(tag, {
       tag, label: text(t.label).trim() || pretty(tag), type: text(t.type) || 'tick', emoji: text(t.emoji) || '•', color: text(t.color),
       uom: ['num', 'number', 'timer'].includes(uom) ? '' : uom, mean: t.math === 'mean', hidden: t.hidden === true,
       min: num(t.min), max: num(t.max), step: num(t.step), minLabel: text(t.minLabel), maxLabel: text(t.maxLabel),
       picks: Array.isArray(t.picks) ? t.picks.map(String).filter((p) => p.trim()) : [], note: text(t.note), include: text(t.include).trim(),
+      preset: num(t.default), tap: t.one_tap === true, skipZeros: t.ignore_zeros === true, picture: pictureOf(t.avatar), focus: focusOf(t.focus), scores: scoresOf(t.score, t.score_calc),
     })
     const since = num(t.started)
     if (since) out.running.push({ tag, since })
@@ -161,23 +181,25 @@ function backup(version: string, form: Backup['form'], raw: unknown[], data: Rec
     seen.set(id, print)
     // Nomie stored minutes behind UTC, as JavaScript does.
     const off = typeof e.offset === 'number' && Math.abs(e.offset) <= 16 * 60 ? 0 - e.offset : offsetAt(at)
-    out.logs.push({ id, at, off, text: body, ...(placed ? { place: { lat, lng, ...(text(e.location) ? { name: text(e.location) } : {}) } } : {}) })
+    out.logs.push({ id, at, off, text: body, ...(placed ? { place: { lat, lng, ...(text(e.location) ? { name: text(e.location) } : {}) } } : {}), ...(e.pinned === true ? { pinned: true } : {}), ...(num(e.score) ? { score: num(e.score) } : {}) })
   }
   out.logs.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
 
-  const boards = Array.isArray(data.boards) ? data.boards.filter(isRecord) : []
-  const tiles = boards.flatMap((b) => [b.elements, b.trackers].flatMap((l) => (Array.isArray(l) ? l.map(String) : [])))
-  out.tiles = [...new Set(tiles.filter((t) => !/^[@+]/.test(t)).map((t) => nameOf(t.startsWith('#') ? t : `#${t}`)))].filter(Boolean)
-  for (const [what, x] of [['goals', data.goals], ['dashboards', data.dashboards], ['plugins', data.plugins], ['saved searches', data.searches], ['writing prompts', data['writing-prompts']]] as const) {
-    if (size(x)) out.other.push({ what, n: size(x) })
+  for (const [i, b] of listOf(data.boards).entries()) {
+    const tiles = [b.elements, b.trackers].flatMap((l) => (Array.isArray(l) ? l.map(String) : [])).map((t) => {
+      const [sign, name] = /^[#@+]/.test(t) ? [t[0], t] : ['#', `#${t}`]
+      const own = sign === '#' ? nameOf(name) : mentioned(t)
+      return own && (sign === '#' ? own : `${sign}${own}`)
+    })
+    out.boards.push({ id: text(b.id) || String(i), name: text(b.label).trim() || 'Tab', tiles: [...new Set(tiles)].filter(Boolean) })
   }
-  const list = (x: unknown) => (Array.isArray(x) ? x : isRecord(x) ? Object.values(x) : []).filter(isRecord)
-  const [people, contexts, places] = [list(data.people), list(data.context), list(data.locations)]
+  const [people, contexts, places] = [listOf(data.people), listOf(data.context), listOf(data.locations)]
   for (const p of people) {
     const name = mentioned(text(p.username) || text(p.displayName))
     const [label, about, emoji] = [text(p.displayName).trim(), text(p.notes).trim(), text(p.emoji)]
+    const picture = pictureOf(p.avatar)
     // Nomie has an entry for everybody who was ever mentioned. Without anything in it, it says nothing new.
-    if (name && (about || emoji || (label && mentioned(label) !== name))) out.nouns.push({ name, label: label || pretty(name), what: 'person', ...(emoji ? { emoji } : {}), ...(about ? { about } : {}) })
+    if (name && (about || emoji || picture || (label && mentioned(label) !== name))) out.nouns.push({ name, label: label || pretty(name), what: 'person', ...(emoji ? { emoji } : {}), ...(about ? { about } : {}), ...(picture ? { picture } : {}) })
   }
   for (const p of places) {
     const [lat, lng, label] = [num(p.lat), num(p.lng), text(p.name).trim()]
@@ -186,16 +208,12 @@ function backup(version: string, form: Backup['form'], raw: unknown[], data: Rec
   }
   for (const c of contexts) {
     const name = mentioned(text(c.tag))
-    const emoji = text(c.emoji)
-    if (name && !out.contexts.some((x) => x.name === name)) out.contexts.push({ name, label: text(c.label).replace(/^\+/, '').trim() || pretty(name), ...(emoji ? { emoji } : {}) })
+    const [emoji, picture, days] = [text(c.emoji), pictureOf(c.avatar), num(c.duration) ?? 1]
+    if (name && !out.contexts.some((x) => x.name === name)) out.contexts.push({ name, label: text(c.label).replace(/^\+/, '').trim() || pretty(name), ...(emoji ? { emoji } : {}), ...(picture ? { picture } : {}), ...(days > 1 ? { days } : {}) })
   }
-  const logs = raw.filter(isRecord)
+  const pictures = [...listOf(data.trackers), ...people, ...contexts].filter((x) => text(x.avatar) && !pictureOf(x.avatar)).length
   for (const [what, n] of [
-    ['trackers that add text to each log', [...out.trackers.values()].filter((t) => t.include).length],
-    ['pictures of people', people.filter((p) => p.avatar).length],
-    ['contexts that last for days by themselves', contexts.filter((c) => (num(c.duration) ?? 1) > 1).length],
-    ['pinned logs', logs.filter((e) => e.pinned === true).length],
-    ['logs with a positivity score', logs.filter((e) => num(e.score)).length],
+    ['plugins', size(data.plugins)], ['awards, which are worked out again from your logs', size(data.awards)], ['pictures that are not in the backup', pictures], ['layouts of tables', size(data['csv-templates'])],
   ] as const) if (n) out.other.push({ what, n })
   return out
 }

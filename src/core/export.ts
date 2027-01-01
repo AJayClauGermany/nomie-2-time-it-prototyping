@@ -1,8 +1,8 @@
 import type { Note, Span } from './types'
-import type { Index } from './index'
+import { tokensOf, type Index, type Sample } from './index'
 import { written } from './about'
 import { giveOfSpan, life } from './span'
-import { tokens } from './text'
+import { flat, tokens } from './text'
 import { addDays, clock, DAY, dayOf, hms, HOUR, MIN, minuteOf } from './time'
 
 const when = (ms: number, off: number) => clock(minuteOf(ms, off))
@@ -134,16 +134,53 @@ const cell = (v: unknown) => {
   return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
+/** Less than everything. Days count as they do in the app. */
+export interface Part {
+  from?: string
+  until?: string
+  tags?: string[]
+}
+const inside = (day: string, { from, until }: Part) => (!from || day >= from) && (!until || day <= until)
+
+/**
+ * One row for each value that was logged, and for each note without any. Times are where the person was. What was worked
+ * out, such as the caffeine in a coffee, says so.
+ */
+export function toLogs(ix: Index, only: Part = {}): string {
+  const HEAD = ['date', 'time', 'utc_offset', 'what', 'name', 'value', 'unit', 'low', 'high', 'started', 'ended', 'text', 'people', 'contexts', 'worked_out', 'latitude', 'longitude', 'place', 'id']
+  const rows: { at: number; cells: unknown[] }[] = []
+  const names = (n: Note | undefined, type: 'person' | 'context') => (n ? [...new Set(flat(tokensOf(n)).filter((t) => t.type === type).map((t) => t.name))].join(' ') : '')
+  const round = (n: number) => Math.round(n * 1000) / 1000
+  const row = (at: number, off: number, n: Note | undefined, s?: Sample) => {
+    const time = !!s && ix.isTime(s.tag)
+    const k = time ? HOUR : 1
+    const span = s?.span
+    rows.push({ at, cells: [
+      dateOf(at, off), when(at, off), zone(off), s?.tag, s && (ix.trackers.get(s.tag)?.label ?? s.tag), s && (s.word ?? round(s.value / k)), s && (time ? 'h' : ix.unit(s.tag)),
+      s?.by && round((s.value - s.by) / k), s?.by && round((s.value + s.by) / k), span && `${dateOf(span.start, span.off)} ${when(span.start, span.off)}`, span?.end && `${dateOf(span.end, span.endOff ?? span.off)} ${when(span.end, span.endOff ?? span.off)}`,
+      n?.text, names(n, 'person'), names(n, 'context'), s?.estimate && 'yes', n?.place?.lat, n?.place?.lng, n?.place?.name, n?.id ?? span?.id,
+    ] })
+  }
+  for (const [tag, list] of ix.samples) {
+    if (only.tags && !only.tags.includes(tag)) continue
+    // What counts for a shorter name as well has a row under its own.
+    for (const s of list) if ((s.full ?? tag) === tag && inside(s.day, only)) row(s.at, s.off, s.note, s)
+  }
+  if (!only.tags) for (const n of ix.notes) if (n.text && inside(ix.dayOf(n.at, n.off), only) && !flat(tokensOf(n)).some((t) => t.type === 'tracker')) row(n.at, n.off, n)
+  return [HEAD, ...rows.sort((a, b) => a.at - b.at).map((r) => r.cells)].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'
+}
+
 /**
  * One row a day, one column a tracker: what spreadsheets and other tools want. Time is in hours. Whatever was not always
  * exact has two more columns, `_low` and `_high`.
  */
-export function toCsv(ix: Index): string {
-  const tags = [...ix.samples.keys()].filter((t) => ix.trackers.get(t)?.type !== 'text').sort()
+export function toCsv(ix: Index, only: Part = {}): string {
+  const tags = [...ix.samples.keys()].filter((t) => ix.trackers.get(t)?.type !== 'text' && (!only.tags || only.tags.includes(t))).sort()
   const name = (t: string) => (ix.isTime(t) ? `${t}_hours` : t)
   const loose = new Set(tags.filter((t) => ix.giveOf(t).size))
   const rows = [['date', ...tags.flatMap((t) => (loose.has(t) ? [name(t), `${name(t)}_low`, `${name(t)}_high`] : [name(t)]))]]
   for (const d of ix.days) {
+    if (!inside(d, only)) continue
     rows.push([d, ...tags.flatMap((t) => {
       const v = ix.daily(t).get(d)
       const by = ix.giveOf(t).get(d) ?? 0

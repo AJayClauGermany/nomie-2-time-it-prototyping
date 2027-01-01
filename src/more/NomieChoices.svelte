@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, t } from '../lang/lang'
   import { untrack } from 'svelte'
   import type { Plan, Role, Seen, Study } from '../core/migrate'
   import { DAY } from '../core/time'
@@ -11,9 +12,10 @@
   /** The proposal, or what was chosen the last time with the same file. */
   let plan = $state<Plan>(structuredClone(untrack(() => ($state.snapshot(before) as Plan | undefined) ?? study.plan)))
 
-  const n = (x: number) => x.toLocaleString('en')
-  const one = (x: number, word: string) => `${n(x)} ${word}${x === 1 ? '' : 's'}`
-  const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const n = (x: number) => x.toLocaleString(locale('en'))
+  const one = (x: number, [a, b]: string[]) => `${n(x)} ${x === 1 ? a : b}`
+  const WORDS = { log: [t('log'), t('logs')], day: [t('day'), t('days')], tracker: [t('tracker'), t('trackers')], time: [t('time'), t('times')] }
+  const day = (ms: number) => new Date(ms).toLocaleDateString(locale('en-GB'), { day: 'numeric', month: 'short', year: 'numeric' })
   const first = backup.logs[0].at
   const last = backup.logs.at(-1)!.at
   const list = [...seen.values()].filter((s) => s.n).sort((a, b) => b.n - a.n)
@@ -69,10 +71,10 @@
 {/snippet}
 
 <section class="card stack">
-  <h2 class="num">{one(backup.logs.length, 'log')}, {day(first)} to {day(last)}</h2>
-  <p class="num">{one(Math.max(1, Math.round((last - first) / DAY)), 'day')}, {one(backup.trackers.size, 'tracker')}. Below is what they look like. Change what is wrong, or just try it and come back.</p>
+  <h2 class="num">{one(backup.logs.length, WORDS.log)}, {day(first)} to {day(last)}</h2>
+  <p class="num">{one(Math.max(1, Math.round((last - first) / DAY)), WORDS.day)}, {one(backup.trackers.size, WORDS.tracker)}. Below is what they look like. Change what is wrong, or just try it and come back.</p>
   {#if backup.form === 'csv'}<p class="small">A table says nothing about trackers, so units and scales are guessed. A backup knows them.</p>{/if}
-  {#each bad as [k, why] (why)}{#if k}<p class="small dim num">{one(k, 'log')} {why} {k === 1 ? 'is' : 'are'} left out.</p>{/if}{/each}
+  {#each bad as [k, why] (why)}{#if k}<p class="small dim num">{one(k, WORDS.log)} {why} {k === 1 ? 'is' : 'are'} left out.</p>{/if}{/each}
   {#if backup.running.length}<p class="small"><b>Still running in Nomie: {backup.running.map((r) => label(r.tag)).join(', ')}.</b> It is only in the backup once it is stopped.</p>{/if}
   {#if backup.other.length}<p class="small dim">Without a place here: {backup.other.map((o) => `${n(o.n)} ${o.what}`).join(', ')}.</p>{/if}
 </section>
@@ -81,7 +83,7 @@
   <section class="card stack">
     <h2>One for the beginning, one for the end</h2>
     {#each plan.pairs as p (p.start + p.stop)}
-      <label class="row top"><input type="checkbox" bind:checked={p.on} /><span><b>{p.label}</b>, from <code>{side(p.start)}</code> to <code>{side(p.stop)}</code><br /><span class="small dim num">{one(p.found, 'time')}.{p.alone ? ` ${n(p.alone)} without the other half stay as notes.` : ''}{p.clock ? ' Their values are the times of day.' : ''}</span></span></label>
+      <label class="row top"><input type="checkbox" bind:checked={p.on} /><span><b>{p.label}</b>, from <code>{side(p.start)}</code> to <code>{side(p.stop)}</code><br /><span class="small dim num">{one(p.found, WORDS.time)}.{p.alone ? ` ${n(p.alone)} without the other half stay as notes.` : ''}{p.clock ? ' Their values are the times of day.' : ''}</span></span></label>
     {/each}
   </section>
 {/if}
@@ -130,7 +132,7 @@
   <section class="card stack">
     <h2>Everything else stays as it is</h2>
     <details>
-      <summary class="num">{one(rest.length, 'tracker')} and tags</summary>
+      <summary class="num">{one(rest.length, WORDS.tracker)} and tags</summary>
       <p class="small dim">If one of them was about time after all, say so here.</p>
       <ul>
         {#each rest.slice(0, 200) as s (s.tag)}

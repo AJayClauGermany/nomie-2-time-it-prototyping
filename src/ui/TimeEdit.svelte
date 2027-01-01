@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale } from '../lang/lang'
   import { clock as clockText, dayOf, human, MIN, minuteOf, offsetAt } from '../core/time'
   import type { Span } from '../core/types'
   import { holdRepeat } from '../inputs/gestures'
@@ -18,7 +19,7 @@
   }
   const by = (a: number, b: number) => set(span.start + a * MIN, span.end === undefined ? undefined : span.end + b * MIN)
   const field = (ms: number) => new Date(ms + offsetAt(ms) * MIN).toISOString().slice(0, 16)
-  const day = (ms: number) => new Date(`${dayOf(ms, undefined, 0)}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  const day = (ms: number) => new Date(`${dayOf(ms, undefined, 0)}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
 </script>
 
 {#snippet nudge(name: string, ms: number, move: (m: number) => void)}

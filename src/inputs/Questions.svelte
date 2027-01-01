@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { untrack } from 'svelte'
   import { show } from '../core/insights'
   import { wordFor } from '../core/stops'
@@ -24,7 +25,11 @@
 
   const trackers = $derived(tags.map((t) => store.tracker(t)))
   // Fixed while the form is open, so the marker does not move when saving something else.
-  const usual = untrack(() => Object.fromEntries(tags.map((t) => [t, latest ? store.ix.last(t)?.value : store.ix.usual(t)])))
+  const usual = untrack(() => Object.fromEntries(tags.map((t) => [t, latest ? store.ix.last(t)?.value : startOf(t)])))
+  function startOf(tag: string): number | undefined {
+    const { preset } = store.tracker(tag)
+    return typeof preset === 'number' ? preset : store.ix.usual(tag)
+  }
   let step = $state(0)
   let gap = $state<string | null>(null)
   const OneTap = ['chips', 'faces', 'scale', 'yesno', 'select']
@@ -74,7 +79,7 @@
   </div>
 {:else if form === 'sentence'}
   <p class="sentence">
-    {#each trackers as t, i (t.tag)}{i ? ', ' : ''}{i === trackers.length - 1 && i ? 'and ' : ''}{i ? t.label.toLowerCase() : t.label}{' '}<button type="button" class={{ open: gap === t.tag, filled: answers[t.tag] != null }} style:--c="var(--{t.colour})" onclick={() => (gap = gap === t.tag ? null : t.tag)} aria-expanded={gap === t.tag} aria-label="{t.label}: {words(t, answers[t.tag])}">{words(t, answers[t.tag])}</button>{/each}.
+    {#each trackers as t, i (t.tag)}{i ? ', ' : ''}{i === trackers.length - 1 && i ? 'and ' : ''}{i ? low(t.label) : t.label}{' '}<button type="button" class={{ open: gap === t.tag, filled: answers[t.tag] != null }} style:--c="var(--{t.colour})" onclick={() => (gap = gap === t.tag ? null : t.tag)} aria-expanded={gap === t.tag} aria-label="{t.label}: {words(t, answers[t.tag])}">{words(t, answers[t.tag])}</button>{/each}.
   </p>
   {#if gap}{#key gap}<div class="pop">{@render control(store.tracker(gap))}</div>{/key}{:else}<p class="dim small">Tap a gap to fill it. Leave out what does not matter.</p>{/if}
 {:else}

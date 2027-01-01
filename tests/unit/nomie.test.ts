@@ -21,6 +21,7 @@ const bring = (json: string, change: (p: Plan) => void = () => {}) => {
   const ix = new Index(r.notes, r.spans, r.trackers.map((t) => ({ ...t, id: t.tag })), Date.parse('2030-01-01'))
   return { ...r, s, ix, plan: s.plan, checked: check(r, new Index(r.notes, r.spans, r.trackers.map((t) => ({ ...t, id: t.tag })), Date.parse('2030-01-01'), 4, false, { asWritten: true })), text: r.notes.map((n) => n.text), tracker: (tag: string) => r.trackers.find((t) => t.tag === tag) }
 }
+const FACE = 'data:image/png;base64,iVBORw0KGgo='
 const day = (d: number, time: string) => Date.parse(`2025-03-01T${time}:00Z`) + d * DAY
 
 it('reads notes as Nomie does', () => {
@@ -37,7 +38,7 @@ describe('a backup that Nomie 6 made', () => {
     expect(got.s.backup).toMatchObject({ version: '6.1', form: 'files', bad: { empty: 0, undated: 0, broken: 0, again: 0 } })
     expect(got.s.backup.logs).toHaveLength(7)
     expect(got.checked.filter((d) => !d.ok)).toEqual([])
-    expect(got.tiles).toEqual(['sleep', 'work', 'coffee', 'mood', 'energy', 'pages', 'weather', 'survey', 'dinner'])
+    expect(got.boards).toMatchObject([{ id: 'main', tiles: ['sleep', 'work', 'coffee', 'mood', 'energy', 'pages', 'weather', 'survey', 'dinner'] }])
   })
   it('makes stretches of timers and of minutes', () => {
     expect(got.spans.map((s) => [s.tag, (s.end! - s.start) / 1000])).toEqual([['work', 5400], ['stretch', 630], ['sleep', 3.7]])
@@ -48,7 +49,7 @@ describe('a backup that Nomie 6 made', () => {
     expect(got.text[0]).toBe('#weather(Sunny) #weather(Light rain)')
     expect(got.text.at(-1)).toBe('#survey #mood(7) #energy(3) #pages(12) #coffee(1)')
     expect(got.tracker('survey')).toMatchObject({ type: 'form', items: ['mood', 'energy', 'pages', 'coffee', 'weather', 'sleep'] })
-    expect(got.tracker('weather')).toMatchObject({ type: 'choice', picks: ['Sunny', 'Light rain'] })
+    expect(got.tracker('weather')).toMatchObject({ type: 'choice', picks: ['Sky:', 'Sunny', 'Light rain', '#windy'] })
   })
   it('tells which timer still ran', () => expect(got.s.backup.running.map((r) => r.tag)).toEqual(['sleep']))
 })
@@ -158,17 +159,18 @@ describe('surveys', () => {
 describe('what Nomie knows besides the logs', () => {
   const at = day(0, '10:00')
   const file = backup([{ at, note: 'Tea with @mary-jane at @home_office +exam_week', pinned: true, score: 2 }], {}, {
-    'people.json': { 'mary-jane': { username: 'mary-jane', displayName: 'Mary Jane', notes: 'Likes oolong', avatar: 'data:x' }, bob: { username: 'bob', displayName: 'Bob', notes: '' } },
+    'people.json': { 'mary-jane': { username: 'mary-jane', displayName: 'Mary Jane', notes: 'Likes oolong', avatar: FACE }, bob: { username: 'bob', displayName: 'Bob', notes: '', avatar: 'https://nobody.invalid/bob.png' } },
     'context.json': [{ tag: 'exam_week', label: 'Exam week', emoji: '📚', duration: 7 }],
+    'plugins.json': [{ id: 'p' }], 'awards.json': [{ id: 'nomie-6' }],
     'locations.json': [{ id: 'l1', name: 'Home Office', lat: 52.5, lng: 13.4 }],
   })
   const got = bring(file)
   it('becomes cards, under the names the notes use', () => {
     expect(got.nouns).toEqual([
-      { name: 'mary-jane', label: 'Mary Jane', what: 'person', about: 'Likes oolong' },
+      { name: 'mary-jane', label: 'Mary Jane', what: 'person', about: 'Likes oolong', picture: FACE },
       { name: 'home_office', label: 'Home Office', what: 'place', place: { lat: 52.5, lng: 13.4, name: 'Home Office' } },
     ])
-    expect(got.contexts).toEqual([{ name: 'exam_week', label: 'Exam week', emoji: '📚' }])
+    expect(got.contexts).toEqual([{ name: 'exam_week', label: 'Exam week', emoji: '📚', days: 7 }])
     expect([...got.ix.people.keys()]).toEqual(['mary-jane', 'home_office'])
     expect([...got.ix.contexts.keys()]).toEqual(['exam_week'])
   })
@@ -179,8 +181,50 @@ describe('what Nomie knows besides the logs', () => {
   })
   it('is said if it has no place here', () => {
     expect(got.s.backup.other).toEqual([
-      { what: 'pictures of people', n: 1 }, { what: 'contexts that last for days by themselves', n: 1 }, { what: 'pinned logs', n: 1 }, { what: 'logs with a positivity score', n: 1 },
+      { what: 'plugins', n: 1 }, { what: 'awards, which are worked out again from your logs', n: 1 }, { what: 'pictures that are not in the backup', n: 1 },
     ])
+  })
+  it('keeps a log at the top, and the score someone gave it', () => expect(got.notes[0]).toMatchObject({ pinned: true, score: 2 }))
+})
+
+describe('everything around the logs', () => {
+  const trackers = {
+    mood: { tag: 'mood', label: 'Mood', type: 'range', math: 'mean', default: 5, one_tap: true, ignore_zeros: true, focus: ['mind'], avatar: FACE, score_calc: [{ if: 'value', is: 'gte', v: 7, sc: 2 }, { if: 'hour', is: 'lt', v: '6', sc: -1 }] },
+    run: { tag: 'run', label: 'Run', type: 'value', uom: 'min', include: '#2nd_wind and * of it', score: '1' },
+    nap: { tag: 'nap', label: 'Nap', type: 'timer' }, pad: { tag: 'pad', type: 'value', uom: 'mine' },
+    where: { tag: 'where', type: 'picker', picks: ['Outside:', 'Park', '#run', '@sam'] },
+  }
+  const at = day(0, '12:00')
+  const more = {
+    'boards.json': [{ id: 'a', label: 'Main', elements: ['#mood', '@sam'] }, { id: 'b', label: 'Sport', elements: ['#run', '+ill', '#gone'] }],
+    'goals.json': [{ id: 'g', tag: '#run', comparison: 'gte', target: 30, duration: 'day' }, { id: 'h', tag: '@sam', comparison: 'gte', target: 2, duration: 'week' }],
+    'dashboards.json': [{ id: 'd', label: 'Mine', widgets: [{ id: 'w', type: 'barchart', token: { id: 'run', type: 'tracker', prefix: '#' }, timeRange: 'last-30', size: 'lg' }, { id: 'x', type: 'value', token: { id: 'run', prefix: '#' }, timeRange: { id: 'this-week' }, compareValue: '30', compareOverColor: '#00ff00', compareUnderColor: '#ff0000' }, { id: 'p', type: 'plugin' }] }],
+    'searches.json': ['knee'], 'writing-prompts.json': [{ id: 'q', text: 'What went well?', time: 'evening' }], 'awards.json': [{ id: 'open-streak-7' }], 'uoms.json': { mine: { symbol: 'pads' } },
+    'templates.json': [{ id: 't', name: 'Runner', author: 'Me', trackables: [{ type: 'tracker', id: 'run', tracker: trackers.run }, { type: 'tracker', id: 'nap', tracker: trackers.nap }], boards: [{ id: 'z', label: 'Runs', elements: ['#run'] }], goals: [{ tag: '#run', comparison: 'gte', target: 10 }] }],
+  }
+  const logs = [{ at, note: '#run(30)', score: 1 }, { at: at + MIN, note: '#mood(8)', score: 2 }, { at: at + 2 * MIN, note: '#mood(2)', score: -2 }, ...Array.from({ length: 9 }, (_, i) => ({ at: at + (i + 3) * 200 * MIN, note: '#run(35)' }))]
+  const got = bring(backup(logs, trackers, more))
+  it('makes tabs of tabs, with people and contexts on them', () => expect(got.boards).toEqual([{ id: 'a', name: 'Main', tiles: ['mood', '@sam'] }, { id: 'b', name: 'Sport', tiles: ['run', '+ill'] }]))
+  it('keeps what trackers can do', () => {
+    expect(got.tracker('mood')).toMatchObject({ preset: 5, tap: true, skipZeros: true, focus: ['mind'], picture: FACE, scores: [{ if: 'value', is: 'gte', than: 7, score: 2 }, { if: 'hour', is: 'lt', than: 6, score: -1 }] })
+    expect(got.tracker('run')).toMatchObject({ type: 'timer', adds: '#_2nd_wind and {value} of it', scores: [{ score: 1 }] })
+    expect(got.tracker('pad')).toMatchObject({ unit: 'pads' })
+    expect(got.tracker('where')).toMatchObject({ picks: ['Outside:', 'Park', '#run', '@sam'] })
+  })
+  it('counts goals and lines in the unit things have here', () => {
+    expect(got.goals).toEqual([{ id: 'nomie-g', of: 'run', what: 'total', is: 'gte', target: 30 * MIN, per: 'day', order: 0 }, { id: 'nomie-h', of: '@sam', what: 'times', is: 'gte', target: 2, per: 'week', order: 1 }])
+    expect(got.dashboards).toEqual([{ id: 'nomie-d', name: 'Mine', order: 0, widgets: [{ id: 'w', type: 'bar', of: 'run', range: 'last-30', wide: true }, { id: 'x', type: 'value', of: 'run', range: 'this-week', line: { at: 30 * MIN, above: 'green', below: 'red' } }] }])
+  })
+  it('keeps only the scores that someone gave', () => expect(got.notes.map((n) => [n.text, n.score])).toEqual([['#mood(8)', undefined], ['#mood(2)', -2]]))
+  it('reads a template like a small backup', () => {
+    expect(got.templates).toMatchObject([{ id: 'nomie-t', name: 'Runner', author: 'Me', trackers: [{ tag: 'run', type: 'timer' }, { tag: 'nap', type: 'timer' }], boards: [{ name: 'Runs', tiles: [{ tag: 'run', size: 2 }] }], goals: [{ of: 'run', target: 10 * MIN }] }])
+    expect(got).toMatchObject({ searches: ['knee'], prompts: [{ text: 'What went well?', at: 'evening' }], uses: { goals: true, dashboards: true, streaks: true } })
+  })
+  it('leaves nothing out without saying so', () => expect(got.s.backup.other).toEqual([{ what: 'awards, which are worked out again from your logs', n: 1 }]))
+  it('fills in what an earlier import had no place for, and only that', () => {
+    const { preset: _, ...old } = got.tracker('mood')!
+    const there = { notes: got.notes.map(({ score: _, ...n }) => n), spans: got.spans, trackers: got.trackers.map((t) => ({ ...(t.tag === 'mood' ? old : t), id: t.tag })), tiles: [], has: (k: string, id: string) => k !== 'goal' && id !== 'nomie-b', ever: (k: string, id: string, f: string) => !(k === 'tracker' && id === 'mood' && f === 'preset') && f !== 'score' }
+    expect(arrive(got, there).write.map((c) => [c.kind, c.id, Object.keys(c.fields).length])).toEqual([['tracker', 'mood', 1], ['board', 'nomie-b', 3], ['goal', 'nomie-g', 6], ['goal', 'nomie-h', 6], ['note', 'nomie-e2', 1]])
   })
 })
 
@@ -212,4 +256,11 @@ it('accounts for every value, whatever was written and whatever is chosen', asyn
     ),
     { numRuns: 400 },
   )
+})
+
+it('writes down the 1 that Nomie counted for a tag alone, where things are counted up', () => {
+  const t = (tag: string, type: string, more = {}) => ({ [tag]: { tag, type, ...more } })
+  const got = bring(backup([{ at: day(0, '09:00'), note: '#cookies #water #mood #coffee and #cookies(3)' }], { ...t('cookies', 'value'), ...t('water', 'value', { uom: 'ml' }), ...t('mood', 'range'), ...t('coffee', 'tick') }))
+  expect(got.text).toEqual(['#cookies(1) #water #mood #coffee and #cookies(3)'])
+  expect(got.checked.filter((d) => !d.ok)).toEqual([])
 })

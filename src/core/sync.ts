@@ -21,6 +21,8 @@ export interface Host {
   /** Rows that changed here since `rev`, except those that came from that device. */
   changes(rev: number, except: string): { rows: Row[]; rev: number }
   apply(rows: Row[], from: string): Promise<void>
+  /** Whether this may leave the device. Without it, everything may. */
+  sends?(row: Row): boolean
   /** How far into the other device's changes we are. */
   cursor(peer: string): { epoch: string; rev: number } | undefined
   setCursor(peer: string, epoch: string, rev: number): Promise<void>
@@ -31,6 +33,9 @@ export interface Host {
   /** The other device confirmed that it holds this. */
   held(id: string, by: string): Promise<void>
 }
+
+/** What is only known of cannot be sent, and a device that only receives keeps the rest to itself. */
+export const maySend = (host: Host, row: Row) => !row.stub && (host.sends?.(row) ?? true)
 
 export interface Progress {
   state: 'connecting' | 'rows' | 'media' | 'done' | 'failed'
@@ -117,7 +122,8 @@ export async function sync(pipe: Pipe, host: Host, secret: Bytes, role: 'a' | 'b
       await channel.send({ t: 'finished' })
       finish()
     }
-    const sendRows = async (rows: Row[]) => {
+    const sendRows = async (all: Row[]) => {
+      const rows = all.filter((r) => maySend(host, r))
       for (let i = 0; i < rows.length; i += 400) {
         const batch = rows.slice(i, i + 400)
         if (peerVersion < 2) await channel.send({ t: 'rows', rows: batch })

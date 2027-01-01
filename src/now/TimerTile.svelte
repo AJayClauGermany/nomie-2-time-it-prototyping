@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { loosely } from '../core/about'
   import { show } from '../core/insights'
   import { giveOfSpan, life as lifeOf, reaches } from '../core/span'
@@ -14,6 +15,7 @@
   import { go } from '../state/route.svelte'
   import { store } from '../state/store.svelte'
   import Icon from '../ui/Icon.svelte'
+  import Sign from '../ui/Sign.svelte'
   import { ui } from '../ui/ui.svelte'
   import Face from './Face.svelte'
 
@@ -74,11 +76,11 @@
   {#if flash}{#key flash}<i class="flash"></i>{/key}{/if}
   <header class="row">
     <button type="button" class="title grow row" onclick={() => (span ? ui.show({ kind: 'span', id: span.id }) : ui.show({ kind: 'tracker', tag: tracker.tag }))} aria-label="{tracker.label}, details">
-      <span class="emoji" aria-hidden="true">{tracker.emoji}</span>
+      <span class="emoji"><Sign of={tracker} size="1.2em" /></span>
       <span class="grow">
         <b class="cut">{tracker.label}</b>
         {#if span}<small class="dim num">since {clockText(minuteOf(span.start, span.off), store.settings.hour12)}</small>
-        {:else if tracker.aim && aim}<small class="dim num cut">{human(aim)}{tracker.aim.then === 'next' && next ? `, then ${next.label.toLowerCase()}` : ''}</small>
+        {:else if tracker.aim && aim}<small class="dim num cut">{human(aim)}{tracker.aim.then === 'next' && next ? `, then ${low(next.label)}` : ''}</small>
         {:else if last}<small class="dim num cut">{loosely(human, last.end! - last.start, giveOfSpan(last, last.end! - last.start))}, until {clockText(minuteOf(last.end!, last.endOff ?? last.off), store.settings.hour12)}</small>
         {:else}<small class="dim">Not timed yet</small>{/if}
       </span>
@@ -146,7 +148,7 @@
       <button type="button" class="button main" disabled={!Object.values(answers).some((v) => v != null)} onclick={() => (answer({ span: inline.span.id, mark: inline.mark }, answers), (answers = {}))}>Save</button>
     </div>
   {:else if waits && span}
-    <button type="button" class="chip on" onclick={() => ui.show({ kind: 'ask', tags: waits.tags, title: `Before ${tracker.label.toLowerCase()}`, span: waits.span.id, mark: waits.mark })}>{waits.tags.length} {waits.tags.length === 1 ? 'question' : 'questions'} from the start</button>
+    <button type="button" class="chip on" onclick={() => ui.show({ kind: 'ask', tags: waits.tags, title: `Before ${low(tracker.label)}`, span: waits.span.id, mark: waits.mark })}>{waits.tags.length} {waits.tags.length === 1 ? 'question' : 'questions'} from the start</button>
   {/if}
 </article>
 

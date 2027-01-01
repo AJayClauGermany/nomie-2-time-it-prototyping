@@ -13,7 +13,7 @@
   import { store } from '../state/store.svelte'
   import { ui } from './ui.svelte'
   /** Without `links`, an address is only text: words from a model could otherwise carry something out with one tap. */
-  let { parts, links = true, at = Infinity }: { parts: Inline[]; links?: boolean; /** When it was written, since packets change. */ at?: number } = $props()
+  let { parts, links = true, at = Infinity, oncheck }: { parts: Inline[]; /** Ticks something to do, by its line and its place on it. */ oncheck?: (line: number, nth: number) => void; links?: boolean; /** When it was written, since packets change. */ at?: number } = $props()
 
   const shown = (t: Token): { text: string; also?: string; odd?: boolean } => {
     const tr = store.ix.def(t.name, at)
@@ -72,7 +72,7 @@
   {/if}
 {/snippet}
 
-{#each parts as p}{#if p.is === 'text'}{p.text}{:else if p.is === 'b'}<b>{p.text}</b>{:else if p.is === 'i'}<em>{p.text}</em>{:else if p.is === 's'}<s>{p.text}</s>{:else if p.is === 'code'}<code>{p.text}</code>{:else if p.is === 'link' && !links}{p.text} ({new URL(p.href).host}){:else if p.is === 'link'}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else if p.is === 'token'}{@render token(p.token, p.text)}{/if}{/each}
+{#each parts as p}{#if p.is === 'text'}{p.text}{:else if p.is === 'b'}<b>{p.text}</b>{:else if p.is === 'i'}<em>{p.text}</em>{:else if p.is === 's'}<s>{p.text}</s>{:else if p.is === 'code'}<code>{p.text}</code>{:else if p.is === 'link' && !links}{p.text} ({new URL(p.href).host}){:else if p.is === 'link'}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else if p.is === 'token'}{@render token(p.token, p.text)}{:else if p.is === 'box'}<input type="checkbox" class="box" checked={p.done} disabled={!oncheck} onclick={(e) => (e.stopPropagation(), oncheck?.(p.line, p.nth))} aria-label="Done" />{/if}{/each}
 
 <style>
   .tok {
@@ -96,6 +96,9 @@
   button.person {
     text-decoration: underline dotted;
     text-underline-offset: 3px;
+  }
+  .box {
+    vertical-align: -5px;
   }
   .made {
     display: inline-flex;

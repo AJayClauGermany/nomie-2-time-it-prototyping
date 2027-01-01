@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { untrack } from 'svelte'
   import { insideOf, readValue, token, tokens, toTag } from '../core/text'
   import { clock as clockText, minuteOf } from '../core/time'
@@ -12,7 +13,7 @@
   import { answerOf, withUnit } from '../state/asks.svelte'
   import { slotsOf, split } from '../core/brackets'
   import { world } from '../state/reading'
-  import { follow, kindsOf, meaning, open, partsOf, recipe, rest, usedWith } from '../state/log'
+  import { follow, kindsOf, withAdds, meaning, open, partsOf, recipe, rest, usedWith } from '../state/log'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -30,7 +31,7 @@
   const read = (inside: string) => tokens(inside).filter((t) => t.type === 'tracker').map((t) => ({ tag: t.name, text: t.raw ?? '', inside: insideOf(inside, t) }))
 
   let name = $state(old?.name ?? top)
-  let value = $state<Answer>(old ? answerOf(old, note?.at) : null)
+  let value = $state<Answer>(old ? answerOf(old, note?.at) : (store.tracker(top).preset ?? null))
   let parts = $state(old && note ? read(insideOf(note.text, old)) : [])
   let more = $state(untrack(() => log.more ?? note?.more))
   let other = $state('')
@@ -96,7 +97,7 @@
     if (note && old) {
       const undo = store.step(() => store.put('note', note.id, { text: note.text.slice(0, old.from) + text + note.text.slice(old.to), more }))
       say('Changed', undo)
-    } else write(text, more ? { more } : {})
+    } else write(more ? text : withAdds(text), more ? { more } : {})
     ui.close()
   }
 </script>
@@ -129,8 +130,8 @@
         {const says = $derived(meaning(p.text, x))}
         <div class="part">
           <span class="grow cut">{x.emoji} {x.label}</span>
-          <input class="num" bind:value={p.text} aria-label="How much {x.label.toLowerCase()}" placeholder={amountOf(p.tag)} autocapitalize="off" autocomplete="off" />
-          <button type="button" class="chip" aria-label="Without {x.label.toLowerCase()}" onclick={() => toggle(p.tag)}><Icon name="x" size={14} /></button>
+          <input class="num" bind:value={p.text} aria-label="How much {low(x.label)}" placeholder={amountOf(p.tag)} autocapitalize="off" autocomplete="off" />
+          <button type="button" class="chip" aria-label="Without {low(x.label)}" onclick={() => toggle(p.tag)}><Icon name="x" size={14} /></button>
           {#if says}<span class={['small', 'says', says.ok ? 'dim' : 'warn']} role="status">{says.text}</span>{:else if x.unit && isMeasure(x.unit) && p.text && readValue(p.text).kind === 'number' && !/[a-z]/i.test(p.text)}<span class="small says dim">{x.unit}</span>{/if}
         </div>
       {/each}

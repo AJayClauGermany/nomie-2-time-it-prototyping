@@ -7,6 +7,7 @@ import { followerId, lengthOf as aimOf, life, reaches } from '../core/span'
 import { DAY, MIN, offsetAt, dayBegins, dayOf } from '../core/time'
 import type { Kind, Mark, Note, Span } from '../core/types'
 import { clock } from './clock.svelte'
+import { tellNote } from './heard'
 import { knownNoun, meet } from './nouns'
 import { store } from './store.svelte'
 import { whenText, world } from './reading'
@@ -173,6 +174,7 @@ export function write(text: string, more: Partial<Pick<Note, 'span' | 'mark' | '
       store.put('note', first, { ...here(end || at), text: rest, ...fields, ...(span ? { span: span.id, ...(end ? { mark: 'end' as const } : {}) } : {}) })
     } else first = made[0] ?? apart[0]
   })
+  if (!fields.by) tellNote(text)
   if (!quiet) say(moved ? `Saved ${whenText(at)}` : 'Saved', undo, details && { name: 'Add details', run: () => details(first) })
   return first
 }
@@ -183,11 +185,11 @@ export const rowOf = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as
 export function forget(kind: 'note' | 'span', id: string) {
   const from = store.get(kind, id)?.said
   const undo = store.step(() => {
-    if (kind === 'span') for (const n of store.ix.bySpan.get(id) ?? []) store.remove('note', n.id)
-    store.remove(kind, id)
+    if (kind === 'span') for (const n of store.ix.bySpan.get(id) ?? []) store.delete('note', n.id)
+    store.delete(kind, id)
     // What was said goes with the last thing that was made from it, so nothing deleted stays behind unseen.
     const said = from && store.get('said', from)
-    if (said && !said.made?.some((k) => store.get(rowOf(k).kind, rowOf(k).id))) store.remove('said', said.id)
+    if (said && !said.made?.some((k) => store.get(rowOf(k).kind, rowOf(k).id))) store.delete('said', said.id)
   })
-  say('Deleted', undo)
+  say(store.keptElsewhere(kind, id) ? 'Deleted here. Your other devices keep it.' : 'Deleted', undo)
 }

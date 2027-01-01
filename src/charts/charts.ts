@@ -1,11 +1,13 @@
+import { locale } from '../lang/lang'
 import { addDays, clock, dayOf, HOUR, human, medianMinute, minuteOf, MIN, turnMinutes, weekday } from '../core/time'
+import { weekdays } from '../core/periods'
 import type { Index } from '../core/index'
 import { median } from '../core/stats'
 
-const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+const fmt = new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 export const dayName = (day: string) => fmt.format(new Date(`${day}T12:00:00Z`))
 export const dayTick = (day: string) => String(Number(day.slice(8)))
-export const weekdayName = (n: number) => new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 8, 1 + n)))
+export const weekdayName = (n: number) => new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 8, 1 + n)))
 
 /** A path for a bar whose far end is rounded and whose foot stands flat on the axis. */
 export function barPath(cx: number, w: number, from: number, to: number): string {
@@ -51,8 +53,8 @@ export function hours(ix: Index, tag: string, weeks = 8): number[][] {
   return grid.map((r) => r.map((n) => Math.min(1, n / span)))
 }
 
-export const byWeekday = (ix: Index, tag: string) =>
-  [1, 2, 3, 4, 5, 6, 0].map((d) => {
+export const byWeekday = (ix: Index, tag: string, start = 1) =>
+  weekdays(start).map((d) => {
     const v = [...ix.typical(tag)].slice(-84).filter(([x]) => weekday(x) === d).map(([, y]) => y)
     return { d, n: v.length, v: v.length ? median(v) : 0 }
   })

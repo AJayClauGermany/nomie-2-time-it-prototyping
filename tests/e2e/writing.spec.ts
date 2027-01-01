@@ -105,7 +105,7 @@ test('what was being written and said survives a closed app', async ({ page }) =
   await expect(page.getByRole('textbox', { name: 'Note' })).toHaveValue('')
 })
 
-test('deleting leaves nothing behind, and can be undone until then', async ({ page }) => {
+test('deleting can be undone, and leaves nothing behind after 30 days', async ({ page }) => {
   const left = () =>
     page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((ok) => (indexedDB.open('time-it').onsuccess = (e) => ok((e.target as IDBOpenDBRequest).result)))
@@ -130,8 +130,16 @@ test('deleting leaves nothing behind, and can be undone until then', async ({ pa
   await expect(page.locator('audio')).toBeVisible()
   expect(await left()).toMatchObject({ text: expect.stringContaining('Nobody should'), blobs: 1 })
   await remove()
-  await expect.poll(async () => (await left()).text).not.toContain('Nobody should')
   await page.reload()
+  expect(await left()).toMatchObject({ text: expect.stringContaining('Nobody should'), blobs: 1 })
+  const days = (n: number) => new Date(Date.now() + n * 86_400_000)
+  await page.clock.setSystemTime(days(29))
+  await page.reload()
+  await page.waitForTimeout(500)
+  expect(await left()).toMatchObject({ text: expect.stringContaining('Nobody should'), blobs: 1 })
+  await page.clock.setSystemTime(days(31))
+  await page.reload()
+  await expect.poll(async () => (await left()).text).not.toContain('Nobody should')
   await expect.poll(async () => (await left()).blobs).toBe(0)
 })
 

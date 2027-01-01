@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { locale, low } from '../lang/lang'
   import { loosely } from '../core/about'
   import { giveOfSpan } from '../core/span'
   import { effect as effectOf, isDue } from '../core/nudges'
   import { tooLong } from '../core/insights'
   import { clock as clockText, dayOf, daysBetween, human, HOUR, minuteOf, turnMinutes } from '../core/time'
   import type { Tile as TileRow } from '../core/types'
+  import { load, save } from '../platform/local'
   import { lab } from '../lab/experiments.svelte'
   import Composer from '../now/Composer.svelte'
   import Sorted from '../now/Sorted.svelte'
@@ -17,16 +19,25 @@
   import { clock } from '../state/clock.svelte'
   import { route, go } from '../state/route.svelte'
   import { store } from '../state/store.svelte'
-  import { editGroup } from '../state/trackers'
+  import { editGroup, isName, signFor, tilesOf } from '../state/trackers'
+  import NameTile from '../now/NameTile.svelte'
   import { isTime } from '../core/tabs'
   import { tabs } from '../state/tabs.svelte'
   import { token } from '../core/text'
+  import { goals } from '../state/goals'
+  import { exportPlain } from '../platform/files'
+  import { copies } from '../state/copies.svelte'
+  import { awards } from '../core/streaks'
+  import GoalLine from '../ui/GoalLine.svelte'
   import Icon from '../ui/Icon.svelte'
   import ContextStrip from '../ui/ContextStrip.svelte'
   import Stream from '../ui/Stream.svelte'
   import { ui } from '../ui/ui.svelte'
 
   const today = $derived(store.today)
+  /** On this device only, since a phone has less room. */
+  let goalsShut = $state(load('goals-shut', false))
+  const shut = (v: boolean) => (save('goals-shut', v), (goalsShut = v))
   // A link can open a tab, such as a shortcut on a phone's home screen.
   $effect(() => {
     const id = route.query.get('board')
@@ -40,16 +51,17 @@
   const timely = (hours: typeof board.hours) => !!hours && isTime({ hours }, minuteOf(clock.minute), new Date(clock.minute).getDay())
   const layout = $derived(lab.pick('board'))
   const tiles = $derived.by(() => {
-    const have = new Set(board.tiles.map((t) => t.tag))
+    const list = tilesOf(board)
+    const have = new Set(list.map((t) => t.tag))
     // Something that runs is always in sight, even if it was started elsewhere.
     const extra: TileRow[] = [...new Set(store.running.map((s) => s.tag))].filter((t) => !have.has(t)).map((tag) => ({ tag, size: 2 }))
-    return [...extra, ...board.tiles].filter((t) => (store.byTag.has(t.tag) && !tabs.hidden.has(t.tag)) || store.running.some((s) => s.tag === t.tag))
+    return [...extra, ...list].filter((t) => ((store.byTag.has(t.tag) || isName(t.tag)) && !tabs.hidden.has(t.tag)) || store.running.some((s) => s.tag === t.tag))
   })
   /** Makes room while something goes on, such as work on holiday. */
   const away = $derived(board.tiles.filter((t) => store.byTag.has(t.tag) && tabs.hidden.has(t.tag) && !tiles.includes(t)))
   let showAway = $state(false)
   const groups = $derived([...new Set(tiles.map((t) => t.group).filter((g) => g !== undefined))])
-  const isTimer = (tag: string) => store.tracker(tag).type === 'timer'
+  const isTimer = (tag: string) => !isName(tag) && store.tracker(tag).type === 'timer'
 
   /** For the layout with one big timer: what runs, or what usually starts around now. */
   const focus = $derived.by(() => {
@@ -71,8 +83,10 @@
   const still = $derived(going().filter((e) => e.last === undefined && today >= askAfter(e, habit(e.name).length, contextOf(e.name).still)))
   const later = $derived(asks.waiting.filter((w) => w.mark === 'end' && !(lab.pick('stop') === 'inline' && tiles.some((t) => t.tag === w.tracker.tag))))
   const theme = $derived(store.all('theme').find((t) => t.from <= today && today <= t.until))
-  const fresh = $derived(store.ix.spans.length === 0 && store.ix.notes.length === 0)
-  const long = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })
+  const earned = $derived(store.settings.streaks ? awards(store.ix).filter((a) => a.day === today) : [])
+  // A phone that only sends was prepared elsewhere.
+  const fresh = $derived(store.way !== 'send' && store.ix.spans.length === 0 && store.ix.notes.length === 0)
+  const long = (day: string) => new Date(`${day}T12:00`).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
   /** At one in the morning, the calendar and the person disagree about what day it is. */
   const late = $derived(dayOf(clock.minute, undefined, 0) !== today)
   const usualEnd = (tag: string, from: number) => from + (store.ix.usual(tag) ?? 8 * HOUR)
@@ -80,7 +94,7 @@
 
 <header class="row spread top">
   <div class="grow">
-    <h1>{long(today)}</h1>
+    <h1 class="today">{long(today)}</h1>
     {#if late}<p class="small dim">Past midnight. A new day begins {store.settings.bySleep ? 'after you sleep' : `at ${store.settings.dayStart}:00`}</p>{/if}
     {#if theme}<a class="small" href="#/theme">{theme.name}</a>{/if}
   </div>
@@ -88,7 +102,7 @@
 </header>
 
 {#snippet one(t: TileRow, small = false)}
-  {#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} {small} />{/if}
+  {#if isName(t.tag)}<NameTile tag={t.tag} size={t.size} row={layout === 'list'} {small} />{:else if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} row={layout === 'list'} />{:else}<Tile tracker={store.tracker(t.tag)} size={t.size} row={layout === 'list'} {small} />{/if}
 {/snippet}
 
 {#if !fresh}<ContextStrip />{/if}
@@ -108,12 +122,23 @@
   </section>
 {/if}
 
+{#if copies.due}
+  <section class="card stack nudge">
+    <p><b>{copies.last ? `The last copy is ${copies.days} days old.` : 'There is no copy of this yet.'}</b> Everything is only in this browser, which can lose it.</p>
+    <div class="row wrap">
+      <button type="button" class="button small main" onclick={() => exportPlain()}>Save a copy</button>
+      <button type="button" class="button small" onclick={() => copies.later()}>Next week</button>
+      <a class="button small quiet" href="#/more/data">Change</a>
+    </div>
+  </section>
+{/if}
+
 {#each due as n (n.id)}
   {const e = $derived(effectOf(n, store.ix))}
   <section class="card stack nudge">
     <p><b>{n.text}</b>{#if e.taken}<br /><span class="dim small">You took this up {e.taken} of {e.offered} times</span>{/if}</p>
     <div class="row wrap">
-      <button type="button" class="button small main" onclick={() => (did(n.id, 'did'), n.tag && (isTimer(n.tag) ? start(n.tag) : write(token(n.tag))))}>{n.tag ? (isTimer(n.tag) ? `Start ${store.tracker(n.tag).label.toLowerCase()}` : `Log ${store.tracker(n.tag).label.toLowerCase()}`) : 'Did it'}</button>
+      <button type="button" class="button small main" onclick={() => (did(n.id, 'did'), n.tag && (isTimer(n.tag) ? start(n.tag) : write(token(n.tag))))}>{n.tag ? (isTimer(n.tag) ? `Start ${low(store.tracker(n.tag).label)}` : `Log ${low(store.tracker(n.tag).label)}`) : 'Did it'}</button>
       <button type="button" class="button small" onclick={() => did(n.id, 'skip')}>Not today</button>
       <a class="button small quiet" href="#/theme">Change</a>
     </div>
@@ -149,8 +174,8 @@
     <h2 class="sr">Open questions</h2>
     {#each later as w (w.span.id)}
       <div class="row wait">
-        <button type="button" class="grow" onclick={() => ui.show({ kind: 'ask', tags: w.tags, title: `How was ${w.tracker.label.toLowerCase()}?`, span: w.span.id, mark: 'end' })}>
-          <span aria-hidden="true">{w.tracker.emoji}</span> <b>How was {w.tracker.label.toLowerCase()}?</b> <span class="dim small num">{loosely(human, w.span.end! - w.span.start, giveOfSpan(w.span, w.span.end! - w.span.start))}</span>
+        <button type="button" class="grow" onclick={() => ui.show({ kind: 'ask', tags: w.tags, title: `How was ${low(w.tracker.label)}?`, span: w.span.id, mark: 'end' })}>
+          <span aria-hidden="true">{w.tracker.emoji}</span> <b>How was {low(w.tracker.label)}?</b> <span class="dim small num">{loosely(human, w.span.end! - w.span.start, giveOfSpan(w.span, w.span.end! - w.span.start))}</span>
         </button>
         <button type="button" class="chip" aria-label="Skip" onclick={() => answer({ span: w.span.id, mark: 'end' }, {})}><Icon name="x" size={16} /></button>
       </div>
@@ -160,11 +185,20 @@
 
 <Sorted />
 
+{#if goals().length}
+  <details class="card goals" open={!goalsShut} ontoggle={(e) => shut(!e.currentTarget.open)}>
+    <summary><h2>Goals</h2></summary>
+    {#each goals() as g (g.id)}<GoalLine goal={g} short />{/each}
+    <a class="small" href="#/goals">How it went before</a>
+  </details>
+{/if}
+{#if earned.length && !fresh}<a class="card award" href="#/streaks">{#each earned as a (a.id)}<span>{a.emoji} <b>{a.name}</b></span>{/each}</a>{/if}
+
 {#if layout === 'focus' && focus}
   <TimerTile tracker={store.tracker(focus)} big />
   <div class="strip">
     {#each tiles.filter((t) => t.tag !== focus) as t (t.tag)}
-      <div class={{ timer: isTimer(t.tag) }}>{#if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} />{:else}<Tile tracker={store.tracker(t.tag)} />{/if}</div>
+      <div class={{ timer: !isName(t.tag) && isTimer(t.tag) }}>{#if isName(t.tag)}<NameTile tag={t.tag} />{:else if isTimer(t.tag)}<TimerTile tracker={store.tracker(t.tag)} />{:else}<Tile tracker={store.tracker(t.tag)} />{/if}</div>
     {/each}
     <button type="button" class="add" onclick={() => ui.show({ kind: 'library' })}><Icon name="plus" /><span><b>Add something to track</b><br /><span class="small dim">A stopwatch, a countdown, mood, coffee, …</span></span></button>
   </div>
@@ -175,7 +209,7 @@
       {const look = $derived(board.groups?.[g])}
       {const list = $derived(tiles.filter((t) => t.group === g))}
       <section class="group" aria-label={g}>
-        <button type="button" class="head row" aria-expanded={!look?.closed} onclick={() => editGroup(g, { closed: !look?.closed || undefined }, board.id)}><h2 class="cut">{g}</h2><Icon name={look?.closed ? 'right' : 'down'} size={18} />{#if look?.closed}<span class="small dim cut">{list.map((t) => store.tracker(t.tag).emoji).join(' ')}</span>{/if}</button>
+        <button type="button" class="head row" aria-expanded={!look?.closed} onclick={() => editGroup(g, { closed: !look?.closed || undefined }, board.id)}><h2 class="cut">{g}</h2><Icon name={look?.closed ? 'right' : 'down'} size={18} />{#if look?.closed}<span class="small dim cut">{list.map((t) => signFor(t.tag).emoji).join(' ')}</span>{/if}</button>
         <!-- What runs stays in sight. -->
         {const seen = $derived(look?.closed ? list.filter((t) => store.running.some((s) => s.tag === t.tag)) : list)}
         {#if seen.length}<div class={['board', layout, { small: look?.small && layout !== 'list' }]}>{#each seen as t (t.tag)}{@render one(t, look?.small)}{/each}</div>{/if}
@@ -205,6 +239,25 @@
 <div class="dock"><Composer /></div>
 
 <style>
+  /* "Donnerstag," is as wide as it gets, and may not be torn apart. */
+  .today {
+    min-width: min-content;
+    overflow-wrap: normal;
+  }
+  .goals summary {
+    min-height: 32px;
+    cursor: pointer;
+  }
+  .goals h2 {
+    display: inline;
+  }
+  .award {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: inherit;
+    text-decoration: none;
+  }
   .top {
     min-height: 44px;
   }

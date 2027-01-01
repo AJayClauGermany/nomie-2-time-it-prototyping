@@ -5,6 +5,7 @@
   import { why } from '../platform/permissions.svelte'
   import { answer, isAddress, offer, Unreached, type Reach } from '../platform/rtc'
   import { newSecret, peers, writeCode, type Code } from '../state/peers.svelte'
+  import { store } from '../state/store.svelte'
   import Icon from '../ui/Icon.svelte'
   import Qr from './Qr.svelte'
   import Scan from './Scan.svelte'
@@ -71,7 +72,7 @@
     void run()
     return () => cancel()
   })
-  const words = $derived(p && { connecting: 'Connecting…', rows: `Talking to ${p.peer}…`, media: 'Recordings and pictures…', done: `Done. ${p.peer} and this device now have the same.`, failed: '' }[p.state])
+  const words = $derived(p && { connecting: 'Connecting…', rows: `Talking to ${p.peer}…`, media: 'Recordings and pictures…', done: store.way === 'both' ? `Done. ${p.peer} and this device now have the same.` : store.way === 'send' ? `Done. ${p.peer} has everything from here.` : `Done. Everything from ${p.peer} is here.`, failed: '' }[p.state])
 </script>
 
 {#snippet further()}

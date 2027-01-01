@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { low } from '../lang/lang'
   import { life as lifeOf } from '../core/span'
   import { clock as clockText, hms, human, minuteOf } from '../core/time'
   import type { Zen, ZenPart } from '../core/types'
@@ -80,7 +81,7 @@
 
 <main class={['zen', zen.look, { near: near || setting, setting }]} style:--c="var(--{t.colour})" style:--n={time.length}>
   <!-- svelte-ignore a11y_no_static_element_interactions (shows what is there anyway once it moves) -->
-  <button type="button" class="pad" onclick={tap} onpointermove={(e) => e.pointerType === 'mouse' && !near && peek()} aria-label={!span ? `Start ${t.label.toLowerCase()}` : zen.tap === 'lap' ? 'Lap' : zen.tap === 'pause' ? (life?.isPaused ? 'Go on' : 'Pause') : 'Show the buttons'}>
+  <button type="button" class="pad" onclick={tap} onpointermove={(e) => e.pointerType === 'mouse' && !near && peek()} aria-label={!span ? `Start ${low(t.label)}` : zen.tap === 'lap' ? 'Lap' : zen.tap === 'pause' ? (life?.isPaused ? 'Go on' : 'Pause') : 'Show the buttons'}>
     {#if has('name')}<span class="above">{t.emoji} {t.label}</span>{/if}
     <span class={['time num', { paused: life?.isPaused || !span }]} role="timer">{time}</span>
     <span class="below num">
@@ -110,7 +111,7 @@
       <div class="row wrap"><b>Buttons that stay</b>{#each BUTTONS as [p, name] (p)}<button type="button" class="chip" aria-pressed={has(p)} onclick={() => toggle(p)}>{name}</button>{/each}</div>
       <div class="row wrap" role="radiogroup" aria-label="A tap anywhere"><b>A tap anywhere</b>{#each [[undefined, 'Shows the buttons'], ['lap', 'Laps'], ['pause', 'Pauses']] as const as [v, name] (name)}<button type="button" class="chip" role="radio" aria-checked={zen.tap === v} onclick={() => edit({ tap: v })}>{name}</button>{/each}</div>
       <div class="row wrap" role="radiogroup" aria-label="Background"><b>Background</b>{#each [[undefined, 'Like the app'], ['dark', 'Black'], ['colour', 'Its colour']] as const as [v, name] (name)}<button type="button" class="chip" role="radio" aria-checked={zen.look === v} onclick={() => edit({ look: v })}>{name}</button>{/each}</div>
-      <label class="row"><input type="checkbox" checked={zen.open ?? false} onchange={(e) => edit({ open: e.currentTarget.checked || undefined })} /> Open this whenever {t.label.toLowerCase()} starts</label>
+      <label class="row"><input type="checkbox" checked={zen.open ?? false} onchange={(e) => edit({ open: e.currentTarget.checked || undefined })} /> Open this whenever {low(t.label)} starts</label>
     </section>
   {/if}
 </main>
