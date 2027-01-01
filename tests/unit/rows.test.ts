@@ -1,6 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { alive, full, gone, Hlc, isRow, latest, madeOf, merge, slim, write, type Row } from '../../src/core/rows'
+import { alive, bare, binned, full, gone, held, Hlc, isRow, latest, madeOf, merge, slim, write, type Row } from '../../src/core/rows'
 
 /** Random histories on three devices with clocks that disagree, then every way of exchanging them. */
 const change = fc.record({
@@ -8,7 +8,7 @@ const change = fc.record({
   id: fc.constantFrom('x', 'y'),
   field: fc.constantFrom('text', 'at', 'span'),
   value: fc.option(fc.integer({ min: 0, max: 9 }), { nil: undefined }),
-  del: fc.boolean(),
+  del: fc.constantFrom('', '', 'bin', 'gone'),
   meet: fc.option(fc.constantFrom('a', 'b', 'c'), { nil: undefined }),
 })
 
@@ -20,19 +20,21 @@ function play(changes: (typeof change extends fc.Arbitrary<infer T> ? T : never)
   const give = (from: string, to: string) => {
     for (const [id, row] of stores[from]) {
       clocks[to].see(latest(row))
-      stores[to].set(id, merge(stores[to].get(id), row))
+      // Only this much of a deleted row ever travels.
+      stores[to].set(id, merge(stores[to].get(id), bare(row)))
     }
   }
   for (const c of changes) {
     t += 10
     const row = stores[c.device].get(c.id)
     const stamp = clocks[c.device].stamp()
-    stores[c.device].set(c.id, c.del && row ? gone(row, stamp) : write(row, 'note', c.id, { [c.field]: c.value }, stamp, t + skew[c.device] + 6000))
+    stores[c.device].set(c.id, c.del && row ? (c.del === 'bin' ? binned : gone)(row, stamp) : write(row, 'note', c.id, { [c.field]: c.value }, stamp, t + skew[c.device] + 6000))
     if (c.meet && c.meet !== c.device) give(c.device, c.meet)
   }
   return { stores, give }
 }
-const view = (m: Map<string, Row>) => JSON.stringify([...m].sort().map(([id, r]) => [id, Object.entries(r.f).sort(), Object.entries(r.t).sort(), r.del, r.life, r.made]))
+/** What a device still knows of something deleted is its own affair. */
+const view = (m: Map<string, Row>) => JSON.stringify([...m].sort().map(([id, x]) => [id, bare(x)] as const).map(([id, r]) => [id, Object.entries(r.f).sort(), Object.entries(r.t).sort(), r.del, r.life, r.made]))
 
 describe('merging', () => {
   it('ends the same on every device, whatever the order', () => {
@@ -56,17 +58,33 @@ describe('merging', () => {
     const both = merge(write(base, 'note', 'n', { text: 'new' }, a.stamp()), write(base, 'note', 'n', { at: 2 }, b.stamp()))
     expect(both.f).toEqual({ text: 'new', at: 2 })
   })
-  it('lets a deletion win, and keeps nothing of what was deleted', () => {
+  it('lets a deletion win, and keeps nothing of what was deleted for good', () => {
     let t = 1
     const clock = new Hlc('a', () => t++)
     const row = write(undefined, 'note', 'n', { text: 'secret', at: 1 }, clock.stamp())
     const del = gone(row, clock.stamp())
     // Changed on another device that had not heard of it, even later.
     const late = write(row, 'note', 'n', { text: 'secret 2' }, clock.stamp())
-    for (const r of [merge(del, late), merge(late, del), merge(undefined, { ...late, del: clock.stamp() })]) {
+    for (const r of [merge(del, late), merge(late, del), merge(undefined, { ...late, del: clock.stamp() }), merge(binned(row, clock.stamp()), del), merge(del, binned(row, clock.stamp()))]) {
       expect(alive(r)).toBe(false)
       expect(JSON.stringify(r)).not.toContain('secret')
     }
+  })
+  it('keeps what was deleted where it was, and only says elsewhere that it is', () => {
+    let t = 1
+    const clock = new Hlc('a', () => t++)
+    const row = write(undefined, 'note', 'n', { text: 'secret', at: 1 }, clock.stamp(), 5)
+    const late = write(row, 'note', 'n', { text: 'secret 2' }, '000000009.0000.b')
+    const bin = binned(row, clock.stamp())
+    expect([alive(bin), held(bin), bin.f.text]).toEqual([false, true, 'secret'])
+    expect(JSON.stringify(bare(bin))).not.toContain('secret')
+    expect(bare(bin)).toBe(bare(bin))
+    // The other device puts away its own copy, with what was changed there last.
+    expect(merge(late, bin)).toMatchObject({ del: bin.del, f: { text: 'secret 2' }, made: 5 })
+    expect(merge(bin, late)).toMatchObject({ del: bin.del, f: { text: 'secret 2' }, made: 5 })
+    expect(held(merge(undefined, bin))).toBe(false)
+    // Emptied, it stays empty, whoever still has it.
+    expect(held(merge(bare(bin), late))).toBe(false)
   })
   it('brings a row back whole, also on devices that saw something else', () => {
     let t = 1

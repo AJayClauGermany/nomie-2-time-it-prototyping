@@ -27,7 +27,7 @@ for (const e of experiments) {
   })
 }
 
-for (const path of ['days', 'insights', 'theme', 'look', 'look/mood', 'search', 'back', 'places', 'goals', 'dashboards', 'streaks', 'more', 'more/devices', 'more/data', 'more/templates', 'more/plugins', 'more/assistants', 'more/settings', 'more/nouns', 'more/contexts', 'more/todos', 'more/permissions', 'zen/workout', 'lab', 'lab/time', 'lab/controls', 'lab/device', 'lab/inside']) {
+for (const path of ['days', 'insights', 'theme', 'look', 'look/mood', 'search', 'back', 'places', 'goals', 'dashboards', 'streaks', 'more', 'more/devices', 'more/data', 'more/deleted', 'more/templates', 'more/plugins', 'more/assistants', 'more/settings', 'more/nouns', 'more/contexts', 'more/todos', 'more/permissions', 'zen/workout', 'lab', 'lab/time', 'lab/controls', 'lab/device', 'lab/inside']) {
   test(`${path} fits the screen`, async ({ page }) => {
     await atTime(page)
     await madeUp(page, 30)

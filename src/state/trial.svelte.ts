@@ -81,7 +81,8 @@ export async function keep() {
   }
   for (const id of await db.blobIds()) await db.putBlob((await db.getBlob(id))!, db.REAL)
   // Left where the real store finds it when it opens. If that is interrupted, it finds it again the next time.
-  await db.putLocal('arriving', (await db.allRows()).map((r) => r.row), db.REAL)
+  const all = await db.allRows()
+  await db.putLocal('arriving', { rows: all.map((r) => r.row), hid: all.flatMap((r) => (r.hid ? [r.id] : [])) }, db.REAL)
   save('space', undefined)
   reload('#/now')
 }

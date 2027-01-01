@@ -64,6 +64,10 @@ test('what was said goes with the last thing made from it', async ({ page }) => 
   await sheet.getByRole('button', { name: 'Remove' }).first().click()
   await expect(sheet).toBeHidden()
   await expect(sorted(page)).toBeHidden()
+  await open(page, 'more/deleted')
+  await button(page, 'Delete all of it for good').click()
+  await button(page, 'Yes, all of it for good').click()
+  await expect(page.getByText('Nothing was deleted lately.')).toBeVisible()
   await page.waitForTimeout(300)
   const kept = await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('time-it'); r.onsuccess = () => ok(r.result) })

@@ -7,9 +7,10 @@ import type { Kind } from './types'
  * each field, so it does not matter in which order, or how often, devices exchange rows. Laps and answers are rows
  * of their own, so two devices can add them to the same stopwatch at once.
  *
- * Deleting wins over anything done elsewhere at the same time, and empties the row. What remains is the fact that it
- * is gone, so nothing deleted lingers in storage, in a file, or on its way to another device. Taking a deletion back
- * starts the row again with `life`, and a newer life replaces an older one whole.
+ * Deleting wins over anything done elsewhere at the same time. Each device keeps what it had of the row for a while, so
+ * that it can be brought back, but only the fact that it is deleted travels: not what was in it, neither to another
+ * device nor in a file. `wiped` also empties it everywhere at once. Bringing it back starts the row again with `life`,
+ * and a newer life replaces an older one whole.
  *
  * `made` is when the row was first written down, by the clock of the device. It is no field, so nothing that changes
  * fields can change it: not an edit, not a plugin, not another device. Should two devices disagree, the earlier counts.
@@ -23,6 +24,8 @@ export interface Row {
   t: Record<string, string>
   /** When it was deleted. */
   del?: string
+  /** It was deleted for good, or never was what someone wanted. Nobody keeps anything of it. */
+  wiped?: true
   /** When it was last brought back. */
   life?: string
   /** When it was first written down, in milliseconds. Missing in rows from before this was kept. */
@@ -76,15 +79,35 @@ export function madeOf(row: Row): { at: number; sure: boolean } | undefined {
 
 export const alive = (row: Row): boolean => !row.del
 
-export const gone = (row: Row, stamp: string): Row => ({ id: row.id, kind: row.kind, f: {}, t: {}, del: stamp, ...(row.life ? { life: row.life } : {}) })
+/** Deleted, but this device still knows what it was. */
+export const binned = (row: Row, stamp: string): Row => ({ ...row, del: stamp })
+/** Deleted for good. */
+export const gone = (row: Row, stamp: string): Row => bare({ ...row, del: stamp, wiped: true })
+/** Whether there is something left to bring back. */
+export const held = (row: Row): boolean => !!row.del && Object.keys(row.t).length > 0
+
+const bares = new WeakMap<Row, Row>()
+/** Of a deleted row, only what others may know. The same object for the same row, since its sum is remembered by that. */
+export function bare(row: Row): Row {
+  if (!row.del || (!held(row) && row.made === undefined)) return row
+  let b = bares.get(row)
+  if (!b) bares.set(row, (b = { id: row.id, kind: row.kind, f: {}, t: {}, del: row.del, ...(row.life ? { life: row.life } : {}), ...(row.wiped ? { wiped: true as const } : {}) }))
+  return b
+}
 
 /** The newest of each field. Returns `a` itself when `b` adds nothing, so callers can tell. */
 export function merge(a: Row | undefined, b: Row): Row {
-  // Written by a version, or a person, that left something in a deleted row.
-  if (b.del && (Object.keys(b.t).length || b.made !== undefined)) b = gone(b, b.del)
+  // What was deleted elsewhere is kept there, if anywhere.
+  b = bare(b)
   if (!a) return b
   if ((a.life ?? '') !== (b.life ?? '')) return (a.life ?? '') > (b.life ?? '') ? a : b
-  if (a.del || b.del) return (a.del ?? '') >= (b.del ?? '') ? a : b
+  if (b.del) {
+    const wiped = a.wiped || b.wiped
+    const next = (a.del ?? '') >= b.del && !a.wiped === !wiped ? a : { ...a, del: (a.del ?? '') > b.del ? a.del : b.del, ...(wiped ? { wiped } : {}) }
+    return wiped ? bare(next) : next
+  }
+  // Changed on a device that had not heard of it: it stays deleted, but comes back as it was last. What was emptied stays empty.
+  if (a.del && !held(a)) return a
   let out = a
   const own = () => (out === a ? (out = { ...a, f: { ...a.f }, t: { ...a.t } }) : out)
   for (const k in b.t) {

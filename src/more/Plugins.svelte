@@ -54,7 +54,7 @@
       {#if asks.notes && asks.people && p.words}<Switch name="With names" checked={!!p.people} onchange={(v) => store.put('plugin', p.id, { people: v })} />{/if}
       {#if asks.hears}<Switch name="Is told when you write something" checked={!!p.hears} onchange={(v) => store.put('plugin', p.id, { hears: v })} />{/if}
       <details><summary class="small">Code</summary><pre>{p.code}</pre></details>
-      <div class="row"><button type="button" class="button small" onclick={() => store.put('plugin', p.id, { on: !p.on })}>{p.on ? 'Turn off' : 'Turn on'}</button><button type="button" class="button small danger" onclick={() => { const undo = store.step(() => store.remove('plugin', p.id)); say(`${p.name} removed`, undo) }}>Remove</button></div>
+      <div class="row"><button type="button" class="button small" onclick={() => store.put('plugin', p.id, { on: !p.on })}>{p.on ? 'Turn off' : 'Turn on'}</button><button type="button" class="button small danger" onclick={() => { const undo = store.step(() => store.delete('plugin', p.id)); say(`${p.name} removed`, undo) }}>Remove</button></div>
     </section>
   {/if}
 {/each}

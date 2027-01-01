@@ -120,10 +120,10 @@ class Peers {
     held: async (id, by) => this.#on(id, by, true),
   }
   #on(id: string, device: string, has: boolean) {
-    const m = store.get('media', id)
+    const m = store.shared('media').find((x) => x.id === id)
     const on = m?.on ?? []
     if (!m || on.includes(device) === has) return
-    store.put('media', id, { on: has ? [...on, device] : on.filter((d) => d !== device) })
+    store.amend('media', id, { on: has ? [...on, device] : on.filter((d) => d !== device) })
   }
 
   /** Only what was made here, and only if a device that keeps everything has said that it has it, checked by hash. */
@@ -131,7 +131,7 @@ class Peers {
     store.sweepSoon()
     if (!this.light) return
     const here = new Set(await blobIds())
-    for (const m of store.all('media')) {
+    for (const m of store.shared('media')) {
       if (!here.has(m.id) || m.from !== store.me.id || !m.on?.some((d) => d !== store.me.id && this.device(d)?.keeps)) continue
       await dropBlob(m.id)
       this.#on(m.id, store.me.id, false)
@@ -144,7 +144,9 @@ class Peers {
     this.introduce()
     let device = ''
     const host: Host = Object.create(this.host, { setCursor: { value: (peer: string, epoch: string, rev: number) => ((device = peer), this.host.setCursor(peer, epoch, rev)) } }) as Host
+    const { rev } = store.changes(Number.MAX_SAFE_INTEGER)
     const done = await sync(pipe, host, secret, role, report)
+    store.sentUpTo(rev)
     const known = this.list.find((p) => p.device === device)
     if (known) await this.#edit(known.room, { last: Date.now(), name: done.peer })
     else await this.add(secret, role, { device, name: done.peer, last: Date.now() })
@@ -158,7 +160,7 @@ class Peers {
     const peer = typeof lock === 'string' ? undefined : lock
     const have = new Set(media ? await blobIds() : [])
     const list = []
-    for (const m of store.all('media')) {
+    for (const m of store.shared('media')) {
       if (!have.has(m.id) || (peer?.device && m.on?.includes(peer.device))) continue
       const b = await getBlob(m.id)
       if (b) list.push({ id: m.id, type: b.type, data: new Uint8Array(b.data) })
@@ -263,6 +265,7 @@ class Peers {
     if (!peer) return
     const got = await receive(box, this.host, mate(peer))
     if (got) {
+      if (got.mate.read?.epoch === store.me.epoch) store.sentUpTo(got.mate.read.rev)
       // It may have been connected in another way before. This one replaces it.
       if (!peer.device) await this.#keep(this.list.filter((x) => x.room === room || x.device !== got.mate.device))
       await this.#edit(room, { device: got.mate.device, name: got.mate.name, read: got.mate.read, v: got.mate.v, last: Date.now() })
@@ -276,7 +279,7 @@ class Peers {
     if (peer.device && other?.keeps !== false) {
       const here = new Set(await blobIds())
       const left = new Set(peer.left)
-      const ids = store.all('media').filter((m) => here.has(m.id) && !m.on?.includes(peer!.device!) && !left.has(m.id)).map((m) => m.id)
+      const ids = store.shared('media').filter((m) => here.has(m.id) && !m.on?.includes(peer!.device!) && !left.has(m.id)).map((m) => m.id)
       if (ids.length) {
         await sendMedia(box, this.host, mate(peer), ids)
         await this.#edit(room, { left: [...left, ...ids] })

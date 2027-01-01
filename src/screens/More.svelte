@@ -5,6 +5,7 @@
   import Assistants from '../more/Assistants.svelte'
   import Contexts from '../more/Contexts.svelte'
   import Data from '../more/Data.svelte'
+  import Deleted from '../more/Deleted.svelte'
   import Nomie from '../more/Nomie.svelte'
   import Nouns from '../more/Nouns.svelte'
   import Permissions from '../more/Permissions.svelte'
@@ -17,7 +18,7 @@
   import { ui } from '../ui/ui.svelte'
   import { route } from '../state/route.svelte'
   import Icon from '../ui/Icon.svelte'
-  const views: Record<string, Component> = { devices: Devices, alerts: Alerts, sorting: Sorting, nouns: Nouns, contexts: Contexts, todos: Todos, data: Data, nomie: Nomie, templates: Templates, plugins: Plugins, assistants: Assistants, permissions: Permissions, settings: Settings }
+  const views: Record<string, Component> = { devices: Devices, alerts: Alerts, sorting: Sorting, nouns: Nouns, contexts: Contexts, todos: Todos, data: Data, deleted: Deleted, nomie: Nomie, templates: Templates, plugins: Plugins, assistants: Assistants, permissions: Permissions, settings: Settings }
   const KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
   const extra = $derived(extras())
   const part = $derived(PARTS.find((p) => p.id === route.parts[1]))

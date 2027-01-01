@@ -85,7 +85,7 @@ export function shiftTab(id: string, by: 1 | -1) {
 }
 export function removeTab(b: Board) {
   if (store.boards.length < 2) return
-  say(`${b.name} removed. What was on it is still there.`, store.step(() => store.remove('board', b.id)))
+  say(`${b.name} removed. What was on it is still there.`, store.step(() => store.delete('board', b.id)))
 }
 
 export function addPack(pack: Pack) {
@@ -151,7 +151,7 @@ export function changeUnit(t: Tracker, unit: string | undefined) {
 export function removeTracker(t: Tracker) {
   const undo = store.step(() => {
     for (const b of store.boards) if (b.tiles.some((x) => x.tag === t.tag)) store.put('board', b.id, { tiles: b.tiles.filter((x) => x.tag !== t.tag) })
-    store.remove('tracker', t.tag)
+    store.delete('tracker', t.tag)
   })
   say(`${t.label} removed. What you logged stays.`, undo)
 }

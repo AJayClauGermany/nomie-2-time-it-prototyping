@@ -138,7 +138,7 @@
       <label class="small dim">Worth knowing<textarea rows="2" value={c.about ?? ''} placeholder="What helped last time" onchange={(e) => editContext(name, { about: e.currentTarget.value.trim() || undefined })}></textarea></label>
       <div class="row spread">
         <span class="small dim">Written as <code>+{name}</code>, <code>+{name}(5 days)</code>, <code>+{name}(@someone)</code></span>
-        {#if store.get('context', name)}<button type="button" class="button small danger" onclick={() => say('Card emptied. The days stay.', store.step(() => store.remove('context', name)))}><Icon name="trash" size={16} /> Empty</button>{/if}
+        {#if store.get('context', name)}<button type="button" class="button small danger" onclick={() => say('Card emptied. The days stay.', store.step(() => store.delete('context', name)))}><Icon name="trash" size={16} /> Empty</button>{/if}
       </div>
     </div>
   </details>

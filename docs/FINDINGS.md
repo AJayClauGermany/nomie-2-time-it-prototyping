@@ -288,6 +288,8 @@ Nomie has no stretches of time and hardly any forms, so people made their own. T
 
 **Nomie saves answers nobody gave.** In a survey, every slider, timer and list that was not touched is written as 1. So each survey adds one second of sleep and one “1” for the mood. The import leaves out the timers and lists, where a 1 cannot be meant. For scales nobody can know, so it shows how many there are and asks.
 
+**A tag without a value** is 1 in Nomie, and has no amount here. Where things are counted up, the import writes the 1 down.
+
 **Every value is counted twice**, as Nomie counts it and as Time It does, and each difference has to have a reason. The first half is Nomie's own reading of a note, compared with the original on 601 notes. Random notes with random choices are tested the same way. That found several mistakes which no example had shown.
 
 **Years of logs are few patterns.** Nobody can check 50,000 logs, but anybody can check one example of each way to write one. My made-up eight years have 14. Yours will have more, sorted by how often they occur. The report about them can stay free of anything personal.
@@ -397,6 +399,23 @@ A made-up year, 6,071 entries, in bytes over a direct connection, both ways:
 - Something that cannot be read by an older version is asked for three times at most, until the app is opened again. After an update the sum brings it
 - Adding up 48,700 entries takes 0.13 s once, on a fast computer, and 4 ms after that
 - **Files are as they were**: always everything, in the form every version reads
+
+### Deleting, on two devices
+
+What a person deletes is kept on each device that had it for 30 days. Only the fact travels, never what was in it. What another device changed in the meantime is not lost either: it is there when the entry is brought back.
+
+**More → Devices → Deleting here stays here** is for a phone that only collects:
+
+| Deleted on | The other one | Then |
+| --- | --- | --- |
+| The phone | has it | Keeps it. The phone no longer shows it, and can still delete it everywhere |
+| The phone | does not have it yet | Never hears that it existed |
+| The computer | has it | It is deleted on the phone too |
+
+- **The phone does not forget the entry, it only hides it.** So both still have the same, and comparing them goes on as before. Without that, the computer would send it again every time
+- **Nobody can know whether a letter was read a moment ago.** If the phone is wrong about that, the computer sends the entry, and the phone learns that it has to leave it there. Tested with deletions between 0 and 1.4 seconds after writing
+- **Undoing a tap is no deletion.** It goes everywhere, or a slip on the phone would stay on the computer
+- An older version of the app understands all of this, but keeps nothing to bring back
 
 ### Other networks, and the camera
 

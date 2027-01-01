@@ -471,6 +471,8 @@ export function migrate(s: Study, plan: Plan): Result {
 
   const trackers = definitions(s, plan, name)
   const timers = new Set(trackers.filter((t) => t.type === 'timer').map((t) => t.tag))
+  /** Things like cups, where a tag on its own meant one of them. One kilogram was never meant. */
+  const counted = new Set(trackers.filter((t) => t.type === 'value' && t.math === 'sum' && !t.unit).map((t) => t.tag))
   const combos = new Map(plan.cards.filter((c) => c.made).map((c) => [c.tag, c]))
   const picks = new Map([...backup.trackers.values()].filter((d) => d.type === 'picker').map((d) => [d.tag, picksOf(d).sort((a, b) => b.length - a.length)]))
   const newest = new Map<string, number>()
@@ -598,14 +600,16 @@ export function migrate(s: Study, plan: Plan): Result {
 
       // What is a number here after all, such as `1,5` and `3x8`, stays as it was written. So does a date.
       const now = readValue(raw)
-      const value = now.kind === 'number' ? now.n : now.kind === 'word' && v.kind === 'number' ? now.word : now.kind === 'length' && v.kind === 'word' ? now.ms / 1000 : plain(v, t, raw)
+      // Nomie counts a tag without a value as 1, and here it has no amount. Where things are counted up, the 1 is written down.
+      const one = raw === undefined && !choices && counted.has(tag)
+      const value = one ? 1 : now.kind === 'number' ? now.n : now.kind === 'word' && v.kind === 'number' ? now.word : now.kind === 'length' && v.kind === 'word' ? now.ms / 1000 : plain(v, t, raw)
       x.here.n++
       const counts = typeof value === 'number' && !choices
       x.here.sum += counts ? value : 1
       if (choices && t.value !== 1) because(x, 'read', 0, log.text.slice(t.from, end))
       if (!choices && value !== undefined && value !== t.value) because(x, 'read', 0, log.text.slice(t.from, end))
       // Left as it is wherever Time It reads the same from it.
-      const same = own?.name === tag && (now.kind === 'none' || now.kind === 'word' ? value === undefined || value === (now.kind === 'word' ? now.word : undefined) : now.kind === 'number' && now.n === value)
+      const same = own?.name === tag && !(one && value === 1) && (now.kind === 'none' || now.kind === 'word' ? value === undefined || value === (now.kind === 'word' ? now.word : undefined) : now.kind === 'number' && now.n === value)
       if (!same) replace(t.from, end, token(tag, value))
     })
     out += log.text.slice(at)

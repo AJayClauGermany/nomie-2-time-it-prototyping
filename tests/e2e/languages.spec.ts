@@ -40,7 +40,7 @@ async function begin(page: Page, lang: string) {
   return say
 }
 
-const PATHS = ['now', 'days', 'insights', 'theme', 'look', 'look/mood', 'look/sleep', 'search', 'back', 'places', 'goals', 'dashboards', 'streaks', 'more', 'more/devices', 'more/data', 'more/templates', 'more/plugins', 'more/assistants', 'more/settings', 'more/nouns', 'more/contexts', 'more/todos', 'more/permissions', 'more/alerts', 'more/nomie', 'more/sorting', 'zen/workout']
+const PATHS = ['now', 'days', 'insights', 'theme', 'look', 'look/mood', 'look/sleep', 'search', 'back', 'places', 'goals', 'dashboards', 'streaks', 'more', 'more/devices', 'more/data', 'more/deleted', 'more/templates', 'more/plugins', 'more/assistants', 'more/settings', 'more/nouns', 'more/contexts', 'more/todos', 'more/permissions', 'more/alerts', 'more/nomie', 'more/sorting', 'zen/workout']
 
 for (const lang of LANGS) {
   test(`every screen in ${lang}`, async ({ page }) => {

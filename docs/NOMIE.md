@@ -296,12 +296,19 @@ In these the prototype disagrees with Nomie on purpose, so “a superset” and 
 
 Plugins still have events, search, storage and a place in the menu. Reading notes, names in them, and hearing of new ones each have a switch.
 
+### Also decided
+
+| Question | Answer |
+| --- | --- |
+| `#mood` without a value | No amount. Nomie counts 1. The import writes that 1 down where things are counted up (`#cookies` becomes `#cookies(1)`), so the totals stay. Not for scales, averages and anything with a unit, since nobody meant 1 kg |
+| Deleting | Can be taken back for 30 days, under **More → Deleted**. After that, or with “Delete for good”, nothing of it is left |
+| Deleting on a phone that only collects | Stays on the phone, if it is switched on there. What the computer has, it keeps. What it does not have yet, it never hears of. What the computer deletes goes on the phone as well. [More](FINDINGS.md#deleting-on-two-devices) |
+
 ### Still open
 
-| Question | The prototype | Nomie | Suggestion |
-| --- | --- | --- | --- |
-| `#mood` without a value | No amount | 1 | Keep this one. The import shows where totals differ |
-| Deleting | Always wins, also over a later change elsewhere | – | Decide before there is real data |
+| Question | The prototype | To decide |
+| --- | --- | --- |
+| Does a phone that only collects need what was written elsewhere? | It gets everything | If not, it would hold less when it is lost, but could not show it either |
 
 ### Open questions from the Lab
 

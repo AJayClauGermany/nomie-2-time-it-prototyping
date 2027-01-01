@@ -51,7 +51,7 @@
   <p class="small dim">It compares the weeks before with the days since. Change one thing at a time, or you will not know which one it was.</p>
   <div class="row spread">
     {#if id}
-      <span class="row"><button type="button" class="button small danger" onclick={() => { const undo = store.step(() => store.remove('nudge', id!)); say('Removed', undo); ui.close() }}>Remove</button>
+      <span class="row"><button type="button" class="button small danger" onclick={() => { const undo = store.step(() => store.delete('nudge', id!)); say('Removed', undo); ui.close() }}>Remove</button>
       <button type="button" class="button small" onclick={() => (store.put('nudge', id!, { off: !store.get('nudge', id!)?.off }), ui.close())}>{store.get('nudge', id)?.off ? 'Go on' : 'Pause'}</button></span>
     {:else}<span></span>{/if}
     <button class="button main" disabled={!text.trim()}>Save</button>

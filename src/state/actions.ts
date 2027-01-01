@@ -185,11 +185,11 @@ export const rowOf = (key: string) => ({ kind: key.slice(0, key.indexOf(':')) as
 export function forget(kind: 'note' | 'span', id: string) {
   const from = store.get(kind, id)?.said
   const undo = store.step(() => {
-    if (kind === 'span') for (const n of store.ix.bySpan.get(id) ?? []) store.remove('note', n.id)
-    store.remove(kind, id)
+    if (kind === 'span') for (const n of store.ix.bySpan.get(id) ?? []) store.delete('note', n.id)
+    store.delete(kind, id)
     // What was said goes with the last thing that was made from it, so nothing deleted stays behind unseen.
     const said = from && store.get('said', from)
-    if (said && !said.made?.some((k) => store.get(rowOf(k).kind, rowOf(k).id))) store.remove('said', said.id)
+    if (said && !said.made?.some((k) => store.get(rowOf(k).kind, rowOf(k).id))) store.delete('said', said.id)
   })
-  say('Deleted', undo)
+  say(store.keptElsewhere(kind, id) ? 'Deleted here. Your other devices keep it.' : 'Deleted', undo)
 }

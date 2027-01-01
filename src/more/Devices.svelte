@@ -172,6 +172,8 @@
   <h2>This device</h2>
   <label class="small dim">Name<input bind:value={name} maxlength="40" onchange={() => name.trim() && (store.rename(name.trim()), list.length && peers.introduce())} /></label>
   <label class="row spread"><span>Capture only<br /><span class="small dim">Recordings and pictures move to your other devices. They are deleted here once another one has confirmed them; a small preview stays</span></span><input type="checkbox" switch checked={peers.light} onchange={(e) => peers.setLight(e.currentTarget.checked)} /></label>
+  <label class="row spread"><span>Deleting here stays here<br /><span class="small dim">For a phone that only collects. What another device already has stays there, and what none has yet is never sent. What they delete goes here as well</span></span><input type="checkbox" switch checked={store.collects} onchange={(e) => store.setCollects(e.currentTarget.checked)} /></label>
+  {#if store.deleted.length}<a class="small" href="#/more/deleted">What was deleted</a>{/if}
 </section>
 
 <style>

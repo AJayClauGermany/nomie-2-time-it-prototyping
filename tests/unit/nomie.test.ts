@@ -257,3 +257,10 @@ it('accounts for every value, whatever was written and whatever is chosen', asyn
     { numRuns: 400 },
   )
 })
+
+it('writes down the 1 that Nomie counted for a tag alone, where things are counted up', () => {
+  const t = (tag: string, type: string, more = {}) => ({ [tag]: { tag, type, ...more } })
+  const got = bring(backup([{ at: day(0, '09:00'), note: '#cookies #water #mood #coffee and #cookies(3)' }], { ...t('cookies', 'value'), ...t('water', 'value', { uom: 'ml' }), ...t('mood', 'range'), ...t('coffee', 'tick') }))
+  expect(got.text).toEqual(['#cookies(1) #water #mood #coffee and #cookies(3)'])
+  expect(got.checked.filter((d) => !d.ok)).toEqual([])
+})

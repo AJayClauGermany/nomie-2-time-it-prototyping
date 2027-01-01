@@ -80,7 +80,7 @@
   <OnTabs tag="@{name}" />
   <div class="row spread">
     <span class="small dim">Written as <code>@{name}</code></span>
-    {#if has}<button type="button" class="button small danger" onclick={() => { say('Card emptied. What you wrote stays.', store.step(() => store.remove('noun', name))); ui.close() }}><Icon name="trash" size={16} /> Empty the card</button>{/if}
+    {#if has}<button type="button" class="button small danger" onclick={() => { say('Card emptied. What you wrote stays.', store.step(() => store.delete('noun', name))); ui.close() }}><Icon name="trash" size={16} /> Empty the card</button>{/if}
   </div>
 </div>
 

@@ -6,7 +6,7 @@ import { DAY } from '../core/time'
 import { newId } from '../core/id'
 import { labelOf, takesAfter } from '../core/tree'
 import { RESTED, SLEEP } from '../core/library'
-import { alive, gone, Hlc, latest, madeOf, merge, stampMs, write, type Row } from '../core/rows'
+import { alive, bare, binned, gone, held, Hlc, latest, madeOf, merge, stampMs, write, type Row } from '../core/rows'
 import type { Board, Kind, Prompt, Rows, Setting, Tracker } from '../core/types'
 import * as db from '../platform/db'
 import { load, save } from '../platform/local'
@@ -20,6 +20,21 @@ export interface Me {
   /** Changes when the storage was emptied. */
   epoch: string
 }
+
+/** For how many days something deleted can be brought back. */
+export const BIN = 30
+/** Something deleted, with what this device still knows of it. */
+export interface Deleted {
+  kind: Kind
+  id: string
+  at: number
+  value: Rows[Kind]
+  /** Only here: other devices still have it, or never had it. */
+  hid?: 'kept' | 'own'
+}
+const tooOld = (stamp: string) => stampMs(stamp) < Date.now() - BIN * DAY
+/** Neither deleted nor put away here. */
+const shown = (s: db.Stored | undefined): s is db.Stored & { hid?: undefined } => !!s && !s.hid && alive(s.row)
 
 /** Older than anything a person does, so a new device's starting set never overwrites what they changed elsewhere. */
 const SEED = '000000000.0000.seed'
@@ -68,6 +83,10 @@ class Store {
   #before: Map<string, Row | undefined> | undefined
   #saving: Promise<void> = Promise.resolve()
   #unsaved = new Map<string, db.Stored>()
+  /** This device only collects: what is deleted here stays on the others. */
+  collects = $state(load('collects', false))
+  /** How far any other device has read the changes of this one. */
+  #sent = 0
 
   async open() {
     try {
@@ -78,6 +97,8 @@ class Store {
       }
       this.me = me
       this.#hlc = new Hlc(me.id)
+      const sent = load<{ epoch: string; rev: number } | null>('sent', null)
+      if (sent?.epoch === me.epoch) this.#sent = sent.rev
       for (const r of await db.allRows()) {
         this.#set(r)
         this.#rev = Math.max(this.#rev, r.rev)
@@ -86,15 +107,18 @@ class Store {
       if (!this.#rows.has('tracker:sleep')) this.#seed()
       if (this.#channel) this.#channel.onmessage = (e: MessageEvent<db.Stored[]>) => this.#hear(e.data)
       if (!trying) {
-        const rows = await db.getLocal<Row[]>('arriving')
-        if (rows) {
+        const arriving = await db.getLocal<Row[] | { rows: Row[]; hid: string[] }>('arriving')
+        if (arriving) {
+          const { rows, hid } = Array.isArray(arriving) ? { rows: arriving, hid: [] } : arriving
           await this.take(rows, 'trial')
+          this.#hide(hid)
           await db.putLocal('arriving', undefined)
           void db.erase(db.TRIAL).catch(() => {})
         }
       }
       this.#tell()
       this.ready = true
+      this.#empty()
       void this.sweep()
       this.#tidySoon()
     } catch (e) {
@@ -116,7 +140,7 @@ class Store {
     let rows = this.#byKind.get(row.kind)
     if (!rows) this.#byKind.set(row.kind, (rows = new Map()))
     const old = rows.get(s.id)
-    if (alive(row)) rows.set(s.id, row)
+    if (shown(s)) rows.set(s.id, row)
     else rows.delete(s.id)
     this.#touched.add(row.kind)
     if (this.ready && (row.kind === 'note' || row.kind === 'span') && [old, row].some((r) => r && alive(r) && this.#isOld(r))) this.#oldChanged = true
@@ -158,38 +182,124 @@ class Store {
   get<K extends Kind>(kind: K, id: string): Rows[K] | undefined {
     void this.#changed[kind]
     const s = this.#rows.get(`${kind}:${id}`)
-    return s && alive(s.row) ? this.#value<K>(s.row) : undefined
+    return shown(s) ? this.#value<K>(s.row) : undefined
   }
 
   put<K extends Kind>(kind: K, id: string, fields: Partial<Omit<Rows[K], 'id'>>): string {
     const key = `${kind}:${id}`
-    const old = this.#rows.get(key)?.row
+    const was = this.#rows.get(key)
+    // What was put away here begins anew, like what was deleted.
+    const old = was?.hid && alive(was.row) ? gone(was.row, was.hid) : was?.row
     if (this.#before && !this.#before.has(key)) this.#before.set(key, old)
     this.#keep([// Components hand in reactive objects, which can be neither stored nor sent.
       write(old, kind, key, $state.snapshot(fields) as Record<string, unknown>, this.#hlc.stamp(), Date.now())])
     return id
   }
-  /** Many at once, as one change and one transaction. Returns how to take it back. */
+  /** Changes something about a row that is no change for a person, so one that was put away here stays away. */
+  amend<K extends Kind>(kind: K, id: string, fields: Partial<Omit<Rows[K], 'id'>>) {
+    const s = this.#rows.get(`${kind}:${id}`)
+    if (s && alive(s.row)) this.#keep([write(s.row, kind, s.id, fields as Record<string, unknown>, this.#hlc.stamp())], { hidden: true })
+  }
+  /** What other devices have or will get, also if it was put away here. */
+  shared<K extends Kind>(kind: K): Rows[K][] {
+    void this.#changed[kind]
+    return [...this.#rows.values()].filter((s) => s.row.kind === kind && alive(s.row) && !s.own).map((s) => this.#value<K>(s.row))
+  }
+  /** Many at once, for good, as one change and one transaction. Returns how to take it back. */
   drop(list: { kind: Kind; id: string }[]): () => void {
     const before = new Map<string, Row | undefined>()
     for (const { kind, id } of list) {
-      const old = this.#rows.get(`${kind}:${id}`)?.row
-      if (old && alive(old)) before.set(old.id, old)
+      const old = this.#rows.get(`${kind}:${id}`)
+      if (shown(old)) before.set(old.id, old.row)
     }
     this.#keep([...before.values()].map((row) => gone(row!, this.#hlc.stamp())))
     return this.#undo(before)
   }
+  /** What a person deletes. It can be brought back for a while, and on a device that only collects, others keep it. */
+  delete(kind: Kind, id: string) {
+    this.#out(kind, id, (row) => (this.collects ? this.#hide([row.id]) : this.#keep([binned(row, this.#hlc.stamp())])))
+  }
+  /** What the app itself no longer needs, such as an entry that was sorted again. Everywhere, and for good. */
   remove(kind: Kind, id: string) {
+    this.#out(kind, id, (row) => this.#keep([gone(row, this.#hlc.stamp())]))
+  }
+  #out(kind: Kind, id: string, how: (row: Row) => unknown) {
     const key = `${kind}:${id}`
-    const old = this.#rows.get(key)?.row
-    if (!old) return
-    if (!alive(old)) return
+    const s = this.#rows.get(key)
+    if (!shown(s)) return
+    const old = s.row
     if (this.#before && !this.#before.has(key)) this.#before.set(key, old)
-    this.#keep([gone(old, this.#hlc.stamp())])
+    how(old)
     // Its pictures and recordings go with it. The files follow a little later, when it can no longer be undone.
     const media = kind === 'note' || kind === 'said' ? ((old.f.media as string[] | undefined) ?? []) : []
     if (media.length) this.sweepSoon()
-    for (const m of media) if (![...this.all('note'), ...this.all('said')].some((n) => n.media?.includes(m))) this.remove('media', m)
+    for (const m of media) if (![...this.all('note'), ...this.all('said')].some((n) => n.media?.includes(m))) this.#out('media', m, how)
+  }
+  /** Puts rows away on this device. They stay as they are, so syncing goes on as if nothing had happened. */
+  #hide(ids: string[]) {
+    const hid = this.#hlc.stamp()
+    const stored = ids.flatMap((id): db.Stored[] => {
+      const s = this.#rows.get(id)
+      return shown(s) ? [{ ...s, rev: ++this.#rev, hid, ...((s.first ?? s.rev) > this.#sent ? { own: true } : {}) }] : []
+    })
+    for (const s of stored) this.#set(s)
+    return this.#write(stored)
+  }
+  /** Another device has everything up to here. */
+  sentUpTo(rev: number) {
+    if (rev > this.#sent) save('sent', { epoch: this.me.epoch, rev: (this.#sent = rev) })
+  }
+  setCollects(on: boolean) {
+    save('collects', (this.collects = on))
+  }
+  /** Whether it is only put away here, and others still have it. */
+  keptElsewhere = (kind: Kind, id: string) => {
+    const s = this.#rows.get(`${kind}:${id}`)
+    return !!s?.hid && !s.own
+  }
+
+  /** What was deleted and can still be brought back, the latest first. */
+  deleted = $derived.by((): Deleted[] => {
+    void this.#version
+    const out: Deleted[] = []
+    for (const { id, row, hid, own } of this.#rows.values()) {
+      const at = row.del ?? hid
+      if (!at || !(hid ? Object.keys(row.t).length : held(row)) || tooOld(at)) continue
+      out.push({ kind: row.kind, id: id.slice(row.kind.length + 1), at: stampMs(at), value: this.#value(row), ...(hid ? { hid: own ? 'own' : 'kept' } : {}) })
+    }
+    return out.sort((a, b) => b.at - a.at)
+  })
+  /** As it was last, on every device. Returns how to take that back. */
+  restore(list: { kind: Kind; id: string }[]): () => void {
+    const was: db.Stored[] = []
+    const rows: Row[] = []
+    for (const { kind, id } of list) {
+      const s = this.#rows.get(`${kind}:${id}`)
+      if (!s || shown(s)) continue
+      if (!s.hid && !held(s.row)) continue
+      was.push(s)
+      // What was only put away here never was deleted for the others.
+      rows.push(s.hid ? s.row : write(s.row, kind, s.id, s.row.f, this.#hlc.stamp(), s.row.made))
+    }
+    this.#keep(rows)
+    return () => {
+      this.#hide(was.flatMap((s) => (s.hid ? [s.id] : [])))
+      this.#keep(was.flatMap((s) => { const now = this.#rows.get(s.id); return !s.hid && shown(now) ? [binned(now.row, this.#hlc.stamp())] : [] }))
+    }
+  }
+  /** For good, on every device. What no other device ever had is not mentioned to any. */
+  wipe(list: { kind: Kind; id: string }[]) {
+    const some = list.flatMap(({ kind, id }) => this.#rows.get(`${kind}:${id}`) ?? []).filter((s) => !shown(s))
+    this.#keep(some.filter((s) => s.own).map((s) => gone(s.row, this.#hlc.stamp())), { hidden: true })
+    this.#keep(some.filter((s) => !s.own).map((s) => gone(s.row, this.#hlc.stamp())))
+    this.sweepSoon()
+  }
+  /** Lets go of what was deleted too long ago. Each device does so by itself, so there is nothing to tell the others. */
+  #empty() {
+    const old = [...this.#rows.values()].filter((s) => (s.own && s.hid ? Object.keys(s.row.t).length && tooOld(s.hid) : held(s.row) && tooOld(s.row.del!)))
+    const stored = old.map((s): db.Stored => ({ ...s, row: bare(s.row.del ? s.row : { ...s.row, del: s.hid! }) }))
+    for (const s of stored) this.#set(s)
+    return this.#write(stored)
   }
 
   /** Runs changes as one step. Returns how to take them back, which also works after syncing. */
@@ -221,16 +331,23 @@ class Store {
     }
   }
 
-  #keep(rows: Row[], from?: string, incoming?: Row[]) {
+  #keep(rows: Row[], { from, incoming, hidden = false }: { from?: string; incoming?: Row[]; /** What was put away here stays away. */ hidden?: boolean } = {}) {
     const stored = rows.map((row, i) => {
+      const old = this.#rows.get(row.id)
+      const other = from !== undefined && from !== 'file' && from !== 'trial'
       // What came from a device in exactly this form need not go back to it.
       const same = from !== undefined && incoming && JSON.stringify(row) === JSON.stringify(incoming[i])
-      const s: db.Stored = { id: row.id, row, rev: ++this.#rev, ...(same ? { from } : {}) }
+      const s: db.Stored = { id: row.id, row, rev: ++this.#rev, ...(same ? { from } : {}), first: other ? 0 : (old?.first ?? old?.rev ?? this.#rev) }
+      // Deleted by another device as well, it is no longer only put away.
+      if (hidden && old?.hid && (alive(row) || (old.own && !other))) Object.assign(s, { hid: old.hid }, old.own && !other ? { own: true } : {})
       this.#set(s)
       return s
     })
+    return this.#write(stored, from !== undefined)
+  }
+  #write(stored: db.Stored[], soon = false) {
     if (!stored.length) return Promise.resolve()
-    if (from) this.#tellSoon()
+    if (soon) this.#tellSoon()
     else this.#tell()
     this.#channel?.postMessage(stored)
     return this.#save(stored)
@@ -271,7 +388,7 @@ class Store {
       const row = merge(old?.row, s.row)
       this.#hlc.see(latest(s.row))
       this.#rev = Math.max(this.#rev, s.rev)
-      if (row !== old?.row) this.#set({ ...s, row })
+      if (row !== old?.row || (s.rev > old.rev && (s.hid !== old.hid || s.own !== old.own))) this.#set({ ...s, row })
     }
     this.#tellSoon()
   }
@@ -284,43 +401,46 @@ class Store {
       this.#hlc.see(latest(r))
       const old = this.#rows.get(r.id)?.row
       const row = merge(old, r)
-      if (row !== old) {
+      // Another device has it after all. So it can be told what becomes of it.
+      if (row !== old || (from !== 'file' && from !== 'trial' && this.#rows.get(r.id)?.own)) {
         changed.push(row)
         incoming.push(r)
       }
     }
-    await this.#keep(changed, from, incoming)
+    await this.#keep(changed, { from, incoming, hidden: true })
     return changed.length
   }
   changes(rev: number, except = '') {
-    const rows = [...this.#rows.values()].filter((s) => s.rev > rev && (!except || s.from !== except)).sort((a, b) => a.rev - b.rev)
+    const rows = [...this.#rows.values()].filter((s) => s.rev > rev && !s.own && (!except || s.from !== except)).sort((a, b) => a.rev - b.rev)
     // The starting set is on every device already.
-    return { rows: rows.map((s) => s.row).filter((r) => latest(r) !== SEED), rev: this.#rev }
+    return { rows: rows.map((s) => bare(s.row)).filter((r) => latest(r) !== SEED), rev: this.#rev }
   }
   raw = (id: string) => this.#rows.get(id)
-  /** Also what every device begins with. */
-  everything = (): Row[] => Array.from(this.#rows.values(), (s) => s.row)
+  /** Also what every device begins with. Without what was deleted. */
+  everything = (): Row[] => [...this.#rows.values()].filter(shown).map((s) => s.row)
   /**
    * When something was really written down, whatever time it says it was, and when it was last changed. By the clock of
    * the device, which the time machine in the Lab does not move.
    */
   trace(kind: 'note' | 'span', id: string): { made: number; sure: boolean; changed: number } | undefined {
     void this.#changed[kind]
-    const row = this.#rows.get(`${kind}:${id}`)?.row
-    const own = row && alive(row) ? madeOf(row) : undefined
-    if (!row || !own) return
+    const s = this.#rows.get(`${kind}:${id}`)
+    const own = shown(s) ? madeOf(s.row) : undefined
+    if (!s || !own) return
+    const { row } = s
     // What was said is older than what was sorted out of it, which may have been done again since.
     const said = typeof row.f.said === 'string' ? this.#rows.get(`said:${row.f.said}`)?.row : undefined
     const before = said && alive(said) ? madeOf(said) : undefined
     const first = before && before.at < own.at ? before : own
     return { made: first.at, sure: first.sure, changed: stampMs(latest(row)) }
   }
-  /** Removes files whose entry was deleted, and leftovers that never became part of one. */
+  /** Removes files whose entry is gone for good, and leftovers that never became part of one. */
   async sweep() {
     for (const id of await db.blobIds()) {
       const s = this.#rows.get(`media:${id}`)
       // A file can arrive from another device before the entry it belongs to, so it is given time.
-      if (s ? !alive(s.row) : ((await db.getBlob(id))?.at ?? 0) < Date.now() - 14 * 86_400_000) await db.dropBlob(id)
+      const over = s && (s.hid && alive(s.row) ? tooOld(s.hid) && (s.row.f.on as string[] | undefined)?.some((d) => d !== this.me.id) : !alive(s.row) && !held(s.row))
+      if (s ? over : ((await db.getBlob(id))?.at ?? 0) < Date.now() - 14 * 86_400_000) await db.dropBlob(id)
     }
   }
   #sweeping: ReturnType<typeof setTimeout> | undefined

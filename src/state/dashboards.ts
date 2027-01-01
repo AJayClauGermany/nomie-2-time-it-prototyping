@@ -26,7 +26,7 @@ export function suggested(): Widget[] {
   ]
 }
 export function removeDashboard(d: Dashboard) {
-  const undo = store.step(() => store.remove('dashboard', d.id))
+  const undo = store.step(() => store.delete('dashboard', d.id))
   say(`${d.name} removed`, undo)
 }
 export function shiftWidget(d: Dashboard, id: string, by: 1 | -1) {

@@ -48,7 +48,7 @@
       <button type="button" class="button small main" onclick={() => ui.show({ kind: 'offer', template: t })}>Use it</button>
       <button type="button" class="button small" onclick={() => sendLink(t)}>As a link</button>
       <button type="button" class="button small" onclick={() => sendFile(t)}>As a file</button>
-      <button type="button" class="button small danger" onclick={() => say(`${t.name} removed`, store.step(() => store.remove('template', t.id)))}>Remove</button>
+      <button type="button" class="button small danger" onclick={() => say(`${t.name} removed`, store.step(() => store.delete('template', t.id)))}>Remove</button>
     </div>
   </section>
 {/each}
