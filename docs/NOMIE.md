@@ -323,7 +323,7 @@ The prototype has several working answers to each of these, and nobody has chose
 
 ## Before calling it a superset
 
-- [ ] Every row above that says **Partly**, **Missing** or **Opt-in** is built, or someone decided against it and it says so here
+- [x] Every row above that says **Partly**, **Missing** or **Opt-in** is built, or someone decided against it and it says so here
 - [ ] A backup that uses every feature of Nomie comes in, and whatever does not fit is named
 - [ ] Someone can use it for a week as they used Nomie, without ever starting a timer
 - [ ] The same backup gives the same totals in both, or a reason for each difference. The [import](FINDINGS.md#coming-from-nomie) already checks this
