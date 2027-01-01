@@ -2,7 +2,7 @@
 
 Where this prototype does what Nomie does, where it goes further, where it does something else, and what is still missing. It is written for whoever builds the next version, on whatever system, so it describes behaviour and data rather than screens in Svelte.
 
-**The rule for the next version:** someone who comes from Nomie finds everything Nomie could do. Spans, contexts and the rest are added on top, and nobody has to use them to get what they had.
+**The rule for the next version:** someone who comes from Nomie finds everything Nomie could do, except [two things left out on purpose](#decided). Spans, contexts and the rest are added on top, and nobody has to use them to get what they had.
 
 **Where it stands:** not there yet. Logging, units, contexts, search by day, import and sync are as good as Nomie's or better. Goals, dashboards, the ways of looking back, and about a dozen options and settings are missing. [What to build](#what-to-build-to-be-a-superset) lists them in order.
 
@@ -47,7 +47,7 @@ Three kinds of things carry everything (`src/core/types.ts`):
 - **Same**: nobody would miss anything
 - **Partly**: some of it is there
 - **Missing**: to be built
-- **Different**: left out or replaced on purpose
+- **Different**: replaced on purpose, and [decided](#decided) to stay that way
 - **Opt-in**: left out of the prototype on purpose, and [decided](#decided) to come back as something one switches on
 
 ### Logging
@@ -232,7 +232,7 @@ Together with spans, this is what answers “what was going on at the time?”: 
 
 - Templates and single trackers to share, any CSV in, CSV of a range out, a reminder to back up
 - Map, moving averages, trends, running totals, todos in one list, own prompts, streaks and awards (opt-in), command palette
-- More for plugins, as far as the [decision below](#decisions-to-make) allows
+- More for plugins, without the internet, as [decided](#decided)
 
 ## Decisions to make
 
@@ -254,16 +254,21 @@ How that could work is a suggestion, and not decided:
 - They only look at notes and spans that are there anyway. So switching one on covers the past too, and switching it off loses nothing
 - They start switched off, except for someone whose Nomie backup uses them
 
+**CouchDB sync and plugins with internet access stay out.** These are the two places where it is not a superset of Nomie, and people who come from there have to be told.
+
+| | Instead | What someone from Nomie loses |
+| --- | --- | --- |
+| CouchDB | Sync between devices, as a file or through an own relay. Old data comes in through a backup | Their own server no longer works for this |
+| Plugins with internet access | Plugins that are shut in, and see only the values of tags they were given | Nomie's plugins do not run |
+
+Plugins could still get events, search and storage, each to be allowed. That is a suggestion, and not decided.
+
 ### Still open
 
 | Question | The prototype | Nomie | Suggestion |
 | --- | --- | --- | --- |
-| Plugins | No internet, and only the values of tags they were given | Any web page, with what it asks for | Keep them shut in. Add events, search and storage, each to be allowed. Nomie's plugins will not run, and that has to be said |
-| CouchDB | Gone | The only way to sync | Leave it out, but bring its data in through a backup |
 | `#mood` without a value | No amount | 1 | Keep this one. The import shows where totals differ |
 | Deleting | Always wins, also over a later change elsewhere | – | Decide before there is real data |
-
-Plugins and CouchDB are the two where the suggestion stays short of a true superset.
 
 ### Open questions from the Lab
 
