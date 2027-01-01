@@ -69,8 +69,8 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | Where it was logged, map picker, favourite places | **Further** | Any place with a card can be chosen. The map works without the internet and shows no streets until someone allows OpenStreetMap |
 | Todos with `[ ]` anywhere | **Same** | All of them under More → To do |
 | Pin a log to the top of its day | **Same** | |
-| Positivity score, by rule or by hand | **Missing** | |
-| Mind, Body and Spirit per tracker | **Missing** | |
+| Positivity score, by rule or by hand | **Same** | Worked out from the trackers, so changing your mind changes the past too. Only a score given by hand is kept |
+| Mind, Body and Spirit per tracker | **Same** | One can be for several |
 | Writing prompts, own ones, by time of day | **Partly** | One fixed question a day, under Theme |
 
 ### Trackers, tabs, people and contexts
@@ -94,13 +94,13 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | Nomie | Here | What is different |
 | --- | --- | --- |
 | Timeline by day, edit and delete | **Further** | As a list, a calendar or ribbons of two weeks, with times that can be dragged |
-| Search, with recent searches | **Partly** | Finds words in notes and shows the last 40. No filters, nothing saved |
-| On This Day | **Missing** | |
-| Charts by day, week, month, 3 or 6 months, year | **Partly** | Charts, but not these ranges to choose from |
+| Search, with recent searches | **Further** | By `#`, `@`, `+`, dates, phrases and what must not be in it. Finds stretches of time as well |
+| On This Day | **Further** | Also a month and half a year ago |
+| Charts by day, week, month, 3 or 6 months, year | **Further** | For trackers, stopwatches, people, contexts and how good it was |
 | Time of day, and what goes with what | **Further** | Sentences that say how sure they are, with a delay of days if there is one |
-| Moving averages, running totals, trends, log scale | **Missing** | |
-| Map of where something was logged | **Missing** | |
-| Calendar of one tracker | **Missing** | The calendar shows a day |
+| Moving averages, running totals, trends, log scale | **Same** | |
+| Map of where something was logged | **Same** | Offline, with streets once allowed |
+| Calendar of one tracker | **Further** | Darker for more |
 | Several dashboards, 12 widgets, time ranges | **Opt-in** | Insights chooses what to say. Nobody can arrange their own |
 | Goals: at least, at most or exactly so much a day | **Opt-in** | A theme for a season instead |
 | Streaks and awards | **Opt-in** | Never counts days in a row, or days missed |
@@ -232,14 +232,14 @@ First, because whoever moves over early cannot easily catch up: a later backup a
 
 ### 3. Looking back
 
-- [ ] **3.1** On This Day
-- [ ] **3.2** Search with filters for tags, people, contexts and dates, past the last 40, and with recent searches
-- [ ] **3.3** A calendar for each tracker
-- [ ] **3.4** Charts by day, week, month, 3 or 6 months and year
-- [ ] **3.5** Moving averages, running totals, trends and a log scale
-- [ ] **3.6** A map of where something was logged
-- [ ] **3.7** Positivity. Worked out from rules on the tracker, and only a score given by hand is stored
-- [ ] **3.8** Mind, Body and Spirit. Also worked out from the tracker
+- [x] **3.1** On This Day
+- [x] **3.2** Search with filters for tags, people, contexts and dates, past the last 40, and with recent searches
+- [x] **3.3** A calendar for each tracker
+- [x] **3.4** Charts by day, week, month, 3 or 6 months and year
+- [x] **3.5** Moving averages, running totals, trends and a log scale
+- [x] **3.6** A map of where something was logged
+- [x] **3.7** Positivity. Worked out from rules on the tracker, and only a score given by hand is stored
+- [x] **3.8** Mind, Body and Spirit. Also worked out from the tracker
 
 ### 4. Opt-in
 

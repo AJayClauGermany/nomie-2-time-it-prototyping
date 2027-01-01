@@ -92,6 +92,7 @@
       {#each COLOURS as c (c)}<button type="button" role="radio" aria-checked={t.colour === c} aria-label={c} style:--x="var(--{c})" onclick={() => edit({ colour: c })}></button>{/each}
     </div>
     <Spark tag={t.tag} />
+    {#if store.ix.of(t.tag).length || t.formula}<a class="button small quiet start" href="#/look/{encodeURIComponent(t.tag)}"><Icon name="insights" size={16} /> Look back on it</a>{/if}
 
     {#if !t.formula && !['timer', 'form', 'tick'].includes(t.type)}
       <section>
@@ -223,6 +224,9 @@
 {/if}
 
 <style>
+  .start {
+    justify-self: start;
+  }
   .colours {
     justify-content: space-between;
   }

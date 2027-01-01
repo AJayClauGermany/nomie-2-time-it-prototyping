@@ -47,8 +47,9 @@ export function outline(rings: number[][]): string {
     let [x, y] = [0, 0]
     let d = ''
     for (let i = 0; i < r.length; i += 2) {
-      x += r[i]
       y += r[i + 1]
+      // Russia goes on past the edge, and is drawn in one piece. At the South Pole, the edge itself is the coast.
+      x += Math.abs(r[i]) > 1800 && i && y > -800 ? r[i] - Math.sign(r[i]) * 3600 : r[i]
       const p = flatten({ lat: y / 10, lng: x / 10 })
       d += `${i ? 'L' : 'M'}${(p.x * 1000).toFixed(2)} ${(p.y * 1000).toFixed(2)}`
     }

@@ -83,6 +83,7 @@
   {/if}
   {#if usual.times > 1}<p class="small dim">{usual.times} times so far{usual.length ? `, usually for ${daysText(usual.length)}` : ''}{usual.every ? `, about every ${daysText(usual.every)}` : ''}.</p>{/if}
 
+  {#if store.ix.during(name).size}<a class="button small quiet start" href="#/look/{encodeURIComponent(`+${name}`)}"><Icon name="insights" size={16} /> Look back</a>{/if}
   {#if table.length}
     <section class="stack tight">
       <h3>What was different</h3>

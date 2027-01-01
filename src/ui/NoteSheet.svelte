@@ -8,6 +8,7 @@
   import { asksMore } from '../state/log'
   import { spelled } from '../state/reading'
   import { knownNoun, meet } from '../state/nouns'
+  import { LEVELS, levelOf, scoreOf } from '../core/positivity'
   import { store } from '../state/store.svelte'
   import { say } from '../state/toast.svelte'
   import Icon from './Icon.svelte'
@@ -62,6 +63,11 @@
     {/if}
     {#if note.said && store.get('said', note.said)}<button type="button" class="button small quiet from" onclick={() => ui.show({ kind: 'said', id: note.said! })}>From what you said at {clockText(minuteOf(store.get('said', note.said)!.at), store.settings.hour12)} <Icon name="right" size={16} /></button>{/if}
     <details open={!!note.place || undefined}><summary class="small">Where it was</summary><Where value={note.place} set={(place) => store.put('note', id, { place })} /></details>
+    {const score = $derived(scoreOf(store.ix, note))}
+    <details open={score?.own || undefined}><summary class="small">How good it was{#if score}: {levelOf(score.score).emoji} {levelOf(score.score).name}{/if}</summary>
+      <div class="row wrap" role="radiogroup" aria-label="How good it was">{#each LEVELS as l (l.score)}<button type="button" class="chip" role="radio" aria-checked={score?.score === l.score} onclick={() => store.put('note', id, { score: note.score === l.score ? undefined : l.score })}>{l.emoji} {l.name}</button>{/each}</div>
+      <p class="small dim">{score?.own ? 'You said so. Tap it again to go by your trackers' : score ? 'From what you think of the trackers in it' : 'Nothing said yet'}</p>
+    </details>
     <label class="row"><input type="checkbox" checked={note.pinned ?? false} onchange={(e) => store.put('note', id, { pinned: e.currentTarget.checked || undefined })} /> At the top of its day</label>
     <Trace kind="note" {id} />
     <div class="row spread">

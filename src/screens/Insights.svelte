@@ -8,6 +8,9 @@
   import Texture from '../charts/Texture.svelte'
   import { ahead, findPairs } from '../core/insights'
   import View from '../insights/View.svelte'
+  import Focus from '../charts/Focus.svelte'
+  import Good from '../charts/Good.svelte'
+  import { focused, scored } from '../state/sources'
   import { lab } from '../lab/experiments.svelte'
   import { store } from '../state/store.svelte'
 
@@ -67,10 +70,12 @@
   </section>
 {/if}
 
+{#if scored()}<Good />{/if}
+{#if focused()}<section class="card stack"><h2>Mind, body and spirit, last 7 days</h2><Focus /></section>{/if}
 {#each store.all('plugin').filter((p) => p.on) as p (p.id)}<PluginCard plugin={p} />{/each}
 {#if shown}
   <section class="card stack">
-    <h2>Look for yourself</h2>
+    <div class="row spread"><h2>Look for yourself</h2><a class="small" href="#/look/{encodeURIComponent(shown)}">Further back</a></div>
     <div class="scroll" role="radiogroup" aria-label="What to show">{#each known as t (t.tag)}<button type="button" class="chip" role="radio" aria-checked={shown === t.tag} onclick={() => (tag = t.tag)}>{t.emoji} {t.label}</button>{/each}</div>
     <Length tag={shown} />
     {#if store.past.isTime(shown)}<h3>When</h3>{#if shown === 'sleep'}<Nights tag={shown} />{:else}<Hours tag={shown} />{/if}{/if}

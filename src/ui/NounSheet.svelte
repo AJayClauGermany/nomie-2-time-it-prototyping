@@ -72,6 +72,7 @@
   <!-- Being away is one thing, whether it was called a trip or a holiday. -->
   {#if n.what === 'place' && during.length}<Among kind="place" ix={store.ix} name={during.some((x) => isWhere(x.e.name)) ? undefined : during[0].e.name} here={name} title />
   {:else if n.what === 'person' && list.length}<Among kind="person" ix={store.ix} here={name} title />{/if}
+  {#if list.length}<a class="button small quiet start" href="#/look/{encodeURIComponent(`@${name}`)}"><Icon name="insights" size={16} /> Look back</a>{/if}
   <section class="stack tight">
     <h3>{list.length ? `Mentioned ${list.length === 1 ? 'once' : `${list.length} times`}, last ${ago(list.at(-1)!.at, clock.now())}` : 'Not mentioned yet'}</h3>
     {#each latest as x (x.id)}<div><span class="small dim">{dayName(x.at)}</span><NoteLine note={x} time={false} /></div>{/each}

@@ -1,4 +1,5 @@
 import { addDays, clock, dayOf, HOUR, human, medianMinute, minuteOf, MIN, turnMinutes, weekday } from '../core/time'
+import { weekdays } from '../core/periods'
 import type { Index } from '../core/index'
 import { median } from '../core/stats'
 
@@ -51,8 +52,8 @@ export function hours(ix: Index, tag: string, weeks = 8): number[][] {
   return grid.map((r) => r.map((n) => Math.min(1, n / span)))
 }
 
-export const byWeekday = (ix: Index, tag: string) =>
-  [1, 2, 3, 4, 5, 6, 0].map((d) => {
+export const byWeekday = (ix: Index, tag: string, start = 1) =>
+  weekdays(start).map((d) => {
     const v = [...ix.typical(tag)].slice(-84).filter(([x]) => weekday(x) === d).map(([, y]) => y)
     return { d, n: v.length, v: v.length ? median(v) : 0 }
   })

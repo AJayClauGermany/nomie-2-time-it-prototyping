@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weekdays } from '../core/periods'
   import { clock as clockText, medianMinute } from '../core/time'
   import type { Board, Tile } from '../core/types'
   import { store } from '../state/store.svelte'
@@ -15,7 +16,7 @@
   const several = $derived(store.boards.length > 1)
   const h = $derived(b.hours)
   const edit = (f: Partial<Board>) => store.put('board', b.id, f)
-  const DAYS = [1, 2, 3, 4, 5, 6, 0]
+  const DAYS = $derived(weekdays(store.settings.weekStart))
   const short = (d: number) => new Date(2024, 0, 7 + d).toLocaleDateString(undefined, { weekday: 'short' })
   const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5))
 

@@ -38,7 +38,11 @@
   import Days from './screens/Days.svelte'
   import Insights from './screens/Insights.svelte'
   import Lab from './screens/Lab.svelte'
+  import Look from './screens/Look.svelte'
   import More from './screens/More.svelte'
+  import Back from './screens/Back.svelte'
+  import Places from './screens/Places.svelte'
+  import Search from './screens/Search.svelte'
   import Night from './screens/Night.svelte'
   import Now from './screens/Now.svelte'
   import Pair from './screens/Pair.svelte'
@@ -48,7 +52,9 @@
   agents.offer()
   // Going back on a phone. Chrome closes dialogs by itself then, Safari does not.
   addEventListener('hashchange', () => ui.close())
-  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair }
+  const screens: Record<string, Component> = { now: Now, days: Days, insights: Insights, theme: Theme, more: More, lab: Lab, pair: Pair, look: Look, back: Back, places: Places, search: Search }
+  /** Which of the five a screen belongs to, if it is none of them. */
+  const under: Record<string, string> = { look: 'insights', back: 'days', places: 'days', search: 'days', lab: 'more', pair: 'more' }
   const tabs: [string, string, IconName][] = [['now', 'Now', 'now'], ['days', 'Days', 'days'], ['insights', 'Insights', 'insights'], ['theme', 'Theme', 'theme'], ['more', 'More', 'more']]
   const Screen = $derived(screens[route.screen] ?? Now)
   const title = $derived.by(() => {
@@ -124,7 +130,7 @@
 {:else}
   <div class="app">
     <nav aria-label="Main">
-      {#each tabs as [id, name, icon] (id)}<a href="#/{id}" aria-current={route.screen === id ? 'page' : undefined}><Icon name={icon} size={22} /><span>{name}</span></a>{/each}
+      {#each tabs as [id, name, icon] (id)}<a href="#/{id}" aria-current={(under[route.screen] ?? route.screen) === id ? 'page' : undefined}><Icon name={icon} size={22} /><span>{name}</span></a>{/each}
     </nav>
     <main>
       {#if trying}<p class="trying small"><span>A trial with your data from Nomie</span>{#if route.parts[1] !== 'nomie'}<a href="#/more/nomie">Keep it?</a>{/if}</p>{/if}
