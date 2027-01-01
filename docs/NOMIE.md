@@ -118,11 +118,11 @@ Nomie's widgets are: value, latest note, bar chart, line chart, lowest and highe
 | CSV export with ranges and a selection | **Partly** | All of it, as one row a day with the totals. No row for each log |
 | Import any CSV | **Missing** | Only Nomie's own |
 | Plugins | **Different** | Cannot reach the internet. They also cannot yet search notes, react to new ones, keep data of their own or stand in the capture menu |
-| PIN lock | **Missing** | |
+| PIN lock | **Further** | Also with the face, finger or code of the device. Neither encrypts what is stored, here or in Nomie |
 | Light, dark and automatic | **Same** | |
-| Font size, first day of the week, metric or imperial | **Missing** | |
+| Font size, first day of the week, metric or imperial | **Same** | The font size is for one device |
 | English, German, Italian, Chinese | **Missing** | English only |
-| Which screen opens first | **Missing** | |
+| Which screen opens first | **Further** | Also a tab or one of the dashboards |
 | Command palette: search, log, settings | **Missing** | |
 
 **In Nomie's code, but not working there**, so nothing to catch up with: weekly and monthly goals (always set to a day), Find and Replace (its window is commented out), sharing a log as a picture (also), and the start of a log (one second before its end, never used).
@@ -251,11 +251,11 @@ First, because whoever moves over early cannot easily catch up: a later backup a
 
 - [ ] **5.1** All text in one place. Early, since it grows with everything else
 - [ ] **5.2** German, Italian and Chinese. Needs 5.1
-- [ ] **5.3** PIN, or the lock of the system
-- [ ] **5.4** Font size
-- [ ] **5.5** First day of the week. Before 3.3, 3.4 and weekly goals
-- [ ] **5.6** Metric or imperial
-- [ ] **5.7** Which screen opens first
+- [x] **5.3** PIN, or the lock of the system
+- [x] **5.4** Font size
+- [x] **5.5** First day of the week. Before 3.3, 3.4 and weekly goals
+- [x] **5.6** Metric or imperial
+- [x] **5.7** Which screen opens first
 
 ### 6. Sharing, and the rest
 

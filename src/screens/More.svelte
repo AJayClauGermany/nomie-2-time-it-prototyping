@@ -27,7 +27,7 @@
     { id: 'plugins', name: 'Plugins', about: 'Small programs by others, safely locked in', icon: 'plus', view: Plugins },
     { id: 'assistants', name: 'Assistants', about: 'Off. AI that sees only what you allow', icon: 'pen', view: Assistants },
     { id: 'permissions', name: 'Permissions', about: 'Camera, microphone, location: what is allowed, and switches', icon: 'lock', view: Permissions },
-    { id: 'settings', name: 'Settings', about: 'Clock, start of the day, places', icon: 'gear', view: Settings },
+    { id: 'settings', name: 'Settings', about: 'Text, units, start of the day, lock', icon: 'gear', view: Settings },
   ]
   /** Each of these is only there for those who turned it on. */
   const extra = $derived(([['goals', 'Goals', 'What you want to reach', 'check'], ['dashboards', 'Dashboards', 'Pages that you put together', 'insights'], ['streaks', 'Streaks and awards', 'Days in a row', 'lap']] as const).filter(([id]) => store.settings[id]))

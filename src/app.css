@@ -114,6 +114,7 @@
     border: 1px solid var(--line);
     border-radius: 10px;
     background: var(--card);
+    font-size: max(16px, 1rem);
   }
   textarea {
     field-sizing: content;

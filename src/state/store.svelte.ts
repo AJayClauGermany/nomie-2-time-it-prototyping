@@ -38,8 +38,6 @@ export const settingDefaults = {
   /** The first day of a week, as JavaScript counts them. */
   weekStart: 1 as 0 | 1 | 6,
   units: 'metric' as 'metric' | 'imperial',
-  /** How large everything is, in percent. */
-  size: 100,
   opens: 'now' as string,
   /** Each of these is off until someone wants it, and then shows what is there already. */
   goals: false,

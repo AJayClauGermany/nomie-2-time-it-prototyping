@@ -5,6 +5,7 @@ import type { Board, Group, Tile, Tracker } from '../core/types'
 import { contextOf, contexts, signOf } from './contexts'
 import { faceOf, nounOf, nouns } from './nouns'
 import { convert, unitOf } from '../core/units'
+import { inSystem, other } from '../core/system'
 import { rulesOf } from '../core/worth'
 import { clock } from './clock.svelte'
 import { store } from './store.svelte'
@@ -88,7 +89,8 @@ export function removeTab(b: Board) {
 
 export function addPack(pack: Pack) {
   const undo = store.step(() => {
-    for (const t of pack.trackers) {
+    for (const given of pack.trackers) {
+      const t = inSystem(given, store.settings.units)
       const old = store.byTag.get(t.tag)
       if (!old) store.put('tracker', t.tag, { ...t })
       else {
@@ -142,4 +144,14 @@ export function removeTracker(t: Tracker) {
     store.remove('tracker', t.tag)
   })
   say(`${t.label} removed. What you logged stays.`, undo)
+}
+
+/** What is measured in the other system, and could be shown in this one. */
+export const foreign = () => store.trackers.filter((t) => other(t.unit, store.settings.units))
+export function changeSystem() {
+  const list = foreign()
+  const undo = store.step(() => {
+    for (const t of list) changeUnit(t, other(t.unit, store.settings.units))
+  })
+  say(`${list.length} ${list.length === 1 ? 'tracker' : 'trackers'} changed`, undo)
 }
