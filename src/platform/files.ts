@@ -1,4 +1,4 @@
-import { readMarkdown, toCsv, toMarkdown } from '../core/export'
+import { readMarkdown, toCsv, toLogs, toMarkdown, type Part } from '../core/export'
 import type { demo } from '../core/demo'
 import { newId } from '../core/id'
 import { sha256, text, utf8 } from '../core/crypto'
@@ -45,7 +45,7 @@ export async function exportMarkdown() {
   await shareFile(new File([[...files.values()].join('\n')], 'time-it.md', { type: 'text/markdown' }))
   return files.size
 }
-export const exportCsv = () => shareFile(new File([toCsv(store.ix)], 'time-it.csv', { type: 'text/csv' }))
+export const exportCsv = (only?: Part, logs = false) => shareFile(new File(['\uFEFF', (logs ? toLogs : toCsv)(store.ix, only)], logs ? 'time-it-logs.csv' : 'time-it-days.csv', { type: 'text/csv' }))
 
 /** Everything, for any program to read. With recordings or pictures it is a zip, with the same file in it. */
 export async function exportPlain(): Promise<{ missing: number }> {

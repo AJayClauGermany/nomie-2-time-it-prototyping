@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { erase } from '../platform/db'
-  import { exportCsv, exportMarkdown, exportPlain, importMarkdown, importPlain } from '../platform/files'
+  import { exportMarkdown, exportPlain, importMarkdown, importPlain } from '../platform/files'
   import { PlainError } from '../core/plain'
   import { store } from '../state/store.svelte'
   import { readFile } from '../state/templates'
+  import Csv from './Csv.svelte'
+  import Tables from './Tables.svelte'
   import { say } from '../state/toast.svelte'
   import { ui } from '../ui/ui.svelte'
   import { newId } from '../core/id'
@@ -23,6 +25,8 @@
     say(ok ? 'The browser will keep it' : 'The browser said no. Adding the app to the Home Screen has the same effect.')
   }
 
+  let tables = $state(false)
+  let table = $state<File | undefined>()
   let error = $state('')
   async function bringIn(files: FileList | null) {
     error = ''
@@ -75,7 +79,8 @@
 </section>
 <section class="card stack">
   <h2>Take it with you</h2>
-  <div class="row wrap"><button type="button" class="button main" onclick={takeOut}>Everything (JSON)</button><button type="button" class="button" onclick={exportMarkdown}>Markdown, one part a day</button><button type="button" class="button" onclick={exportCsv}>Table (CSV)</button></div>
+  <div class="row wrap"><button type="button" class="button main" onclick={takeOut}>Everything (JSON)</button><button type="button" class="button" onclick={exportMarkdown}>Markdown, one part a day</button><button type="button" class="button" aria-expanded={tables} onclick={() => (tables = !tables)}>Table (CSV)</button></div>
+  {#if tables}<Tables />{/if}
   <p class="small dim">All of them can be read without this app. JSON has everything, with recordings and pictures next to it in a zip, and can be brought back in. So can Markdown, to the minute and without places. None is encrypted: for that, use <a href="#/more/devices">Devices → As a file</a>.</p>
 </section>
 <section class="card stack">
@@ -84,7 +89,9 @@
     <a class="button" href="#/more/nomie">From Nomie</a>
     <label class="button">Time It file<input class="sr" type="file" accept=".json,.zip,application/json,application/zip" onchange={(e) => (void bringIn(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
     <label class="button">Markdown<input class="sr" type="file" accept=".md,.markdown,.txt,text/markdown" multiple onchange={(e) => (void bringIn(e.currentTarget.files), (e.currentTarget.value = ''))} /></label>
+    <label class="button">Any table (CSV)<input class="sr" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" onchange={(e) => ((table = e.currentTarget.files?.[0]), (e.currentTarget.value = ''))} /></label>
   </div>
+  {#if table}{#key table}<Csv file={table} done={() => (table = undefined)} />{/key}{/if}
   {#if error}<p class="warn">{error}</p>{/if}
 </section>
 {#if !trying}<section class="card stack">
