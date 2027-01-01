@@ -203,36 +203,71 @@ Together with spans, this is what answers “what was going on at the time?”: 
 
 ## What to build to be a superset
 
-**1. Lose nothing on the way in.** First, because whoever moves over early cannot easily catch up: a later backup adds what is new, and does not go back to what is already there.
+Every row above that says **Partly**, **Missing** or **Opt-in** is in here once, plus what the import loses. The order is a suggestion: first what cannot be made up for later, then what people would miss soonest. Tick off what is done, and change its row above.
 
-- Says so today, and leaves out: goals, dashboards, saved searches, writing prompts, plugins, pinned logs, positivity scores, pictures of people, added text, contexts with a length
-- **Leaves out without saying so:** which tab a tracker was on (all end up on the first one), people and contexts on tabs, pick list entries with `#`, `@` or `+`, and templates, awards and own units. Of trackers: their picture, default value, Save on Tap, Ignore zeros, focus and scoring rules
-- Until each has a place, keep the original as it was and next to what it became, so a later version can pick it up
+### 1. Lose nothing on the way in
 
-**2. What people open Nomie for every day**
+First, because whoever moves over early cannot easily catch up: a later backup adds what is new, and does not go back to what is already there.
 
-- Goals (opt-in), also by week and month, and for spans: “at least 7 hours of sleep”, “in bed before 23:00”
-- Dashboards (opt-in) with Nomie's widgets and ranges, where a span is as good a source as a number
-- On This Day, pinned notes, a calendar per tracker
-- Search with filters for tags, people, contexts and dates
-- People and contexts as tiles
+- [ ] **1.1** Keep the original backup next to what it became, so a later version can pick up what had no place yet
+- [ ] **1.2** Name everything that is left out. Today nothing is said about: which tab a tracker was on, people and contexts on tabs, pick list entries with `#`, `@` or `+`, templates, awards and own units. Of trackers: picture, default value, Save on Tap, Ignore zeros, focus and scoring rules
+- [ ] **1.3** Bring in tabs as tabs. All trackers end up on the first one today
+- [ ] **1.4** Go back to the kept original whenever something below gets a place. Each of those is only done when the import fills it: goals, dashboards, templates, awards, saved searches, prompts, pinned notes, scores, pictures, added text, own units, and the length of contexts
 
-**3. Options of trackers**
+### 2. Logging and trackers
 
-- Default value, Save on Tap, Also Include, Ignore zeros, tags in pick lists, pictures, duplicating
-- Positivity and Mind/Body/Spirit. Both can be worked out from rules on the tracker, and only a score given by hand has to be stored
-- A usual length on the card of a context
+- [ ] **2.1** A default value
+- [ ] **2.2** Save on Tap, for each tracker
+- [ ] **2.3** Also Include: text added to each log, with its value
+- [ ] **2.4** Ignore zeros when averaging
+- [ ] **2.5** `#`, `@` and `+` in pick lists
+- [ ] **2.6** Pinned notes, at the top of their day
+- [ ] **2.7** Todos with `[ ]` anywhere in a note, and all of them in one list
+- [ ] **2.8** People and contexts as tiles
+- [ ] **2.9** Tabs for all trackers, all people and all contexts
+- [ ] **2.10** A usual length on the card of a context
+- [ ] **2.11** Duplicate a tracker
+- [ ] **2.12** Pictures for trackers, people and contexts
+- [ ] **2.13** Choose another place while logging, from a map or from known ones
 
-**4. Settings and access**
+### 3. Looking back
 
-- PIN or the lock of the system, languages, font size, first day of the week, units, first screen
-- Put all text in one place from the first day. Adding languages later is far more work
+- [ ] **3.1** On This Day
+- [ ] **3.2** Search with filters for tags, people, contexts and dates, past the last 40, and with recent searches
+- [ ] **3.3** A calendar for each tracker
+- [ ] **3.4** Charts by day, week, month, 3 or 6 months and year
+- [ ] **3.5** Moving averages, running totals, trends and a log scale
+- [ ] **3.6** A map of where something was logged
+- [ ] **3.7** Positivity. Worked out from rules on the tracker, and only a score given by hand is stored
+- [ ] **3.8** Mind, Body and Spirit. Also worked out from the tracker
 
-**5. The rest**
+### 4. Opt-in
 
-- Templates and single trackers to share, any CSV in, CSV of a range out, a reminder to back up
-- Map, moving averages, trends, running totals, todos in one list, own prompts, streaks and awards (opt-in), command palette
-- More for plugins, without the internet, as [decided](#decided)
+- [ ] **4.1** Goals: at least, at most or exactly so much. Also by week and month, and for spans: “at least 7 hours of sleep”, “in bed before 23:00”
+- [ ] **4.2** Dashboards: several, with Nomie's widgets and ranges, where a span is as good a source as a number. Needs 2.7, 3.4, 3.6, 3.7 and 3.8 for all of the widgets
+- [ ] **4.3** Streaks and awards
+
+### 5. Settings
+
+- [ ] **5.1** All text in one place. Early, since it grows with everything else
+- [ ] **5.2** German, Italian and Chinese. Needs 5.1
+- [ ] **5.3** PIN, or the lock of the system
+- [ ] **5.4** Font size
+- [ ] **5.5** First day of the week. Before 3.3, 3.4 and weekly goals
+- [ ] **5.6** Metric or imperial
+- [ ] **5.7** Which screen opens first
+
+### 6. Sharing, and the rest
+
+- [ ] **6.1** Share a tracker as a file
+- [ ] **6.2** Templates with trackers, tabs, dashboards and goals, also from a link. Needs 4.1 and 4.2
+- [ ] **6.3** Single trackers in the library
+- [ ] **6.4** Import any CSV
+- [ ] **6.5** CSV with a row for each log, a range and a selection
+- [ ] **6.6** A reminder to back up
+- [ ] **6.7** Own writing prompts, by time of day
+- [ ] **6.8** Command palette
+- [ ] **6.9** Plugins that search, react to new notes, keep data of their own and stand in the capture menu. Still without the internet, as [decided](#decided)
 
 ## Decisions to make
 
