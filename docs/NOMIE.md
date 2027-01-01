@@ -47,7 +47,8 @@ Three kinds of things carry everything (`src/core/types.ts`):
 - **Same**: nobody would miss anything
 - **Partly**: some of it is there
 - **Missing**: to be built
-- **Different**: left out or replaced on purpose, which [needs a decision](#decisions-to-make)
+- **Different**: left out or replaced on purpose
+- **Opt-in**: left out of the prototype on purpose, and [decided](#decided) to come back as something one switches on
 
 ### Logging
 
@@ -100,9 +101,9 @@ Three kinds of things carry everything (`src/core/types.ts`):
 | Moving averages, running totals, trends, log scale | **Missing** | |
 | Map of where something was logged | **Missing** | |
 | Calendar of one tracker | **Missing** | The calendar shows a day |
-| Several dashboards, 12 widgets, time ranges | **Different** | Insights chooses what to say. Nobody can arrange their own |
-| Goals: at least, at most or exactly so much a day | **Different** | A theme for a season instead |
-| Streaks and awards | **Different** | Never counts days in a row, or days missed |
+| Several dashboards, 12 widgets, time ranges | **Opt-in** | Insights chooses what to say. Nobody can arrange their own |
+| Goals: at least, at most or exactly so much a day | **Opt-in** | A theme for a season instead |
+| Streaks and awards | **Opt-in** | Never counts days in a row, or days missed |
 
 Nomie's widgets are: value, latest note, bar chart, line chart, lowest and highest, map, todos, Mind/Body/Spirit, positivity, last used, text, and plugins.
 
@@ -210,8 +211,8 @@ Together with spans, this is what answers “what was going on at the time?”: 
 
 **2. What people open Nomie for every day**
 
-- Goals, also by week and month, and for spans: “at least 7 hours of sleep”, “in bed before 23:00”
-- Dashboards with Nomie's widgets and ranges, where a span is as good a source as a number
+- Goals (opt-in), also by week and month, and for spans: “at least 7 hours of sleep”, “in bed before 23:00”
+- Dashboards (opt-in) with Nomie's widgets and ranges, where a span is as good a source as a number
 - On This Day, pinned notes, a calendar per tracker
 - Search with filters for tags, people, contexts and dates
 - People and contexts as tiles
@@ -230,18 +231,31 @@ Together with spans, this is what answers “what was going on at the time?”: 
 **5. The rest**
 
 - Templates and single trackers to share, any CSV in, CSV of a range out, a reminder to back up
-- Map, moving averages, trends, running totals, todos in one list, own prompts, streaks and awards, command palette
+- Map, moving averages, trends, running totals, todos in one list, own prompts, streaks and awards (opt-in), command palette
 - More for plugins, as far as the [decision below](#decisions-to-make) allows
 
 ## Decisions to make
 
-In these the prototype disagrees with Nomie on purpose, so “a superset” and “what we learned” pull in different directions. The suggestion is the same for most: **offer Nomie's way, switched off for new people and on for those whose backup uses it.**
+In these the prototype disagrees with Nomie on purpose, so “a superset” and “what we learned” pull in different directions.
+
+### Decided
+
+**Goals, streaks and awards, and dashboards come back, as opt-in.** The prototype has none of them.
+
+| | The prototype's way, which stays | Nomie's way, to switch on |
+| --- | --- | --- |
+| Goals | A theme cannot be failed | A target for each day |
+| Streaks and awards | Days in a row are never counted | Counted and celebrated |
+| Dashboards | Insights chooses, and stays quiet when unsure | Everyone builds their own, on a screen of its own |
+
+- Each has its own switch. Off means it is nowhere to be seen, and nothing asks to switch it on
+- They only look at notes and spans that are there anyway. So switching one on covers the past too, and switching it off loses nothing
+- Suggested, not decided: they start switched on for someone whose Nomie backup uses them
+
+### Still open
 
 | Question | The prototype | Nomie | Suggestion |
 | --- | --- | --- | --- |
-| Goals | None. A theme cannot be failed | A target for each day | Have both |
-| Streaks and awards | Never counted | Counted and celebrated | Off unless wanted. They only need data that is there |
-| Dashboards | Insights chooses, and stays quiet when unsure | Everyone builds their own | Have both, on separate screens |
 | Plugins | No internet, and only the values of tags they were given | Any web page, with what it asks for | Keep them shut in. Add events, search and storage, each to be allowed. Nomie's plugins will not run, and that has to be said |
 | CouchDB | Gone | The only way to sync | Leave it out, but bring its data in through a backup |
 | `#mood` without a value | No amount | 1 | Keep this one. The import shows where totals differ |
@@ -269,7 +283,7 @@ The prototype has several working answers to each of these, and nobody has chose
 
 ## Before calling it a superset
 
-- [ ] Every row above that says **Partly** or **Missing** is built, or someone decided against it and it says so here
+- [ ] Every row above that says **Partly**, **Missing** or **Opt-in** is built, or someone decided against it and it says so here
 - [ ] A backup that uses every feature of Nomie comes in, and whatever does not fit is named
 - [ ] Someone can use it for a week as they used Nomie, without ever starting a timer
 - [ ] The same backup gives the same totals in both, or a reason for each difference. The [import](FINDINGS.md#coming-from-nomie) already checks this
